@@ -1,0 +1,49 @@
+/* Font files for jaime's type stack. CSS requires @import before all
+   other rules, so these lead the file. Same fonts as jaime — shared
+   visual identity. */
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap");
+
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+/* jaime's design tokens, copied verbatim — see design/tokens/*.css. */
+@import "~~/design/tokens/palette.css";
+@import "~~/design/tokens/colors.css";
+
+/* Register jaime's brand ramps under @nuxt/ui v4 color names. app.config.ts
+   points `primary` at pine and `neutral` at graphite; @nuxt/ui then
+   derives every --ui-* role (buttons, focus rings, badges, accents) from
+   these. Values are verbatim from design/tokens/palette.css. */
+@theme static {
+  --color-pine-50: rgb(238, 244, 239);
+  --color-pine-100: rgb(214, 231, 220);
+  --color-pine-200: rgb(174, 207, 186);
+  --color-pine-300: rgb(125, 179, 147);
+  --color-pine-400: rgb(71, 151, 112);
+  --color-pine-500: rgb(30, 122, 80);
+  --color-pine-600: rgb(1, 102, 48);
+  --color-pine-700: rgb(12, 83, 48);
+  --color-pine-800: rgb(14, 66, 40);
+  --color-pine-900: rgb(13, 55, 35);
+  --color-pine-950: rgb(5, 32, 26);
+
+  --color-graphite-50: rgb(250, 250, 249);
+  --color-graphite-100: rgb(245, 244, 242);
+  --color-graphite-200: rgb(232, 231, 227);
+  --color-graphite-300: rgb(213, 211, 206);
+  --color-graphite-400: rgb(162, 160, 154);
+  --color-graphite-500: rgb(115, 113, 108);
+  --color-graphite-600: rgb(87, 85, 81);
+  --color-graphite-700: rgb(64, 62, 59);
+  --color-graphite-800: rgb(40, 39, 37);
+  --color-graphite-900: rgb(25, 24, 23);
+  --color-graphite-950: rgb(14, 14, 13);
+}
+
+@layer base {
+  body {
+    font-family: "DM Sans", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+}

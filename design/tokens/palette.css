@@ -1,0 +1,29 @@
+/* Raw palette — copied verbatim from jaime's design/tokens/palette.css
+   (itself sourced from the .fig "0 - Nuxt UI Colors" collection). Shared
+   visual identity across the jaime family — edit in jaime first, then
+   mirror here, not the other way around. */
+:root{
+--blue-50:rgb(239,246,255);--blue-100:rgb(219,234,254);--blue-200:rgb(190,219,255);--blue-300:rgb(142,197,255);--blue-400:rgb(81,162,255);--blue-500:rgb(43,127,255);--blue-600:rgb(21,93,252);--blue-700:rgb(20,71,230);--blue-800:rgb(25,60,184);--blue-900:rgb(28,57,142);--blue-950:rgb(22,36,86);
+--orange-50:rgb(255,247,237);--orange-100:rgb(255,237,212);--orange-200:rgb(255,214,168);--orange-300:rgb(255,184,106);--orange-400:rgb(255,137,4);--orange-500:rgb(255,105,0);--orange-600:rgb(245,74,0);--orange-700:rgb(202,53,0);--orange-800:rgb(159,45,0);--orange-900:rgb(126,42,12);--orange-950:rgb(68,19,6);
+--lime-50:rgb(247,254,231);--lime-100:rgb(236,252,202);--lime-200:rgb(216,249,153);--lime-300:rgb(187,244,81);--lime-400:rgb(154,230,0);--lime-500:rgb(124,207,0);--lime-600:rgb(94,165,0);--lime-700:rgb(73,125,0);--lime-800:rgb(61,99,0);--lime-900:rgb(53,83,14);--lime-950:rgb(26,46,5);
+--green-50:rgb(239,253,245);--green-100:rgb(217,251,232);--green-200:rgb(179,245,209);--green-300:rgb(117,237,174);--green-400:rgb(0,220,130);--green-500:rgb(0,193,106);--green-600:rgb(0,161,85);--green-700:rgb(0,127,69);--green-800:rgb(1,101,56);--green-900:rgb(10,83,49);--green-950:rgb(5,46,22);
+--red-50:rgb(254,242,242);--red-100:rgb(255,226,226);--red-200:rgb(255,201,201);--red-300:rgb(255,162,162);--red-400:rgb(255,100,103);--red-500:rgb(251,44,54);--red-600:rgb(231,0,11);--red-700:rgb(193,0,7);--red-800:rgb(159,7,18);--red-900:rgb(130,24,26);--red-950:rgb(70,8,9);
+--yellow-50:rgb(254,252,232);--yellow-100:rgb(254,249,194);--yellow-200:rgb(255,240,133);--yellow-300:rgb(255,223,32);--yellow-400:rgb(252,200,0);--yellow-500:rgb(239,177,0);--yellow-600:rgb(208,135,0);--yellow-700:rgb(166,95,0);--yellow-800:rgb(137,75,0);--yellow-900:rgb(115,62,10);--yellow-950:rgb(67,32,4);
+--amber-50:rgb(255,251,235);--amber-100:rgb(254,243,198);--amber-200:rgb(254,230,133);--amber-300:rgb(255,210,48);--amber-400:rgb(255,186,0);--amber-500:rgb(253,154,0);--amber-600:rgb(225,113,0);--amber-700:rgb(187,77,0);--amber-800:rgb(151,60,0);--amber-900:rgb(123,51,6);--amber-950:rgb(70,25,1);
+--sky-50:rgb(240,249,255);--sky-100:rgb(223,242,254);--sky-200:rgb(184,230,254);--sky-300:rgb(116,212,255);--sky-400:rgb(0,188,255);--sky-500:rgb(0,166,244);--sky-600:rgb(0,132,209);--sky-700:rgb(0,105,168);--sky-800:rgb(0,89,138);--sky-900:rgb(2,74,112);--sky-950:rgb(5,47,74);
+--violet-50:rgb(245,243,255);--violet-100:rgb(237,233,254);--violet-200:rgb(221,214,254);--violet-300:rgb(196,180,255);--violet-400:rgb(166,132,255);--violet-500:rgb(142,81,255);--violet-600:rgb(127,34,254);--violet-700:rgb(112,8,231);--violet-800:rgb(93,14,192);--violet-900:rgb(77,23,154);--violet-950:rgb(47,13,104);
+--slate-50:rgb(248,250,252);--slate-100:rgb(241,245,249);--slate-200:rgb(226,232,240);--slate-300:rgb(202,213,226);--slate-400:rgb(144,161,185);--slate-500:rgb(98,116,142);--slate-600:rgb(69,85,108);--slate-700:rgb(49,65,88);--slate-800:rgb(29,41,61);--slate-900:rgb(15,23,43);--slate-950:rgb(2,6,24);
+--gray-50:rgb(249,250,251);--gray-100:rgb(243,244,246);--gray-200:rgb(229,231,235);--gray-300:rgb(209,213,220);--gray-400:rgb(153,161,175);--gray-500:rgb(106,114,130);--gray-600:rgb(74,85,101);--gray-700:rgb(54,65,83);--gray-800:rgb(30,41,57);--gray-900:rgb(16,24,40);--gray-950:rgb(3,7,18);
+/* graphite — jaime's own neutral ramp. Replaces slate/gray as the neutral so dark surfaces read as gray, not navy. Hue is a whisper warm (R≥G≥B) to keep it from feeling digital-cold. */
+--graphite-50:rgb(250,250,249);--graphite-100:rgb(245,244,242);--graphite-200:rgb(232,231,227);--graphite-300:rgb(213,211,206);--graphite-400:rgb(162,160,154);--graphite-500:rgb(115,113,108);--graphite-600:rgb(87,85,81);--graphite-700:rgb(64,62,59);--graphite-800:rgb(40,39,37);--graphite-900:rgb(25,24,23);--graphite-950:rgb(14,14,13);
+--white:rgb(255,255,255);--black:rgb(0,0,0);
+/* pastel light surface — jaime's light-mode background: a low-chroma,
+   high-lightness green-tinted off-white (the logo's green, whispered).
+   Never plain white. */
+--paper-bg:rgb(241,244,236);
+/* pine — jaime's brand primary: a deep, muted forest green. 600 is
+   #016630, the logo's green (primary-hover / rich fills); 500 is the
+   light-mode primary (AA on --paper-bg and as a white-on-green button);
+   400 carries dark mode (AA on --graphite-900). */
+--pine-50:rgb(238,244,239);--pine-100:rgb(214,231,220);--pine-200:rgb(174,207,186);--pine-300:rgb(125,179,147);--pine-400:rgb(71,151,112);--pine-500:rgb(30,122,80);--pine-600:rgb(1,102,48);--pine-700:rgb(12,83,48);--pine-800:rgb(14,66,40);--pine-900:rgb(13,55,35);--pine-950:rgb(5,32,26)
+}

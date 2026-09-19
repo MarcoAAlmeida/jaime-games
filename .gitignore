@@ -1,0 +1,9 @@
+node_modules/
+.nuxt/
+.output/
+.wrangler/
+dist/
+*.log
+.env
+.DS_Store
+.idea/

@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jaime-games",
+  "main": ".output/server/index.mjs",
+  "compatibility_date": "2025-07-15",
+  "compatibility_flags": ["nodejs_compat"],
+  // Same zone as jaime.stream — a subdomain Custom Domain, not a new
+  // domain registration. Cookie sharing with jaime relies on the auth
+  // session cookie being scoped to the parent `.jaime.stream` domain.
+  "routes": [{ "pattern": "games.jaime.stream", "custom_domain": true }],
+  "workers_dev": true,
+  "assets": {
+    "directory": ".output/public",
+    "binding": "ASSETS"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "$DurableObject", "class_name": "$DurableObject" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["$DurableObject"] }
+  ]
+}
