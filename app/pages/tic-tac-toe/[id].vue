@@ -81,7 +81,7 @@ const cellLabel = (i: number) => `Row ${Math.floor(i / 3) + 1}, column ${i % 3 +
       </div>
 
       <section class="w-36 lg:w-56 shrink-0 flex flex-col gap-3">
-        <ul v-if="state && game" class="flex flex-col gap-1" data-testid="score">
+        <ul v-if="state && game" class="flex flex-col gap-1" data-testid="players">
           <li
             v-for="m in (['X', 'O'] as const)"
             :key="m"

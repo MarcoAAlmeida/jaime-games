@@ -9,10 +9,11 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "dev:rooms": "wrangler dev -c rooms/wrangler.jsonc",
-    "typecheck": "nuxt typecheck && tsc -p rooms",
+    "typecheck": "nuxt typecheck && tsc -p rooms && tsc -p e2e",
     "deploy:rooms": "wrangler deploy -c rooms/wrangler.jsonc",
     "deploy": "npm run typecheck && npm test && npm run deploy:rooms && npm run build && wrangler deploy && node scripts/wait-live.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@dicebear/core": "^10.7.0",
@@ -28,7 +29,11 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261214.1",
     "@iconify-json/lucide": "^1.2.166",
+    "@playwright/test": "^1.62.1",
     "@types/node": "^26.2.0",
+    "@types/pngjs": "^6.0.5",
+    "jsqr": "^1.4.0",
+    "pngjs": "^7.0.0",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.3.10",
