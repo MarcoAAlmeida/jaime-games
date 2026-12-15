@@ -294,3 +294,15 @@ test('on a slow connection, the next aim survives the last shot\'s answer', asyn
   await button(x, 'Fire').click()
   await expect(x.getByTestId('enemy-sea').locator('.shot')).toHaveCount(2)
 })
+
+test('a player\'s screens fit the smallest phone', async ({ browser }) => {
+  const { a, b } = await start(browser, SMALL_PHONE)
+  const p = b.page
+  await expectFits(p)
+  await p.screenshot({ path: test.info().outputPath('placing.png') })
+  await button(a.page, 'Ready').click()
+  await button(p, 'Ready').tap()
+  await expect(status(p)).toHaveText('Their turn')
+  await expectFits(p)
+  await p.screenshot({ path: test.info().outputPath('battle.png') })
+})
