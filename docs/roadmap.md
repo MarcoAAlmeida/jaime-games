@@ -29,8 +29,11 @@ push to jaime's `main` is a deploy.
 
 ## 3. Later
 
-- **Battleship**: hidden state per player, so the server sends each
-  player a different view.
+- **Naval Battle** (next): hidden ships, so the server sends each player a
+  different view. `openspec/changes/add-naval-battle/`.
+- **pet-chase online**: one is the hippo, the other the hamster. Real
+  time, so it needs smooth movement over mobile networks, and real art.
+  Its rules (`sim.js` in boterie) are already separate from the drawing.
 - **Stratego**: the same, with a bigger board and richer rules.
 - **Login shared with jaime**: waits on jaime's
   `fix-session-cookie-domain`. Guests are enough until then.
