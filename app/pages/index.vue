@@ -1,34 +1,35 @@
 <script setup lang="ts">
-useHead({ title: 'jaime games' })
-
-const games = [
-  { name: 'Tic-Tac-Toe', about: 'Two players, two screens', to: '/tic-tac-toe' }
-]
+useSeoMeta({ title: 'jaime games', description: 'Small browser games to play alone or with a friend.' })
 </script>
 
 <template>
-  <main class="min-h-dvh flex flex-col items-center justify-center gap-6 p-4 bg-[var(--ui-bg)]">
-    <div class="flex items-center gap-3">
+  <main class="mx-auto max-w-6xl p-4 sm:p-8">
+    <header class="flex items-center gap-3 mb-6">
       <Logo size="md" />
       <h1 class="text-2xl font-semibold text-highlighted">
         jaime games
       </h1>
-    </div>
-    <ul class="w-full max-w-sm flex flex-col gap-3">
-      <li v-for="game in games" :key="game.to">
+    </header>
+    <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <li v-for="game in GAMES" :key="game.url">
         <NuxtLink
-          :to="game.to"
-          class="flex items-center gap-4 rounded-xl border-2 border-accented bg-elevated p-4 hover:border-primary focus-visible:outline-3 outline-primary"
+          :to="game.url"
+          class="h-full flex flex-col overflow-hidden rounded-xl border-2 border-accented bg-elevated hover:border-primary focus-visible:outline-3 outline-primary"
+          data-testid="game"
         >
-          <span class="flex shrink-0">
-            <TicTacToeMark mark="X" class="size-10" />
-            <TicTacToeMark mark="O" class="size-10" />
+          <img v-if="game.thumbnail" :src="game.thumbnail" alt="" width="960" height="540" class="aspect-video w-full object-cover">
+          <span v-else class="aspect-video w-full flex items-center justify-center gap-2 bg-accented">
+            <TicTacToeMark mark="X" class="size-24" />
+            <TicTacToeMark mark="O" class="size-24" />
           </span>
-          <span>
-            <span class="block text-lg font-semibold text-highlighted">{{ game.name }}</span>
-            <span class="block text-sm text-muted">{{ game.about }}</span>
+          <span class="flex flex-col gap-1 p-4 grow">
+            <span class="flex items-start justify-between gap-2">
+              <span class="text-lg font-semibold text-highlighted">{{ game.title }}</span>
+              <UBadge v-if="game.inProgress" color="warning" variant="subtle" label="In progress" class="shrink-0 mt-0.5" />
+            </span>
+            <span class="text-sm">{{ game.about }}</span>
+            <span class="text-xs text-muted mt-auto pt-2">{{ game.how }}</span>
           </span>
-          <UIcon name="i-lucide-chevron-right" class="ml-auto size-6 text-muted" />
         </NuxtLink>
       </li>
     </ul>

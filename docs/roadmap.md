@@ -17,18 +17,15 @@ Live since 2026-12-15 at `/tic-tac-toe`; behaviour in `openspec/specs/`
 `ShareMatch`, `PlayerAvatar`, `useRoom` and `shared/rooms.ts`, and add a room class in
 `rooms/`.
 
-## 2. The games list
+## 2. The games list: live
 
-Started: the home page links to Tic-Tac-Toe. It will list every available
-game, replacing jaime's `/games`.
-Order matters, so no game loses its link:
+The home page lists every available game from `app/utils/games.ts`; add
+new games there, newest first. Games made in boterie are still served
+from `jaime.stream/<game>/`.
 
-1. List the games here, linking to the existing ones at their current
-   `jaime.stream/<game>/` URLs.
-2. In jaime: point the header's "Games" link here, redirect `/games`,
-   and retire the `games-gallery` spec.
-
-A push to jaime's `main` is a deploy.
+Left to do in jaime: point the header's "Games" link here, redirect
+`/games`, and retire the `games-gallery` spec. Keep the game folders. A
+push to jaime's `main` is a deploy.
 
 ## 3. Later
 
