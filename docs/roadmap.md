@@ -58,9 +58,10 @@ Proven live on 2026-12-15: the rooms Worker (`rooms/`) takes `games.jaime.stream
 by route, and the Nuxt Worker keeps the custom domain for everything else.
 
 - Local dev needs both: `npm run dev:rooms` (port 8787) and `npm run dev`.
-- `npm run deploy` ships the rooms first, then the app.
-- After a deploy, compare the live page's `buildId` with
-  `.output/public/_nuxt/builds/latest.json`; a 200 alone proves nothing.
+- `npm run deploy` stops if the type check or tests fail, ships the rooms
+  first, then the app, and waits until the live site serves the new build
+  id. Test the live site only after that: for a while some requests still
+  get the old version, and a 200 alone proves nothing.
 - A locked phone's connection can look open while dead: reconnect when the
   page becomes visible, and count people by id, not by connection.
 

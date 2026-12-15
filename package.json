@@ -11,7 +11,7 @@
     "dev:rooms": "wrangler dev -c rooms/wrangler.jsonc",
     "typecheck": "nuxt typecheck && tsc -p rooms",
     "deploy:rooms": "wrangler deploy -c rooms/wrangler.jsonc",
-    "deploy": "npm run typecheck && npm test && npm run deploy:rooms && npm run build && wrangler deploy",
+    "deploy": "npm run typecheck && npm test && npm run deploy:rooms && npm run build && wrangler deploy && node scripts/wait-live.mjs",
     "test": "vitest run"
   },
   "dependencies": {

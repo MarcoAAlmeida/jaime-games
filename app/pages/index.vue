@@ -25,7 +25,7 @@ useSeoMeta({ title: 'jaime games', description: 'Small browser games to play alo
           <span class="flex flex-col gap-1 p-4 grow">
             <span class="flex items-start justify-between gap-2">
               <span class="text-lg font-semibold text-highlighted">{{ game.title }}</span>
-              <UBadge v-if="game.inProgress" color="warning" variant="subtle" label="In progress" class="shrink-0 mt-0.5" />
+              <UBadge v-if="game.inProgress" color="neutral" variant="outline" label="In progress" class="shrink-0 mt-0.5" />
             </span>
             <span class="text-sm">{{ game.about }}</span>
             <span class="text-xs text-muted mt-auto pt-2">{{ game.how }}</span>
