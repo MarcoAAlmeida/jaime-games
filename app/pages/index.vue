@@ -18,6 +18,7 @@ useSeoMeta({ title: 'jaime games', description: 'Small browser games to play alo
           data-testid="game"
         >
           <img v-if="game.thumbnail" :src="game.thumbnail" alt="" width="960" height="540" class="aspect-video w-full object-cover">
+          <NavalPicture v-else-if="game.url === '/naval-battle'" class="aspect-video w-full" />
           <span v-else class="aspect-video w-full flex items-center justify-center gap-2 bg-accented">
             <TicTacToeMark mark="X" class="size-24" />
             <TicTacToeMark mark="O" class="size-24" />

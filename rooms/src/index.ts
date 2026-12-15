@@ -1,11 +1,13 @@
 import { routePartykitRequest } from 'partyserver'
 import { PLAYER_ID, ROOM_ID } from '../../shared/rooms'
+import { NavalBattleRoom } from './naval-battle'
 import { TicTacToeRoom } from './tic-tac-toe'
 
-export { TicTacToeRoom }
+export { NavalBattleRoom, TicTacToeRoom }
 
 interface Env {
   TicTacToeRoom: DurableObjectNamespace<TicTacToeRoom>
+  NavalBattleRoom: DurableObjectNamespace<NavalBattleRoom>
 }
 
 export default {

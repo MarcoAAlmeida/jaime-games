@@ -8,11 +8,17 @@ export interface Game {
   /** how it is played: players, devices, language */
   how: string
   inProgress?: boolean
-  /** 16:9 image under public/; Tic-Tac-Toe draws its own */
+  /** 16:9 image under public/; games made here draw their own */
   thumbnail?: string
 }
 
 export const GAMES: Game[] = [
+  {
+    title: 'Naval Battle',
+    url: '/naval-battle',
+    about: 'Hide your fleet, then hunt for theirs. Share the QR code and play from two screens.',
+    how: '2 players online · phone or desktop'
+  },
   {
     title: 'Tic-Tac-Toe',
     url: '/tic-tac-toe',
