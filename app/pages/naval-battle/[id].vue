@@ -38,7 +38,9 @@ watch(state, (now, before) => {
   if (mine.length) fleet.value = mine.map(({ sunk: _, ...ship }) => ship)
 
   const newShot = !!old && old.round === g.round && shotCount(g) > shotCount(old)
-  if (newShot || g.phase !== 'battle') aim.value = null
+  // keep an aim made while the last shot's answer was on its way
+  const aimedAtShot = now.you !== null && g.seas[otherSeat(now.you)].shots.some(s => s.cell === aim.value)
+  if (aimedAtShot || g.phase !== 'battle' || g.turn !== now.you) aim.value = null
   if (!live.value || !old) return // we weren't here when it happened
   if (newShot && g.last) {
     play('shot')

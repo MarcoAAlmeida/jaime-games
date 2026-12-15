@@ -271,3 +271,26 @@ test('sound: plays for live shots only, and mute is remembered', async ({ browse
   await x.waitForTimeout(1500)
   expect(await played()).toBe(0) // earlier shots stay silent
 })
+
+test('on a slow connection, the next aim survives the last shot\'s answer', async ({ browser }) => {
+  const { a, b } = await start(browser, DESKTOP)
+  const x = a.page
+  await x.routeWebSocket(/parties/, (ws) => {
+    const server = ws.connectToServer()
+    server.onMessage(m => setTimeout(() => ws.send(m), 700))
+  })
+  await x.reload()
+  const theirs = (await fleet(b.page)).battleship!
+  await button(b.page, 'Ready').click()
+  await expect(news(x)).toHaveText('They\'re ready!')
+  await button(x, 'Ready').click()
+  await expect(status(x)).toHaveText('Your turn')
+  await square(x, theirs[0]!).click()
+  await button(x, 'Fire').click()
+  await square(x, theirs[1]!).click()
+  await expect(button(x, 'Fire')).toBeDisabled() // one shot at a time
+  await expect(news(x)).toHaveText('Hit! Shoot again.')
+  await expect(square(x, theirs[1]!)).toHaveAttribute('aria-pressed', 'true')
+  await button(x, 'Fire').click()
+  await expect(x.getByTestId('enemy-sea').locator('.shot')).toHaveCount(2)
+})
