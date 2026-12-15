@@ -1,8 +1,9 @@
 # jaime games
 
-Multiplayer board games, backed by Cloudflare Workers + Durable Objects.
-A sibling of [jaime](https://jaime.stream) — same visual identity and
-Cloudflare account, separate app and deploy.
+New games for [jaime](https://jaime.stream), multiplayer first, on
+Cloudflare Workers + Durable Objects. Same Cloudflare account as jaime,
+separate app and deploy. `games.jaime.stream` is the entry point for
+every available game.
 
 ## Status
 
@@ -11,13 +12,14 @@ Scaffold only. Stack: Nuxt + Nuxt UI + Cloudflare Workers (Nitro's
 are self-hosted via `@dicebear/core` (`server/api/avatar/[seed]`), no
 third-party API call.
 
-First game (staging plan, easiest to hardest): DOM-only Tic-Tac-Toe to
-validate the room/turn/DO plumbing, then the same game re-skinned in
-PixiJS, then Battleship (hidden per-player state), then Stratego.
+First game: online Tic-Tac-Toe. The plan is in `docs/roadmap.md`; what
+we learned from boterie's games is in `docs/pixijs-lessons.md`; free art
+and sounds are in `docs/assets.md`.
 
 ## Source of truth
 
-Same OpenSpec convention as jaime:
+Same OpenSpec convention as jaime (not set up here yet; the first
+change creates these folders):
 
 - `openspec/specs/` — current behavior contracts, by capability
 - `openspec/changes/` — in-flight and archived work
