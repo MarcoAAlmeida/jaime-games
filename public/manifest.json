@@ -2,7 +2,8 @@
   "name": "jaime games",
   "short_name": "jaime games",
   "start_url": "/",
-  "display": "standalone",
+  "display": "fullscreen",
+  "orientation": "landscape",
   "background_color": "#f1f4ec",
   "theme_color": "#f1f4ec",
   "icons": [

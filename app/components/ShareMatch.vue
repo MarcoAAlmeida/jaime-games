@@ -1,0 +1,67 @@
+<script setup lang="ts">
+// Invite someone to a match: QR code, copy link, the phone's share menu. Works for any game.
+import { renderSVG } from 'uqr'
+
+const props = defineProps<{ url: string, title: string }>()
+const open = defineModel<boolean>('open', { default: false })
+
+const qr = computed(() => props.url ? renderSVG(props.url, { border: 2 }) : '')
+const canShare = ref(false)
+const copied = ref(false)
+onMounted(() => { canShare.value = typeof navigator.share === 'function' })
+
+async function copy() {
+  try {
+    await navigator.clipboard.writeText(props.url)
+    copied.value = true
+    setTimeout(() => { copied.value = false }, 1500)
+  } catch {
+    // clipboard blocked: the link is on screen
+  }
+}
+
+async function share() {
+  try {
+    await navigator.share({ url: props.url, title: props.title })
+  } catch {
+    // dismissed
+  }
+}
+</script>
+
+<template>
+  <UModal
+    v-model:open="open"
+    title="Invite a player"
+    description="Scan the code or send the link"
+    :ui="{ content: 'w-auto max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-1.5rem)]' }"
+  >
+    <template #content>
+      <div class="flex items-center gap-5 p-4" data-keep-tap data-testid="share">
+        <!-- dark on white in both themes: some cameras can't read inverted codes -->
+        <div
+          class="size-[min(18rem,calc(100dvh-4.5rem))] shrink-0 bg-white rounded-lg overflow-hidden"
+          role="img"
+          aria-label="QR code of the match link"
+          v-html="qr"
+        />
+        <div class="flex flex-col gap-3 w-56">
+          <p class="text-lg font-semibold text-highlighted">
+            Scan to join
+          </p>
+          <p class="text-xs text-muted break-all select-text" data-testid="link">
+            {{ url }}
+          </p>
+          <UButton
+            block
+            :icon="copied ? 'i-lucide-check' : 'i-lucide-copy'"
+            :label="copied ? 'Copied' : 'Copy link'"
+            @click="copy"
+          />
+          <UButton v-if="canShare" block variant="soft" icon="i-lucide-share-2" label="Share" @click="share" />
+          <UButton block variant="ghost" color="neutral" label="Close" @click="open = false" />
+        </div>
+      </div>
+    </template>
+  </UModal>
+</template>

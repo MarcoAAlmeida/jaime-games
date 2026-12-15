@@ -1,8 +1,12 @@
 import { type Connection, routePartykitRequest, Server } from 'partyserver'
-import { type LabState, ROOM_ID } from '../../shared/rooms'
+import { type LabState, PLAYER_ID, ROOM_ID } from '../../shared/rooms'
+import { TicTacToeRoom } from './tic-tac-toe'
+
+export { TicTacToeRoom }
 
 interface Env {
   LabRoom: DurableObjectNamespace<LabRoom>
+  TicTacToeRoom: DurableObjectNamespace<TicTacToeRoom>
 }
 
 const DAY = 24 * 60 * 60 * 1000
@@ -54,8 +58,10 @@ export class LabRoom extends Server<Env> {
 
 export default {
   async fetch(request, env) {
-    const room = new URL(request.url).pathname.split('/')[3] ?? ''
-    if (!ROOM_ID.test(room)) return new Response('Not found', { status: 404 })
+    const url = new URL(request.url)
+    const room = url.pathname.split('/')[3] ?? ''
+    // _pk is PartySocket's connection id: our player id
+    if (!ROOM_ID.test(room) || !PLAYER_ID.test(url.searchParams.get('_pk') ?? '')) return new Response('Not found', { status: 404 })
     return (await routePartykitRequest(request, env as unknown as Cloudflare.Env)) ?? new Response('Not found', { status: 404 })
   }
 } satisfies ExportedHandler<Env>
