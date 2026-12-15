@@ -21,7 +21,7 @@
 
 - [x] 4.1 Local, two browsers: full round, draw, play again, a watcher, reload, reconnect
 - [x] 4.2 Board and popup fit 660 x 330 without scrolling
-- [ ] 4.3 Deploy; confirm the live build id, then repeat 4.1 live
+- [x] 4.3 Deploy; confirm the live build id, then repeat 4.1 live
 - [ ] 4.4 Marco: desktop and phone, with the QR code and a locked screen
 
 ## 5. Clean up
