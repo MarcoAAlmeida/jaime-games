@@ -1,6 +1,8 @@
 import PartySocket from 'partysocket'
+import { AVATAR_SEED } from '#shared/rooms'
 
 const PLAYER_KEY = 'player-id'
+const AVATAR_KEY = 'avatar'
 
 /** This browser's secret player id: whoever has it owns the seat, so it only ever goes to the room. */
 function playerId(): string {
@@ -13,6 +15,29 @@ function playerId(): string {
   } catch {
     return crypto.randomUUID() // storage blocked: the seat lasts as long as the page
   }
+}
+
+let avatar = '' // also covers browsers that block storage
+
+/** A new random avatar seed, remembered for every later match. */
+export function newAvatar(): string {
+  avatar = crypto.randomUUID().replaceAll('-', '').slice(0, 12)
+  try {
+    localStorage.setItem(AVATAR_KEY, avatar)
+  } catch {
+    // storage blocked: it lasts as long as the page
+  }
+  return avatar
+}
+
+function myAvatar(): string {
+  try {
+    const known = localStorage.getItem(AVATAR_KEY)
+    if (known && AVATAR_SEED.test(known)) return known
+  } catch {
+    // storage blocked
+  }
+  return avatar || newAvatar()
 }
 
 export const newRoomId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 12)
@@ -37,6 +62,7 @@ export function useRoom<State, Message>(party: string, room: string) {
       party,
       room,
       id: playerId(),
+      query: () => ({ avatar: myAvatar() }), // asked again on every reconnect
       maxEnqueuedMessages: 0 // a tap made while offline must not arrive later as a surprise
     })
     socket.addEventListener('open', () => {

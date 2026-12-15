@@ -36,7 +36,7 @@ const opponentAway = computed(() => !!you.value && state.value?.seats[other(you.
 const seatLabel = (m: Mark) => {
   const seat = state.value?.seats[m]
   const who = m === you.value ? 'you' : you.value ? 'them' : ''
-  return seat === 'free' ? 'free' : seat === 'away' && m !== you.value ? 'disconnected' : who
+  return seat === 'free' ? 'free' : seat === 'away' && m !== you.value ? 'offline' : who
 }
 const cellLabel = (i: number) => `Row ${Math.floor(i / 3) + 1}, column ${i % 3 + 1}: ${game.value?.board[i] ?? 'empty'}`
 </script>
@@ -85,14 +85,32 @@ const cellLabel = (i: number) => `Row ${Math.floor(i / 3) + 1}, column ${i % 3 +
           <li
             v-for="m in (['X', 'O'] as const)"
             :key="m"
-            class="flex items-center gap-2 rounded-lg px-2 py-1 border-2"
+            class="flex items-center gap-2 rounded-xl pr-2 border-2"
             :class="full && !game.over && game.turn === m ? 'border-primary' : 'border-transparent'"
           >
-            <TicTacToeMark :mark="m" class="size-7" />
-            <span class="text-sm text-muted">{{ seatLabel(m) }}</span>
+            <button
+              v-if="m === you"
+              type="button"
+              class="relative shrink-0 p-0.5 cursor-pointer rounded-lg focus-visible:outline-3 outline-primary"
+              aria-label="Change your avatar"
+              title="Change your avatar"
+              :disabled="!online"
+              data-testid="my-avatar"
+              @click="send({ type: 'avatar', seed: newAvatar() })"
+            >
+              <PlayerAvatar :seed="state.avatars[m]" class="size-10 lg:size-16" />
+              <span class="absolute -right-1 -bottom-0.5 rounded-full bg-primary text-inverted p-0.5">
+                <UIcon name="i-lucide-refresh-cw" class="block size-3" />
+              </span>
+            </button>
+            <PlayerAvatar v-else :seed="state.avatars[m]" :away="state.seats[m] === 'away'" class="size-10 lg:size-16 m-0.5 shrink-0" />
+            <span class="flex flex-col items-start">
+              <TicTacToeMark :mark="m" class="size-5 lg:size-7" />
+              <span class="text-xs lg:text-sm text-muted">{{ seatLabel(m) }}</span>
+            </span>
             <span class="ml-auto text-xl font-bold tabular-nums">{{ game.score[m] }}</span>
           </li>
-          <li class="px-2 text-sm text-muted">
+          <li class="px-1 text-xs text-muted whitespace-nowrap">
             Draws: {{ game.score.draws }}<template v-if="state.watching">
               · {{ state.watching }} watching
             </template>

@@ -41,10 +41,11 @@ schema, no shared npm package. The multiplayer transport is PartyServer
 
 ## Avatars
 
-Self-hosted via `@dicebear/core` + `@dicebear/styles`
-(`server/api/avatar/[seed].get.ts`) — no call to `api.dicebear.com`.
-Deterministic per seed, cached hard. Alternatives considered and
-parked for later: Jdenticon, Multiavatar, Boring Avatars.
+DiceBear Critters (CC0), drawn by our own server at
+`/api/avatar/critters/<seed>` and cached forever: a new style needs a new
+address. The seed is random and public, kept in the browser beside the
+player id. Never derive it from the player id, which owns the seat. See
+`openspec/specs/player-avatars/`.
 
 ## Commits
 

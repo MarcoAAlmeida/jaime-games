@@ -9,7 +9,7 @@ every available game.
 
 Tic-Tac-Toe is live at `/tic-tac-toe`. Stack: Nuxt + Nuxt UI + Cloudflare Workers (Nitro's
 `cloudflare-durable` preset), deployed to `games.jaime.stream`. Avatars
-are self-hosted via `@dicebear/core` (`server/api/avatar/[seed]`), no
+are self-hosted via `@dicebear/core` (`server/api/avatar/critters/[seed]`), no
 third-party API call.
 
 The plan is in `docs/roadmap.md`; what

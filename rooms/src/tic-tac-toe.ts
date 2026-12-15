@@ -1,5 +1,5 @@
-import { type Connection, Server } from 'partyserver'
-import { type Seats, type SeatStatus, takeSeat } from '../../shared/rooms'
+import { type Connection, type ConnectionContext, Server } from 'partyserver'
+import { AVATAR_SEED, type Seats, type SeatStatus, takeSeat } from '../../shared/rooms'
 import { again, type Game, type Mark, move, newGame } from '../../shared/tic-tac-toe'
 import type { TicTacToeState } from '../../shared/tic-tac-toe-room'
 
@@ -9,9 +9,10 @@ const MARKS: [Mark, Mark] = ['X', 'O']
 interface Match {
   game: Game
   seats: Seats
+  avatars: [string | null, string | null]
 }
 
-const newMatch = (): Match => ({ game: newGame(), seats: [null, null] })
+const newMatch = (): Match => ({ game: newGame(), seats: [null, null], avatars: [null, null] })
 
 /** One match. A connection's id is its player's secret: it owns the seat, so it is never sent out. */
 export class TicTacToeRoom extends Server {
@@ -19,26 +20,37 @@ export class TicTacToeRoom extends Server {
   match = newMatch()
 
   async onStart() {
-    this.match = (await this.ctx.storage.get<Match>('match')) ?? newMatch()
+    // matches saved before avatars existed don't have them
+    this.match = { ...newMatch(), ...await this.ctx.storage.get<Match>('match') }
     // answers heartbeats without waking a hibernating room
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'))
   }
 
-  async onConnect(connection: Connection) {
-    takeSeat(this.match.seats, connection.id)
+  async onConnect(connection: Connection, { request }: ConnectionContext) {
+    const seat = takeSeat(this.match.seats, connection.id)
+    const seed = new URL(request.url).searchParams.get('avatar')
+    if (seat !== null && seed && AVATAR_SEED.test(seed)) this.match.avatars[seat] = seed
     await this.save()
     this.sync()
   }
 
   async onMessage(connection: Connection, raw: string | ArrayBuffer) {
     const who = this.markOf(connection.id)
-    if (!who || this.match.seats.includes(null)) return
-    let message: { type?: unknown, cell?: unknown } | null
+    if (!who) return
+    let message: { type?: unknown, cell?: unknown, seed?: unknown } | null
     try {
       message = JSON.parse(String(raw))
     } catch {
       return
     }
+    if (message?.type === 'avatar') {
+      if (typeof message.seed !== 'string' || !AVATAR_SEED.test(message.seed)) return
+      this.match.avatars[MARKS.indexOf(who)] = message.seed
+      await this.save()
+      this.sync()
+      return
+    }
+    if (this.match.seats.includes(null)) return
     const before = this.match.game
     if (message?.type === 'move') this.match.game = move(before, who, message.cell)
     else if (message?.type === 'again') this.match.game = again(before)
@@ -85,6 +97,7 @@ export class TicTacToeRoom extends Server {
         game: this.match.game,
         you: this.markOf(c.id),
         seats: { X: status(x), O: status(o) },
+        avatars: { X: this.match.avatars[0], O: this.match.avatars[1] },
         watching
       }
       c.send(JSON.stringify(state))

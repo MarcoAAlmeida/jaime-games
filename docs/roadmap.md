@@ -14,10 +14,8 @@ Updated 2026-12-15.
 
 Live since 2026-12-15 at `/tic-tac-toe`; behaviour in `openspec/specs/`
 (`match-rooms`, `tic-tac-toe`). For the next game, reuse `GameScreen`,
-`ShareMatch`, `useRoom` and `shared/rooms.ts`, and add a room class in
+`ShareMatch`, `PlayerAvatar`, `useRoom` and `shared/rooms.ts`, and add a room class in
 `rooms/`.
-
-Next for it: avatars (`openspec/changes/add-player-avatars`).
 
 ## 2. The games list
 
