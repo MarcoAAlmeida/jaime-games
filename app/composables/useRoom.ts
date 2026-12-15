@@ -1,5 +1,5 @@
 import PartySocket from 'partysocket'
-import { AVATAR_SEED } from '#shared/rooms'
+import { AVATAR_SEED, type AvatarMessage, type MatchState, otherSeat } from '#shared/rooms'
 
 const PLAYER_KEY = 'player-id'
 const AVATAR_KEY = 'avatar'
@@ -42,10 +42,13 @@ function myAvatar(): string {
 
 export const newRoomId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 12)
 
-/** A live connection to a room: the latest state it sent, and whether we are connected. */
-export function useRoom<State, Message>(party: string, room: string) {
-  const state = shallowRef<State | null>(null)
+/** A live connection to a match: the latest state it sent, and whether we are connected. */
+export function useRoom<GameView, Message>(party: string, room: string) {
+  const state = shallowRef<MatchState<GameView> | null>(null)
   const online = ref(false)
+  /** false when the latest state is the first after connecting: we didn't see what led to it */
+  const live = ref(false)
+  let firstState = true
 
   let socket: PartySocket | undefined
   let timer: ReturnType<typeof setInterval> | undefined
@@ -67,12 +70,16 @@ export function useRoom<State, Message>(party: string, room: string) {
     })
     socket.addEventListener('open', () => {
       online.value = true
+      firstState = true
       heard = Date.now()
     })
     socket.addEventListener('close', () => { online.value = false })
     socket.addEventListener('message', (e) => {
       heard = Date.now()
-      if (e.data !== 'pong') state.value = JSON.parse(e.data)
+      if (e.data === 'pong') return
+      live.value = !firstState
+      firstState = false
+      state.value = JSON.parse(e.data)
     })
     timer = setInterval(() => {
       if (!online.value) return
@@ -88,5 +95,15 @@ export function useRoom<State, Message>(party: string, room: string) {
     socket?.close()
   })
 
-  return { state, online, send: (message: Message) => socket?.send(JSON.stringify(message)) }
+  const send = (message: Message | AvatarMessage) => socket?.send(JSON.stringify(message))
+
+  const you = computed(() => state.value?.you ?? null)
+  const full = computed(() => !!state.value && state.value.players.every(p => p.seat !== 'free'))
+  const opponentAway = computed(() => you.value !== null && state.value?.players[otherSeat(you.value)].seat === 'away')
+
+  // the share popup opens by itself while you wait alone, and closes when someone joins
+  const sharing = ref(false)
+  watch(() => you.value !== null && !full.value, (alone) => { sharing.value = alone })
+
+  return { state, online, live, you, full, opponentAway, sharing, send }
 }

@@ -1,25 +1,15 @@
 <script setup lang="ts">
 import { ROOM_ID } from '#shared/rooms'
-import { type Mark, other } from '#shared/tic-tac-toe'
-import type { TicTacToeMessage, TicTacToeState } from '#shared/tic-tac-toe-room'
+import { type Game, MARKS, type TicTacToeMessage } from '#shared/tic-tac-toe'
 
 definePageMeta({ validate: route => ROOM_ID.test(String(route.params.id)), key: route => route.fullPath })
 useHead({ title: 'Tic-Tac-Toe', meta: [{ name: 'robots', content: 'noindex' }] })
 
-const { state, online, send } = useRoom<TicTacToeState, TicTacToeMessage>('tic-tac-toe-room', String(useRoute().params.id))
-
-const url = ref('')
-onMounted(() => { url.value = location.origin + location.pathname })
+const { state, online, you, full, opponentAway, sharing, send } = useRoom<Game, TicTacToeMessage>('tic-tac-toe-room', String(useRoute().params.id))
 
 const game = computed(() => state.value?.game)
-const you = computed(() => state.value?.you ?? null)
-const full = computed(() => !!state.value && state.value.seats.X !== 'free' && state.value.seats.O !== 'free')
-const yourTurn = computed(() => online.value && full.value && !game.value!.over && game.value!.turn === you.value)
-
-// the popup opens by itself while you wait alone, and closes when someone joins
-const sharing = ref(false)
-const alone = computed(() => !!you.value && !full.value)
-watch(alone, (now) => { sharing.value = now })
+const mark = computed(() => you.value === null ? null : MARKS[you.value])
+const yourTurn = computed(() => online.value && full.value && !game.value!.over && game.value!.turn === mark.value)
 
 const status = computed(() => {
   if (!state.value) return 'Connecting...'
@@ -27,17 +17,10 @@ const status = computed(() => {
   if (!full.value) return 'Waiting for another player'
   const { over, winner, turn } = state.value.game
   if (over && !winner) return 'It\'s a draw'
-  if (over) return you.value ? (winner === you.value ? 'You won!' : 'You lost') : `${winner} won!`
-  if (!you.value) return `${turn}'s turn`
-  return turn === you.value ? 'Your turn' : 'Their turn'
+  if (over) return mark.value ? (winner === mark.value ? 'You won!' : 'You lost') : `${winner} won!`
+  if (!mark.value) return `${turn}'s turn`
+  return turn === mark.value ? 'Your turn' : 'Their turn'
 })
-const opponentAway = computed(() => !!you.value && state.value?.seats[other(you.value)] === 'away')
-
-const seatLabel = (m: Mark) => {
-  const seat = state.value?.seats[m]
-  const who = m === you.value ? 'you' : you.value ? 'them' : ''
-  return seat === 'free' ? 'free' : seat === 'away' && m !== you.value ? 'offline' : who
-}
 const cellLabel = (i: number) => `Row ${Math.floor(i / 3) + 1}, column ${i % 3 + 1}: ${game.value?.board[i] ?? 'empty'}`
 </script>
 
@@ -51,11 +34,11 @@ const cellLabel = (i: number) => `Row ${Math.floor(i / 3) + 1}, column ${i % 3 +
         <p v-if="opponentAway" class="text-sm text-muted" data-testid="away">
           They're disconnected. Their seat is kept.
         </p>
-        <p v-if="state && !you" class="text-sm text-muted" data-testid="watching">
+        <p v-if="state && !mark" class="text-sm text-muted" data-testid="watching">
           You're watching
         </p>
         <UButton
-          v-if="you && game?.over"
+          v-if="mark && game?.over"
           size="lg"
           block
           icon="i-lucide-rotate-ccw"
@@ -80,47 +63,24 @@ const cellLabel = (i: number) => `Row ${Math.floor(i / 3) + 1}, column ${i % 3 +
         </button>
       </div>
 
-      <section class="w-36 lg:w-56 shrink-0 flex flex-col gap-3">
-        <ul v-if="state && game" class="flex flex-col gap-1" data-testid="players">
-          <li
-            v-for="m in (['X', 'O'] as const)"
-            :key="m"
-            class="flex items-center gap-2 rounded-xl pr-2 border-2"
-            :class="full && !game.over && game.turn === m ? 'border-primary' : 'border-transparent'"
-          >
-            <button
-              v-if="m === you"
-              type="button"
-              class="relative shrink-0 p-0.5 cursor-pointer rounded-lg focus-visible:outline-3 outline-primary"
-              aria-label="Change your avatar"
-              title="Change your avatar"
-              :disabled="!online"
-              data-testid="my-avatar"
-              @click="send({ type: 'avatar', seed: newAvatar() })"
-            >
-              <PlayerAvatar :seed="state.avatars[m]" class="size-10 lg:size-16" />
-              <span class="absolute -right-1 -bottom-0.5 rounded-full bg-primary text-inverted p-0.5">
-                <UIcon name="i-lucide-refresh-cw" class="block size-3" />
-              </span>
-            </button>
-            <PlayerAvatar v-else :seed="state.avatars[m]" :away="state.seats[m] === 'away'" class="size-10 lg:size-16 m-0.5 shrink-0" />
-            <span class="flex flex-col items-start">
-              <TicTacToeMark :mark="m" class="size-5 lg:size-7" />
-              <span class="text-xs lg:text-sm text-muted">{{ seatLabel(m) }}</span>
-            </span>
-            <span class="ml-auto text-xl font-bold tabular-nums">{{ game.score[m] }}</span>
-          </li>
-          <li class="px-1 text-xs text-muted whitespace-nowrap">
-            Draws: {{ game.score.draws }}<template v-if="state.watching">
-              · {{ state.watching }} watching
-            </template>
-          </li>
-        </ul>
-        <UButton block variant="soft" icon="i-lucide-qr-code" label="Share" @click="sharing = true" />
-        <UButton block variant="ghost" color="neutral" label="New match" to="/tic-tac-toe" />
-      </section>
+      <PlayersPanel
+        :state="state"
+        :online="online"
+        :scores="game ? [game.score.X, game.score.O] : [0, 0]"
+        :turn="full && game && !game.over ? (game.turn === 'X' ? 0 : 1) : null"
+        new-match="/tic-tac-toe"
+        @avatar="seed => send({ type: 'avatar', seed })"
+        @share="sharing = true"
+      >
+        <template #mark="{ seat }">
+          <TicTacToeMark :mark="MARKS[seat]" class="size-5 lg:size-7" />
+        </template>
+        <template #note>
+          Draws: {{ game?.score.draws ?? 0 }}
+        </template>
+      </PlayersPanel>
     </div>
-    <ShareMatch v-model:open="sharing" :url="url" title="Play Tic-Tac-Toe with me" />
+    <ShareMatch v-model:open="sharing" title="Play Tic-Tac-Toe with me" />
   </GameScreen>
 </template>
 

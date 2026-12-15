@@ -2,17 +2,21 @@
 // Invite someone to a match: QR code, copy link, the phone's share menu. Works for any game.
 import { renderSVG } from 'uqr'
 
-const props = defineProps<{ url: string, title: string }>()
+const props = defineProps<{ title: string }>()
 const open = defineModel<boolean>('open', { default: false })
 
-const qr = computed(() => props.url ? renderSVG(props.url, { border: 2 }) : '')
+const url = ref('') // the match we are in
+const qr = computed(() => url.value ? renderSVG(url.value, { border: 2 }) : '')
 const canShare = ref(false)
 const copied = ref(false)
-onMounted(() => { canShare.value = typeof navigator.share === 'function' })
+onMounted(() => {
+  url.value = location.origin + location.pathname
+  canShare.value = typeof navigator.share === 'function'
+})
 
 async function copy() {
   try {
-    await navigator.clipboard.writeText(props.url)
+    await navigator.clipboard.writeText(url.value)
     copied.value = true
     setTimeout(() => { copied.value = false }, 1500)
   } catch {
@@ -22,7 +26,7 @@ async function copy() {
 
 async function share() {
   try {
-    await navigator.share({ url: props.url, title: props.title })
+    await navigator.share({ url: url.value, title: props.title })
   } catch {
     // dismissed
   }

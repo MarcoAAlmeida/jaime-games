@@ -1,6 +1,10 @@
 // The rules. Pure: no network, storage or Vue. The room decides with them; the page only draws.
 
 export type Mark = 'X' | 'O'
+/** by seat */
+export const MARKS: [Mark, Mark] = ['X', 'O']
+
+export type TicTacToeMessage = { type: 'move', cell: number } | { type: 'again' }
 
 export interface Game {
   board: (Mark | null)[]
