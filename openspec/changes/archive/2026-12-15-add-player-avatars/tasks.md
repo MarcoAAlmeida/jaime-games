@@ -20,5 +20,5 @@
 - [x] 4.1 Local: the existing match checks, plus swap, reload, same avatar in a new match, invalid seeds, a match saved before the change
 - [x] 4.2 The score panel fits 660 x 330 and 568 x 250
 - [x] 4.3 Deploy; confirm the live build id, then repeat 4.1 live
-- [ ] 4.4 Marco: desktop and phone
+- [x] 4.4 Marco: desktop and phone
 - [x] 4.5 Update the Avatars section of `AGENTS.md`
