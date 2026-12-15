@@ -22,9 +22,9 @@
 - [x] 4.1 Local, two browsers: full round, draw, play again, a watcher, reload, reconnect
 - [x] 4.2 Board and popup fit 660 x 330 without scrolling
 - [x] 4.3 Deploy; confirm the live build id, then repeat 4.1 live
-- [ ] 4.4 Marco: desktop and phone, with the QR code and a locked screen
+- [x] 4.4 Marco: desktop and phone, with the QR code and a locked screen
 
 ## 5. Clean up
 
-- [ ] 5.1 Remove `/lab/room` and `LabRoom` (`deleted_classes` migration); deploy
-- [ ] 5.2 Update `docs/roadmap.md`, `README.md` and `AGENTS.md`
+- [x] 5.1 Remove `/lab/room` and `LabRoom` (`deleted_classes` migration); deploy
+- [x] 5.2 Update `docs/roadmap.md`, `README.md` and `AGENTS.md`

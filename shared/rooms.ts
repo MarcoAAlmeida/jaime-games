@@ -2,12 +2,6 @@
 export const ROOM_ID = /^[\w-]{6,32}$/
 export const PLAYER_ID = /^[\w-]{16,64}$/
 
-export interface LabState {
-  type: 'state'
-  count: number
-  people: number
-}
-
 /** Two seats, each holding a player's secret id. Never send these to anyone. */
 export type Seats = [string | null, string | null]
 

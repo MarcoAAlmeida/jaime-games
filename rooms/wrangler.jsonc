@@ -12,12 +12,12 @@
   "dev": { "port": 8787 },
   "durable_objects": {
     "bindings": [
-      { "name": "LabRoom", "class_name": "LabRoom" },
       { "name": "TicTacToeRoom", "class_name": "TicTacToeRoom" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["LabRoom"] },
-    { "tag": "v2", "new_sqlite_classes": ["TicTacToeRoom"] }
+    { "tag": "v2", "new_sqlite_classes": ["TicTacToeRoom"] },
+    { "tag": "v3", "deleted_classes": ["LabRoom"] } // the two-phone test
   ]
 }

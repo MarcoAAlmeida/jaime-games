@@ -7,12 +7,12 @@ every available game.
 
 ## Status
 
-Scaffold only. Stack: Nuxt + Nuxt UI + Cloudflare Workers (Nitro's
+Tic-Tac-Toe is live at `/tic-tac-toe`. Stack: Nuxt + Nuxt UI + Cloudflare Workers (Nitro's
 `cloudflare-durable` preset), deployed to `games.jaime.stream`. Avatars
 are self-hosted via `@dicebear/core` (`server/api/avatar/[seed]`), no
 third-party API call.
 
-First game: online Tic-Tac-Toe. The plan is in `docs/roadmap.md`; what
+The plan is in `docs/roadmap.md`; what
 we learned from boterie's games is in `docs/pixijs-lessons.md`; free art
 and sounds are in `docs/assets.md`.
 
@@ -29,5 +29,7 @@ Same OpenSpec convention as jaime:
 npm run deploy
 ```
 
-Builds and runs `wrangler deploy`. No D1 database yet — added if/when a
-feature needs persistence beyond a Durable Object's own storage.
+Deploys the rooms Worker (`rooms/`), then builds and deploys the app.
+Matches live in Durable Objects; there is no D1 database yet. For local
+dev run both `npm run dev:rooms` and `npm run dev`; `npm test` covers the
+rules.

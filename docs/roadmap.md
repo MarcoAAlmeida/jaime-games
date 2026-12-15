@@ -10,27 +10,19 @@ Updated 2026-12-15.
 - **jaime**: its site links to `games.jaime.stream`. Its own `/games`
   gallery goes away once the list here is live.
 
-## 1. Tic-Tac-Toe, online
+## 1. Tic-Tac-Toe, online: done
 
-The goal is multiplayer, so the game itself stays tiny: plain DOM, no
-PixiJS. Create a match, share the link, play as guests.
+Live since 2026-12-15 at `/tic-tac-toe`; behaviour in `openspec/specs/`
+(`match-rooms`, `tic-tac-toe`). For the next game, reuse `GameScreen`,
+`ShareMatch`, `useRoom` and `shared/rooms.ts`, and add a room class in
+`rooms/`.
 
-- Rules are a pure module (`docs/pixijs-lessons.md`, "Rules and drawing").
-- The server decides: clients send moves, the room validates them and
-  broadcasts the state.
-- One Durable Object per match. State survives a restart.
-- Reconnecting gets you your seat back; a third visitor watches.
-- Share popup, reusable by later games: a QR code of the match link (dark
-  on a white card, made in the browser), copy link, and the phone's share
-  menu. Opens by itself while you wait alone, closes when someone joins.
-- Full screen, landscape. The popup has to fit a short landscape screen.
-
-The old plan had a separate PixiJS re-skin as the next stage. Dropped:
-boterie's games already taught us that part.
+Next for it: avatars (`openspec/changes/add-player-avatars`).
 
 ## 2. The games list
 
-The home page lists the available games, replacing jaime's `/games`.
+Started: the home page links to Tic-Tac-Toe. It will list every available
+game, replacing jaime's `/games`.
 Order matters, so no game loses its link:
 
 1. List the games here, linking to the existing ones at their current
@@ -67,10 +59,8 @@ for these games.
 Object instance named `server`. So the plan is a small second Worker in
 this repo that holds the rooms, with the Nuxt app serving the pages.
 
-Proven live on 2026-12-15 with `/lab/room`, a shared counter between two
-browsers: the rooms Worker (`rooms/`) takes `games.jaime.stream/parties/*`
+Proven live on 2026-12-15: the rooms Worker (`rooms/`) takes `games.jaime.stream/parties/*`
 by route, and the Nuxt Worker keeps the custom domain for everything else.
-Delete the lab page once Tic-Tac-Toe works; keep the Worker.
 
 - Local dev needs both: `npm run dev:rooms` (port 8787) and `npm run dev`.
 - `npm run deploy` ships the rooms first, then the app.
