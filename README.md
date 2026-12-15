@@ -18,8 +18,7 @@ and sounds are in `docs/assets.md`.
 
 ## Source of truth
 
-Same OpenSpec convention as jaime (not set up here yet; the first
-change creates these folders):
+Same OpenSpec convention as jaime:
 
 - `openspec/specs/` — current behavior contracts, by capability
 - `openspec/changes/` — in-flight and archived work
