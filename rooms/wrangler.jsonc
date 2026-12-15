@@ -1,0 +1,17 @@
+{
+  // The rooms Worker: one Durable Object per room. The Nuxt app serves the
+  // pages (../wrangler.jsonc); Nitro can only reach a single Durable Object,
+  // so rooms live in their own Worker. See ../docs/roadmap.md.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "jaime-games-rooms",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-07-15",
+  // This route wins over the Nuxt Worker's custom domain for /parties/*.
+  "routes": [{ "pattern": "games.jaime.stream/parties/*", "zone_name": "jaime.stream" }],
+  "workers_dev": false,
+  "dev": { "port": 8787 },
+  "durable_objects": {
+    "bindings": [{ "name": "LabRoom", "class_name": "LabRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LabRoom"] }]
+}
