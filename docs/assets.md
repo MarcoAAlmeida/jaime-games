@@ -24,6 +24,26 @@ the ship sets are pixel art.
 | [Isometric Chess](https://screamingbrainstudios.itch.io/isometric-chess) (Screaming Brain Studios) | Pieces and boards | Chess |
 | [Voxel Board Games](https://kytric.itch.io/board-game-assets) (Kytric) | 3D voxel models | 3D games |
 
+| [Kenney Sci-Fi Sounds](https://kenney.nl/assets/sci-fi-sounds) | 70 sounds: explosions, engines, lasers | Action |
+| [Kenney Impact Sounds](https://kenney.nl/assets/impact-sounds) | 130 sounds: wood, metal, glass, steps | Pieces landing, hits |
+| [Tiny Naval Battle Sounds](https://opengameart.org/content/tiny-naval-battle-sounds-set) (qubodup) | Cannon, metal explosion, water impacts | Naval Battle |
+| [40 CC0 water sounds](https://opengameart.org/content/40-cc0-water-splash-slime-sfx) (rubberduck) | Splashes, bubbles, rain | Water |
+
+## In use
+
+All CC0, in `public/naval-battle/`:
+
+- Ships, from the Sea Warfare Set: battleship, cruiser and submarine are
+  cut from `Display.png`, where the guns are already mounted; the patrol
+  boat is `ShipPatrolHull.png`.
+- `shot`, `splash`, `hit`, from Tiny Naval Battle Sounds (version 2):
+  `GunShot`, `WaterSurfaceExplosion06`, `ExplosionMetal`.
+- `sink`, from Kenney Sci-Fi: `explosionCrunch_004`.
+- `ready`, `win`, `lose`, from Kenney Interface: `drop_002`,
+  `confirmation_002`, `error_003`.
+
+Sounds are short mono WAV files, because Ogg is not safe on every iPhone.
+
 ## Credit required
 
 - [game-icons.net](https://game-icons.net/about.html): about 4,100

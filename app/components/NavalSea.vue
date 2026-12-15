@@ -79,7 +79,7 @@ const doubleClick = (cell: number) => {
 .square:enabled { cursor: crosshair; }
 .square:enabled:hover { background: rgb(255 255 255 / 0.15); }
 .square:focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
-.square.aimed { background: rgb(220 38 38 / 0.55); }
+.square.aimed, .square.aimed:enabled:hover { background: rgb(220 38 38 / 0.55); }
 @media (prefers-reduced-motion: no-preference) {
   .shot.latest svg { animation: land 0.35s ease-out; }
 }

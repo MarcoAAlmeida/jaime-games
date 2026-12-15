@@ -7,7 +7,7 @@ every available game.
 
 ## Status
 
-Tic-Tac-Toe is live at `/tic-tac-toe`. Stack: Nuxt + Nuxt UI + Cloudflare Workers (Nitro's
+Tic-Tac-Toe is live at `/tic-tac-toe` and Naval Battle at `/naval-battle`. Stack: Nuxt + Nuxt UI + Cloudflare Workers (Nitro's
 `cloudflare-durable` preset), deployed to `games.jaime.stream`. Avatars
 are self-hosted via `@dicebear/core` (`server/api/avatar/critters/[seed]`), no
 third-party API call.

@@ -10,12 +10,16 @@ Updated 2026-12-15.
 - **jaime**: its site links to `games.jaime.stream`. Its own `/games`
   gallery goes away once the list here is live.
 
-## 1. Tic-Tac-Toe, online: done
+## 1. Online games: Tic-Tac-Toe and Naval Battle
 
 Live since 2026-12-15 at `/tic-tac-toe`; behaviour in `openspec/specs/`
 (`match-rooms`, `tic-tac-toe`). For the next game, reuse `GameScreen`,
-`ShareMatch`, `PlayerAvatar`, `useRoom` and `shared/rooms.ts`, and add a room class in
-`rooms/`.
+`ShareMatch`, `PlayersPanel`, `useRoom`, `useSounds` and `shared/rooms.ts`,
+and add a `MatchRoom` subclass in `rooms/`.
+
+**Naval Battle** is live too, at `/naval-battle`. Its rooms send each
+person their own view (`viewFor`), so hidden ships never reach the other
+player's browser.
 
 ## 2. The games list: live
 
@@ -29,12 +33,11 @@ push to jaime's `main` is a deploy.
 
 ## 3. Later
 
-- **Naval Battle** (next): hidden ships, so the server sends each player a
-  different view. `openspec/changes/add-naval-battle/`.
 - **pet-chase online**: one is the hippo, the other the hamster. Real
   time, so it needs smooth movement over mobile networks, and real art.
   Its rules (`sim.js` in boterie) are already separate from the drawing.
-- **Stratego**: the same, with a bigger board and richer rules.
+- **Stratego**: hidden pieces like Naval Battle, with a bigger board and
+  richer rules.
 - **Login shared with jaime**: waits on jaime's
   `fix-session-cookie-domain`. Guests are enough until then.
 
@@ -65,6 +68,8 @@ by route, and the Nuxt Worker keeps the custom domain for everything else.
   first, then the app, and waits until the live site serves the new build
   id. Test the live site only after that: for a while some requests still
   get the old version, and a 200 alone proves nothing.
+- `npm run test:e2e` plays the games in real browsers, locally. With
+  `E2E_URL=https://games.jaime.stream` it tests the live site.
 - A locked phone's connection can look open while dead: reconnect when the
   page becomes visible, and count people by id, not by connection.
 
