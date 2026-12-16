@@ -30,5 +30,5 @@
 - [x] 6.1 Browser checks: full round, secrecy of everything received, refused shots and fleets, watcher, reconnecting, mute
 - [x] 6.2 Setup and battle fit 660 x 330 and 568 x 250; squares are at least 36 px wide at 660 x 330
 - [x] 6.3 Deploy, then repeat the checks live, with Tic-Tac-Toe's
-- [ ] 6.4 Marco: desktop and phone
+- [x] 6.4 Marco: desktop and phone
 - [x] 6.5 Update `docs/roadmap.md`
