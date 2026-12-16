@@ -13,5 +13,5 @@
 ## 3. Try
 
 - [x] 3.0 After Marco's first try (2026-12-16): refuel while standing, lava, easier landings
-- [ ] 3.1 Deploy
+- [x] 3.1 Deploy
 - [ ] 3.2 Marco: play on a phone; tune fuel and speed
