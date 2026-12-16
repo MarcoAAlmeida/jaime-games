@@ -41,8 +41,9 @@ push to jaime's `main` is a deploy.
 
 ## 3. Later
 
-- **Dots Drop, two players**: a race down the same shaft. `shared/drop.ts`
-  builds the shaft from a seed, so a room only has to share that.
+- **Two Dots Drop**, live with bumps and TNT. Possible next: moving gaps and
+  gates, flame push, fuel theft, help for whoever is behind. Real-time rooms
+  share `rooms/src/live-room.ts`; `?stats` shows delay and corrections.
 - **A deeper Dots Chase**, beside the first one: same look, larger
   level, characters. Controls come first: swipes instead of buttons,
   `openspec/changes/add-swipe-controls/`.

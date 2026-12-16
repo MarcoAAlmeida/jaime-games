@@ -15,7 +15,7 @@ test('fall, brake, kick, crash, again; the best depth is kept', async ({ browser
   const shot = (name: string) => p.screenshot({ path: test.info().outputPath(`${name}.png`) })
   await p.goto('/', { waitUntil: 'networkidle' })
   await shot('list')
-  await p.getByTestId('game').filter({ hasText: 'Dots Drop' }).click()
+  await p.getByTestId('game').filter({ has: p.getByText('Dots Drop', { exact: true }) }).click()
   await p.waitForFunction(() => '__game' in globalThis)
   await p.touchscreen.tap(100, 400) // the first finger lift goes full screen
   await p.waitForTimeout(700)

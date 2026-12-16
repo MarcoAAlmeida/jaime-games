@@ -130,7 +130,7 @@ export function drawTwo(c: CanvasRenderingContext2D, { shaft, taken, racers, at,
     }
   }
   drawLava(c, even(lava) - top, t)
-  if (count) digits(c, String(count), WIDTH / 2 - 36, height * 0.45, 24, '#fff')
+  if (count) digits(c, String(count), WIDTH / 2 - 36, even(height * 0.78), 24, '#fff')
 }
 
 /** A crate of TNT standing at y. */

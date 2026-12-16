@@ -9,5 +9,5 @@
 ## 2. Finish it, after 1.5
 
 - [ ] 2.1 Tune bounces, spikes, stun and length from what 1.5 shows
-- [ ] 2.2 Sounds, hints, start page, picture; on the games list
-- [ ] 2.3 Update `docs/roadmap.md`: TNT comes next
+- [x] 2.2 Sounds, hints, start page, picture; on the games list
+- [x] 2.3 Update `docs/roadmap.md`

@@ -33,7 +33,6 @@ const depth = ref(0)
 const over = ref<Drop['over']>('')
 const record = ref(false)
 const learned = reactive({ steer: false, brake: false, kick: false, refuel: false })
-const hint = computed(() => !learned.brake ? { icon: 'i-lucide-flame', text: 'Hold to brake' } : !learned.kick ? { icon: 'i-lucide-move-up', text: 'Swipe up to kick' } : !learned.refuel ? { icon: 'i-lucide-fuel', text: 'Land to refuel' } : null)
 /** shown the first time the lava comes into view */
 const warning = ref(false)
 let warned = false
@@ -181,14 +180,7 @@ onBeforeUnmount(() => {
           <p v-if="warning" class="hint left-1/2 top-[45%]! text-orange-400" role="status" data-testid="warning">
             Don't stop for long!
           </p>
-          <p v-if="!learned.steer" class="hint left-[25%]" data-testid="hint-steer">
-            <UIcon name="i-lucide-move-horizontal" class="size-8" />
-            Swipe to steer
-          </p>
-          <p v-if="hint" class="hint left-[75%]" data-testid="hint-rocket">
-            <UIcon :name="hint.icon" class="size-8" />
-            {{ hint.text }}
-          </p>
+          <RocketHints :learned="learned" />
         </template>
       </div>
 
