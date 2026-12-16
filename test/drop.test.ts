@@ -120,6 +120,21 @@ describe('TNT', () => {
   })
 })
 
+describe('falling without landing', () => {
+  it('gets faster and faster, until a landing starts it over', () => {
+    const d = falling()
+    run(d, 0, 60)
+    const one = d.vy
+    run(d, 0, 120)
+    expect(one).toBeGreaterThan(600)
+    expect(d.vy).toBeGreaterThan(one + 700)
+    run(d, 0, 600)
+    expect(d.vy).toBe(DROP.wild)
+    run(d, BURN, 80)
+    expect(d.vy).toBe(DROP.drift)
+  })
+})
+
 describe('the end', () => {
   it('a fast landing ends the run, a braked one does not', () => {
     const fast = falling(500)
@@ -141,6 +156,22 @@ describe('the end', () => {
 })
 
 /** Plays like a careful person: heads for the way through, brakes when late or about to land. */
+/** Keeps its speed in hand, and stops on a ledge to refuel when the tank gets low. */
+function wise(d: Drop, early = 1, lead = 0): number {
+  const row = d.rows.find(r => r.y > d.y + 0.5)!
+  if (d.ground && d.fuel < 0.95 && d.y - SIZE - d.lava > 120) return 0
+  const far = row.y - d.y
+  const whole = !row.gone && !row.gate && !row.crumble
+  if (!d.ground && d.fuel < 0.6 && whole && far < 500) {
+    // towards the widest part of it, braking in time
+    const [a, b] = spans(row, d.t).sort((p, q) => q[1] - q[0] - p[1] + p[0])[0]!
+    const off = (a + b) / 2 - d.x - d.vx * lead
+    const stop = Math.max(0, d.vy ** 2 - (DROP.safe - 80) ** 2) / (2 * DROP.brake) + d.vy * (STEP * 4 + lead)
+    return (Math.abs(off) < 12 ? 0 : off > 0 ? RIGHT : LEFT) | (d.vy > DROP.safe - 80 && far < stop + 40 ? BURN : 0)
+  }
+  return robot(d, early, lead) | (d.vy > 620 ? BURN : 0)
+}
+
 function robot(d: Drop, early = 1, lead = 0): number {
   const row = d.rows.find(r => r.y > d.y + 0.5 || (d.ground && Math.abs(r.y - d.y) < 1))!
   const far = row.y - d.y - d.vy * lead
@@ -168,7 +199,7 @@ describe('the shaft', () => {
     const d = new Drop(seed)
     let least = 1
     while (!d.over && d.t < 60 * 240) {
-      d.step(robot(d))
+      d.step(wise(d))
       least = Math.min(least, d.fuel)
     }
     return { depth: metres(d.deepest), over: d.over, seconds: Math.round(d.t / 60), least }
@@ -185,12 +216,21 @@ describe('the shaft', () => {
       const d = new Drop(seed)
       const late: number[] = Array(12).fill(0)
       while (!d.over && d.t < 60 * 240) {
-        late.push(robot(d, 2.2, 0.2))
+        late.push(wise(d, 2.2, 0.2))
         d.step(late.shift()!)
       }
       return metres(d.deepest)
     }).sort((a, b) => a - b)
     expect(depths[30]).toBeGreaterThan(ZONE / 2)
+  })
+
+  it('punishes whoever only brakes at the last moment and never lands', () => {
+    const depths = Array.from({ length: 40 }, (_, seed) => {
+      const d = new Drop(seed)
+      while (!d.over && d.t < 20000) d.step(robot(d))
+      return metres(d.deepest)
+    }).sort((a, b) => a - b)
+    expect(depths[20]).toBeLessThan(ZONE * 2)
   })
 
   it('is over quickly for whoever never brakes', () => {

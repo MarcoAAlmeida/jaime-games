@@ -40,6 +40,15 @@ export function drawDrop(c: CanvasRenderingContext2D, { game, at, height, sparks
     for (let x = 12; x < WIDTH - 12; x += 12) block(x, (game.best + 1) * METRE, 6, 4)
   }
 
+  // past the ordinary speed: lines rushing by, longer and more of them the faster it gets
+  const wild = Math.min(1, Math.max(0, (game.vy - 650) / 1300))
+  c.fillStyle = '#52525b'
+  for (let i = 0; i < Math.ceil(wild * 22) && burst === undefined; i++) {
+    const long = even(40 + wild * 150)
+    const y = ((i * 211 - at.y * 1.6) % (height + long) + height + long) % (height + long) - long
+    c.fillRect(even(20 + (i * 137) % (WIDTH - 40)), even(y), 2, long)
+  }
+
   let above = -Infinity
   for (const row of game.rows) {
     if (row.wind && row.y > top && above < top + height) {

@@ -18,6 +18,10 @@ export const DROP = {
   fastest: 460, // at the top...
   faster: 0.4, // ...plus this much per metre...
   limit: 860, // ...up to here
+  // One Dot Drop only: past that speed you go on getting faster until you land, brake or kick
+  pull: 1600, // its gravity up to there
+  rush: 420, // and from there on
+  wild: 2600, // no faster than this
   drift: 150, // falling speed while braking
   brake: 2200, // how quickly braking gets there
   tank: 2, // seconds of braking in a full tank
@@ -137,8 +141,9 @@ export interface Flyer {
 /**
  * Moves a shape one step: steering, walls, rocket, falling. Landing is up to the game: `ground`
  * is false afterwards. `loose`: thrown about, so it slides on without steering.
+ * `rush`: never stops getting faster.
  */
-export function fly(b: Flyer, keys: number, { wind = 0, loose = false } = {}): { wall: -1 | 0 | 1, events: Event[] } {
+export function fly(b: Flyer, keys: number, { wind = 0, loose = false, rush = false } = {}): { wall: -1 | 0 | 1, events: Event[] } {
   const events: Event[] = []
   b.kicked++
   const dir = (keys & RIGHT ? 1 : 0) - (keys & LEFT ? 1 : 0)
@@ -162,10 +167,13 @@ export function fly(b: Flyer, keys: number, { wind = 0, loose = false } = {}): {
     b.fuel = Math.max(0, b.fuel - STEP / DROP.tank)
   }
   if ((b.burning && !b.fuel) || (keys & BOOST && b.kicked)) events.push('empty')
-  const top = fastest(b.y) * (wall && dir ? DROP.rub : 1)
+  const rubbing = wall !== 0 && dir !== 0
+  const free = rush && !rubbing && !b.burning
+  const top = free ? DROP.wild : fastest(b.y) * (rubbing ? DROP.rub : 1)
+  const gravity = !rush ? DROP.gravity : free && b.vy >= fastest(b.y) ? DROP.rush : DROP.pull
   if (b.burning && b.vy > DROP.drift) b.vy = approach(b.vy, DROP.drift, DROP.brake * STEP)
-  else if (b.vy > top) b.vy = approach(b.vy, top, DROP.gravity * STEP)
-  else b.vy = Math.min(b.burning ? DROP.drift : top, b.vy + DROP.gravity * STEP)
+  else if (b.vy > top) b.vy = approach(b.vy, top, gravity * STEP)
+  else b.vy = Math.min(b.burning ? DROP.drift : top, b.vy + gravity * STEP)
   b.y += b.vy * STEP
   b.ground = false
   return { wall, events }
@@ -314,7 +322,7 @@ export class Drop implements Flyer {
     this.protected = tumbling && !this.tumble ? DROP.protected : less(this.protected)
     this.knock = less(this.knock)
     this.leave = keys & LEAVE && !tumbling ? DROP.soon : less(this.leave)
-    const { wall, events } = fly(this, tumbling ? 0 : this.knock ? keys & ~(LEFT | RIGHT) : keys, { wind: this.started ? next?.wind : 0, loose: tumbling || this.knock > 0 })
+    const { wall, events } = fly(this, tumbling ? 0 : this.knock ? keys & ~(LEFT | RIGHT) : keys, { wind: this.started ? next?.wind : 0, loose: tumbling || this.knock > 0, rush: true })
     this.events = events
     if (!tumbling && !this.protected && spiked(this, wall, this.spikes)) {
       this.tumble = DROP.tumble

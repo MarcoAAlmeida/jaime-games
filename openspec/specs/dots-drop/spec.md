@@ -11,6 +11,10 @@ The system SHALL let the player steer with the left thumb and slow the fall
 with the right. Braking and kicking SHALL use fuel, and neither SHALL work
 without it.
 
+#### Scenario: Not stopping
+- **WHEN** the shape falls on without landing, braking or kicking
+- **THEN** it goes faster and faster, until nobody could steer it, and a landing starts it over
+
 #### Scenario: Braking
 - **WHEN** the right thumb is held down and there is fuel
 - **THEN** the fall slows to a gentle drift and the fuel goes down
