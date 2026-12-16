@@ -22,7 +22,7 @@
 
 - [x] 4.1 Browser checks with added delay (0, 100 and 200 ms) and uneven arrival: own response, corrections, smoothness
 - [x] 4.2 Deploy at `/dots-chase`, not on the games list
-- [ ] 4.3 Marco: desktop against phone, on Wi-Fi and on mobile data
+- [x] 4.3 Marco: desktop against phone, on Wi-Fi and on mobile data
 - [x] 4.4 **Stop.** Write down what was measured and felt; go on only when Marco says so
 
 Marco gave the go-ahead for step 2 on 2026-12-15, without notes on how it
@@ -53,6 +53,6 @@ newest known place.
 
 - [x] 7.1 Browser checks: a full round both ways, the seam, tampered input, watcher, pause and return, mute
 - [x] 7.2 Everything fits 660 x 330 and 568 x 250
-- [ ] 7.3 Deploy, then repeat the checks live, with the other games'
-- [ ] 7.4 Marco: desktop and phone
+- [x] 7.3 Deploy, then repeat the checks live, with the other games'
+- [x] 7.4 Marco: desktop and phone
 - [x] 7.5 Update `docs/roadmap.md`

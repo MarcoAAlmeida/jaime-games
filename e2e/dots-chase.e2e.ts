@@ -1,6 +1,6 @@
-import { type Browser, type BrowserContextOptions, expect, type Page, test } from '@playwright/test'
+import { type Browser, type BrowserContextOptions, expect, type Page } from '@playwright/test'
 import { MAP, touching, way } from '../shared/dots-chase'
-import { DESKTOP, expectFits, listen, person, PHONE, playerId, sendRaw, SMALL_PHONE } from './helpers'
+import { DESKTOP, expectFits, listen, person, PHONE, playerId, sendRaw, SMALL_PHONE, test } from './helpers'
 
 const PARTY = 'dots-chase-room'
 interface Game { phase: string, run: number, view: { places: [{ x: number, y: number }, { x: number, y: number }] }, stats: { delay: number, worst: number, corrections: number, biggest: number, behind: number, gaps: number } }
@@ -238,7 +238,7 @@ test('rounds: a catch with its photo finish, swapped roles, a pause, and time ru
   listen(back, b.received)
   await back.goto(url)
   await expect(status(back)).toHaveText('You\'re the square. Touch the circle!')
-  expect((await places(back))[0].x).toBeCloseTo(before.x, 0)
+  await expect.poll(async () => Math.abs(way((await places(back))[0].x, before.x))).toBeLessThan(0.5)
   await playing(back)
   const left = b.received.filter(r => r.startsWith('{"type":"state"')).map(r => JSON.parse(r).game.left as number).at(-1)!
   expect(left).toBeLessThan(44_000)

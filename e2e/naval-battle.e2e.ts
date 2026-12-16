@@ -1,7 +1,7 @@
-import { type Browser, expect, type Page, test } from '@playwright/test'
+import { type Browser, expect, type Page } from '@playwright/test'
 import type { NavalView } from '../shared/naval-battle'
 import type { MatchState } from '../shared/rooms'
-import { DESKTOP, expectFits, listen, type Person, person, PHONE, playerId, readQR, sendRaw, SMALL_PHONE } from './helpers'
+import { DESKTOP, expectFits, listen, type Person, person, PHONE, playerId, readQR, sendRaw, SMALL_PHONE, test } from './helpers'
 
 const PARTY = 'naval-battle-room'
 const LENGTH: Record<string, number> = { battleship: 4, submarine: 3, cruiser: 3, patrol: 2 }

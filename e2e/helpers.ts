@@ -1,6 +1,14 @@
-import { type Browser, type BrowserContextOptions, expect, type Page } from '@playwright/test'
+import { type Browser, type BrowserContextOptions, expect, type Page, test as base } from '@playwright/test'
 import jsQR from 'jsqr'
 import { PNG } from 'pngjs'
+
+/** Closes every browser window a test opened: left open, old matches keep playing and slow the next tests. */
+export const test = base.extend<{ tidy: void }>({
+  tidy: [async ({ browser }, use) => {
+    await use()
+    for (const context of browser.contexts()) await context.close()
+  }, { auto: true }]
+})
 
 /** A landscape iPhone with Safari's bars showing. */
 export const PHONE: BrowserContextOptions = { viewport: { width: 660, height: 330 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }

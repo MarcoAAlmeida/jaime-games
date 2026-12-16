@@ -1,5 +1,5 @@
-import { expect, type Page, test } from '@playwright/test'
-import { avatars, DESKTOP, expectFits, listen, person, PHONE, playerId, readQR, sendRaw, SMALL_PHONE } from './helpers'
+import { expect, type Page } from '@playwright/test'
+import { avatars, DESKTOP, expectFits, listen, person, PHONE, playerId, readQR, sendRaw, SMALL_PHONE, test } from './helpers'
 
 const cell = (p: Page, i: number) => p.getByTestId('board').locator('button').nth(i)
 const status = (p: Page) => p.getByTestId('status')
