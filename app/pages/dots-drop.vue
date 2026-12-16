@@ -12,12 +12,13 @@ const { muted, play, toggleMute } = useSounds<Event | 'burn'>({
   kick: [{ hz: 160, to: 620, long: 0.2 }],
   empty: [{ hz: 120, long: 0.05 }, { hz: 90, at: 0.08, long: 0.08 }],
   cell: [{ hz: 660, long: 0.06 }, { hz: 990, at: 0.06, long: 0.1 }],
+  full: [{ hz: 523, long: 0.06 }, { hz: 784, at: 0.07, long: 0.08 }],
   land: [{ hz: 180, to: 120, long: 0.06 }],
   crumble: [{ hz: 240, to: 90, long: 0.3 }],
   zone: [{ hz: 392, long: 0.09 }, { hz: 523, at: 0.1, long: 0.09 }, { hz: 784, at: 0.2, long: 0.16 }],
   best: [{ hz: 784, long: 0.08 }, { hz: 1047, at: 0.09, long: 0.2 }],
   crash: [{ hz: 300, to: 40, long: 0.45 }],
-  crushed: [{ hz: 110, to: 35, long: 0.5 }]
+  burnt: [{ hz: 110, to: 35, long: 0.5 }]
 })
 
 // as much of the shaft as the screen is tall, within reason so that it stays fair
@@ -31,7 +32,11 @@ const best = ref(0)
 const depth = ref(0)
 const over = ref<Drop['over']>('')
 const record = ref(false)
-const learned = reactive({ steer: false, brake: false, kick: false })
+const learned = reactive({ steer: false, brake: false, kick: false, refuel: false })
+const hint = computed(() => !learned.brake ? { icon: 'i-lucide-flame', text: 'Hold to brake' } : !learned.kick ? { icon: 'i-lucide-move-up', text: 'Swipe up to kick' } : !learned.refuel ? { icon: 'i-lucide-fuel', text: 'Land to refuel' } : null)
+/** shown the first time the lava comes into view */
+const warning = ref(false)
+let warned = false
 
 const canvas = useTemplateRef('canvas')
 let game = new Drop(1)
@@ -75,6 +80,11 @@ function tick() {
   if (keys & (LEFT | RIGHT)) learned.steer = true
   if (game.burning) learned.brake = true
   if (game.kicked === 0) learned.kick = true
+  if (game.ground && game.started && game.fuel === 1) learned.refuel = true
+  if (!warned && game.lava > game.y - height.value * EYE) {
+    warned = warning.value = true
+    setTimeout(() => (warning.value = false), 2500)
+  }
   for (const e of game.events) play(e)
   if (game.burning && game.t % 5 === 0) play('burn')
 
@@ -145,7 +155,7 @@ onBeforeUnmount(() => {
         <div v-if="over" class="absolute inset-x-0 top-[42%] flex justify-center">
           <div role="status" class="bg-black border-2 border-white px-6 py-4 text-center font-mono" data-testid="over">
             <p class="text-sm">
-              {{ over === 'crash' ? 'Too fast!' : 'The ceiling got you' }}
+              {{ over === 'crash' ? 'Too fast!' : 'The lava got you' }}
             </p>
             <p class="text-4xl font-bold my-1">
               {{ depth }} m
@@ -168,13 +178,16 @@ onBeforeUnmount(() => {
           <UIcon name="i-lucide-flame" class="text-3xl" />
         </span>
         <template v-if="!over">
+          <p v-if="warning" class="hint left-1/2 top-[45%]! text-orange-400" role="status" data-testid="warning">
+            Don't stop for long!
+          </p>
           <p v-if="!learned.steer" class="hint left-[25%]" data-testid="hint-steer">
             <UIcon name="i-lucide-move-horizontal" class="size-8" />
             Swipe to steer
           </p>
-          <p v-if="!learned.brake || !learned.kick" class="hint left-[75%]" data-testid="hint-rocket">
-            <UIcon :name="learned.brake ? 'i-lucide-move-up' : 'i-lucide-flame'" class="size-8" />
-            {{ learned.brake ? 'Swipe up to kick' : 'Hold to brake' }}
+          <p v-if="hint" class="hint left-[75%]" data-testid="hint-rocket">
+            <UIcon :name="hint.icon" class="size-8" />
+            {{ hint.text }}
           </p>
         </template>
       </div>

@@ -18,6 +18,9 @@ so you never look away. It is orange while too fast to land and white when
 slow enough: steady colours, not a flash, which would be tiring and can
 harm some people.
 
+**Standing refuels.** Marco expected it on the first try. It gives landing
+a reason and the lava a purpose: stay to fill up, but not too long.
+
 **Ledges only stop you from above.** You can't snag on their sides, and a
 kick goes up through them.
 

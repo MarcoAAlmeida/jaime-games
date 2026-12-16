@@ -118,14 +118,26 @@ export function drawDrop(c: CanvasRenderingContext2D, { game, at, height, sparks
     }
   }
 
-  // the ceiling, or how near it is
-  c.fillStyle = '#ef4444'
-  const ceiling = even(game.ceiling) - top
-  if (ceiling > 0) {
-    c.fillRect(0, 0, WIDTH, Math.max(0, ceiling - 12))
-    for (let x = 0; x < WIDTH; x += 28) {
-      c.fillRect(x, ceiling - 12, 20, 6)
-      c.fillRect(x + 4, ceiling - 6, 12, 6)
+  // the lava, or a glow that widens as it gets near
+  const lava = even(game.lava) - top
+  if (lava > 0) {
+    // three layers with a slow wave, the lowest the brightest: its edge is what burns
+    for (const [up, color] of [[0, '#fde047'], [8, '#f97316'], [20, '#dc2626']] as const) {
+      c.fillStyle = color
+      for (let x = 0; x < WIDTH; x += 12) {
+        const wave = even(Math.sin(x / 34 + t / 22 + up) * 5 + Math.sin(x / 13 - t / 31) * 3)
+        c.fillRect(x, 0, 12, Math.max(0, lava - 8 - up + wave))
+      }
     }
-  } else if (ceiling > -400) c.fillRect(0, 0, even(WIDTH * (1 + ceiling / 400)), 6)
+    // drips, only for show
+    for (let i = 0; i < 5; i++) {
+      const fall = (t * 1.5 + i * 37) % 120
+      c.fillStyle = fall < 50 ? '#f97316' : '#dc2626'
+      c.fillRect(even((i * 97 + 40) % WIDTH), lava - 10 + even(fall), 6, 10)
+    }
+  } else if (lava > -400) {
+    const wide = even(WIDTH * (1 + lava / 400))
+    c.fillStyle = '#f97316'
+    c.fillRect((WIDTH - wide) / 2, 0, wide, 6)
+  }
 }

@@ -47,9 +47,12 @@ describe('the rocket', () => {
     expect(d.vy).toBeGreaterThan(0)
   })
 
-  it('wastes nothing while standing', () => {
+  it('fills up while standing, even with the thumb down, in two seconds', () => {
     const d = new Drop(1)
+    d.fuel = 0
     run(d, BURN, 60)
+    expect(d.fuel).toBeCloseTo(0.5)
+    run(d, BURN, 61)
     expect([d.fuel, d.ground, d.started]).toEqual([1, true, false])
   })
 
@@ -74,11 +77,11 @@ describe('the end', () => {
     expect([soft.over, soft.ground, soft.y]).toEqual(['', true, 200])
   })
 
-  it('the ceiling catches whoever waits', () => {
+  it('the lava catches whoever waits', () => {
     const d = falling()
     floor(d, 20)
     run(d, 0, 400)
-    expect(d.over).toBe('crushed')
+    expect(d.over).toBe('burnt')
   })
 })
 

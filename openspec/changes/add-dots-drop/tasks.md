@@ -1,7 +1,7 @@
 ## 1. Rules
 
 - [x] 1.1 Fall, brake, kick, fuel, landing and crashing, with tests
-- [x] 1.2 The shaft from a seed: gaps, islands, cells, ceiling, zones
+- [x] 1.2 The shaft from a seed: gaps, islands, cells, lava, zones
 - [x] 1.3 A robot player that shows the shaft is passable
 
 ## 2. Game
@@ -12,5 +12,6 @@
 
 ## 3. Try
 
+- [x] 3.0 After Marco's first try (2026-12-16): refuel while standing, lava, easier landings
 - [ ] 3.1 Deploy
 - [ ] 3.2 Marco: play on a phone; tune fuel and speed

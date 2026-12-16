@@ -19,20 +19,21 @@ export const DROP = {
   faster: 0.4, // ...plus this much per metre...
   limit: 860, // ...up to here
   drift: 150, // falling speed while braking
-  brake: 1700, // how quickly braking gets there
+  brake: 2200, // how quickly braking gets there
   tank: 2, // seconds of braking in a full tank
   kick: 420, // upwards: about 70 units high
   kickFuel: 1 / 3,
   cell: 0.5,
-  safe: 340, // landing faster than this ends the run
+  refill: 2, // seconds of standing to fill an empty tank
+  safe: 400, // landing faster than this ends the run
   speed: 320, // sideways
   accel: 2600,
   rub: 0.7, // against a wall: this part of the fastest fall
   inset: 6, // a corner this far over a ledge doesn't count
   crumble: 21, // steps before a floor gives way
-  ceiling: 180, // its speed at the top...
-  ceilingFaster: 0.12, // ...plus this much per metre
-  ceilingLag: 850, // never further behind than this
+  lava: 180, // its speed at the top...
+  lavaFaster: 0.12, // ...plus this much per metre
+  lavaLag: 850, // never further behind than this
   wind: 130
 }
 
@@ -56,7 +57,7 @@ export interface Row {
 }
 export interface Cell { x: number, y: number, taken: boolean }
 export type Span = [from: number, to: number]
-export type Event = 'kick' | 'cell' | 'empty' | 'land' | 'crumble' | 'zone' | 'best' | 'crash' | 'crushed'
+export type Event = 'kick' | 'cell' | 'empty' | 'full' | 'land' | 'crumble' | 'zone' | 'best' | 'crash' | 'burnt'
 
 /** Small repeatable random numbers (mulberry32). */
 function randomFrom(seed: number) {
@@ -101,10 +102,10 @@ export class Drop {
   burning = false
   /** steps since the last kick */
   kicked = 999
-  ceiling = -520
-  /** the clock and the ceiling wait until the player leaves the first ledge */
+  lava = -520
+  /** the clock and the lava wait until the player leaves the first ledge */
   started = false
-  over: '' | 'crash' | 'crushed' = ''
+  over: '' | 'crash' | 'burnt' = ''
   deepest = 0
   /** in metres, from earlier runs */
   best: number
@@ -231,6 +232,10 @@ export class Drop {
         this.vy = 0
         this.ground = true
         if (!stood) this.events.push('land')
+        if (this.fuel < 1) {
+          this.fuel = Math.min(1, this.fuel + STEP / DROP.refill)
+          if (this.fuel === 1) this.events.push('full')
+        }
         if (hit.sway) this.x = clamp(this.x + middle(hit, this.t) - middle(hit, this.t - 1), SIZE / 2, WIDTH - SIZE / 2)
         // only the part over the opening breaks
         const x = middle(hit, this.t)
@@ -255,10 +260,10 @@ export class Drop {
       this.deepest = this.y
     }
     if (this.started) {
-      this.ceiling = Math.max(this.ceiling + (DROP.ceiling + metres(this.y) * DROP.ceilingFaster) * STEP, this.y - DROP.ceilingLag)
-      if (this.ceiling > this.y - SIZE) {
-        this.over = 'crushed'
-        this.events.push('crushed')
+      this.lava = Math.max(this.lava + (DROP.lava + metres(this.y) * DROP.lavaFaster) * STEP, this.y - DROP.lavaLag)
+      if (this.lava > this.y - SIZE) {
+        this.over = 'burnt'
+        this.events.push('burnt')
       }
     }
     this.grow()

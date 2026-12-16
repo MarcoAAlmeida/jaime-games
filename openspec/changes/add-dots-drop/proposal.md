@@ -10,9 +10,10 @@ you go down. Same abstract shapes and early console look.
   phone is held upright. The score is how deep you get.
 - **Falling is free, slowing down costs fuel.** Left thumb steers. Right
   thumb: hold to brake, swipe up for a kick.
-- **Fuel cells** in the shaft fill half a tank each.
-- **Hitting a ledge too fast ends the run**; a gentle landing doesn't. A
-  ceiling follows you down, so you can rest, but not for long.
+- **Standing on a ledge refills the tank** in about 2 seconds. Fuel cells in
+  the shaft are the quick way: half a tank each.
+- **Hitting a ledge too fast ends the run**; a gentle landing doesn't. Lava
+  follows you down, so you can refuel, but not for long.
 - **Every 250 m** the colours change and something new appears: moving
   gaps, crumbling floors, gates, wind.
 - The best depth is kept on the device and drawn across the shaft.

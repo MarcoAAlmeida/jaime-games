@@ -15,7 +15,14 @@ without it.
 
 #### Scenario: Empty
 - **WHEN** the tank is empty
-- **THEN** the right thumb does nothing until a fuel cell is touched
+- **THEN** the right thumb does nothing until there is fuel again
+
+### Requirement: Refuelling On A Ledge
+The system SHALL fill the tank while the shape stands on a ledge.
+
+#### Scenario: Standing
+- **WHEN** the shape stands on a ledge with an empty tank
+- **THEN** it is full after about two seconds
 
 ### Requirement: Fuel Cells
 The system SHALL fill half a tank, up to a full one, when the shape touches
@@ -27,7 +34,7 @@ a fuel cell.
 
 ### Requirement: The End Of A Run
 The system SHALL end the run when the shape hits a ledge too fast or the
-ceiling reaches it, and SHALL say which and how deep it got.
+lava that follows it down reaches it, and SHALL say which and how deep it got.
 
 #### Scenario: Gentle landing
 - **WHEN** the shape reaches a ledge slowly enough
@@ -40,6 +47,10 @@ ceiling reaches it, and SHALL say which and how deep it got.
 #### Scenario: Seeing it coming
 - **WHEN** the shape is too fast to land
 - **THEN** its colour says so
+
+#### Scenario: Lava
+- **WHEN** the lava comes into view for the first time
+- **THEN** a short message warns not to stop for long
 
 #### Scenario: Again
 - **WHEN** the run has ended and the player taps
