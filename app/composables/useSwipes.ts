@@ -1,29 +1,36 @@
-import { JUMP, LEFT, RIGHT } from '#shared/dots-chase'
-import { type RunMode, Swipes } from '#shared/swipes'
+import { LEFT, RIGHT } from '#shared/dots-chase'
+import { BOOST, HOP } from '#shared/leaps'
+import { Swipes } from '#shared/swipes'
 
-const KEYS: Record<string, number> = { ArrowLeft: LEFT, KeyA: LEFT, ArrowRight: RIGHT, KeyD: RIGHT, ArrowUp: JUMP, KeyW: JUMP, Space: JUMP }
+const SIDES: Record<string, number> = { ArrowLeft: LEFT, KeyA: LEFT, ArrowRight: RIGHT, KeyD: RIGHT }
+const JUMPS = ['ArrowUp', 'KeyW', 'Space']
+const HIGH = 6 // steps a jump key must be held to make the jump a high one
 
 /**
  * Play with two thumbs and no buttons; see shared/swipes.ts. `surface` is the element that covers
- * the screen. Also takes the keyboard. `thumbs` says where to draw each thumb's trace.
+ * the screen. On a keyboard: tap a jump key for a hop, hold it for a high jump. `thumbs` says where
+ * to draw each thumb's trace.
  */
-export function useSwipes(surface: Readonly<Ref<HTMLElement | null>>, mode: Ref<RunMode>) {
+export function useSwipes(surface: Readonly<Ref<HTMLElement | null>>) {
   const swipes = new Swipes()
   const keyboard = new Set<string>()
+  let pressed = 0 // steps since a jump key went down, or 0
   const thumbs = shallowRef<{ steer: { x: number, y: number } | null, jump: { x: number, y: number, on: boolean } | null, dir: number }>({ steer: null, jump: null, dir: 0 })
-  const tuning = reactive({ took: 0, missed: 0 })
 
   const show = () => {
     const { steer, jump, dir } = swipes
     thumbs.value = { steer: steer && { x: steer.x, y: steer.y }, jump: jump && { x: jump.x, y: jump.y, on: jump.on }, dir }
-    tuning.took = Math.round(swipes.took)
-    tuning.missed = swipes.missed
   }
 
-  /** the buttons held right now */
-  const held = () => {
-    let all = swipes.keys(performance.now())
-    for (const code of keyboard) all |= KEYS[code]!
+  /** the signals for the next step; call once per step */
+  const next = () => {
+    let all = swipes.next()
+    for (const code of keyboard) all |= SIDES[code]!
+    if (pressed) {
+      if (pressed === 1) all |= HOP
+      if (pressed === HIGH) all |= BOOST
+      pressed++
+    }
     return all
   }
 
@@ -39,11 +46,12 @@ export function useSwipes(surface: Readonly<Ref<HTMLElement | null>>, mode: Ref<
     show()
   }
   const up = (e: PointerEvent) => {
-    swipes.up(e.pointerId, e.timeStamp)
+    swipes.up(e.pointerId)
     show()
   }
   const release = () => {
     keyboard.clear()
+    pressed = 0
     swipes.release()
     show()
   }
@@ -53,16 +61,16 @@ export function useSwipes(surface: Readonly<Ref<HTMLElement | null>>, mode: Ref<
     if (e.cancelable && (x < 30 || x > innerWidth - 30)) e.preventDefault()
   }
   const press = (e: KeyboardEvent) => {
-    if (!(e.code in KEYS) || e.ctrlKey || e.metaKey || e.altKey) return
+    const jump = JUMPS.includes(e.code)
+    if ((!jump && !(e.code in SIDES)) || e.ctrlKey || e.metaKey || e.altKey) return
     e.preventDefault()
-    keyboard.add(e.code)
+    if (!jump) keyboard.add(e.code)
+    else if (!e.repeat) pressed = 1
   }
-  const letGo = (e: KeyboardEvent) => keyboard.delete(e.code)
-
-  watch(mode, (m) => {
-    swipes.mode = m
-    release()
-  }, { immediate: true })
+  const letGo = (e: KeyboardEvent) => {
+    keyboard.delete(e.code)
+    if (JUMPS.includes(e.code) && pressed > 1) pressed = 0
+  }
 
   onMounted(() => {
     const el = surface.value!
@@ -83,5 +91,5 @@ export function useSwipes(surface: Readonly<Ref<HTMLElement | null>>, mode: Ref<
     document.removeEventListener('visibilitychange', release)
   })
 
-  return { held, thumbs, tuning }
+  return { next, thumbs }
 }

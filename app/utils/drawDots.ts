@@ -1,6 +1,6 @@
 // Draws Dots Chase on a small canvas that is then enlarged, so everything has big square pixels.
 // Only reads; never changes the game.
-import { MAP, SOLIDS, SPECS, VIEW, way, wrap } from '#shared/dots-chase'
+import { MAP, type Solid, SOLIDS, SPECS, VIEW, way, wrap } from '#shared/dots-chase'
 
 export interface Place { x: number, y: number }
 export interface Scene {
@@ -18,6 +18,8 @@ export interface Scene {
   burst?: number
   /** how much of the map to show, when not the usual 960 x 480; the canvas must be half of it */
   view?: { width: number, height: number }
+  /** the map's blocks, when not Dots Chase's */
+  solids?: Solid[]
 }
 
 export const PIXELS = { width: 480, height: 240 }
@@ -50,7 +52,7 @@ function shape(c: CanvasRenderingContext2D, role: 0 | 1, x: number, y: number, s
   }
 }
 
-export function drawDots(c: CanvasRenderingContext2D, { places, eye, zoom = 1, you, time, count, burst, view = VIEW }: Scene) {
+export function drawDots(c: CanvasRenderingContext2D, { places, eye, zoom = 1, you, time, count, burst, view = VIEW, solids = SOLIDS }: Scene) {
   const scale = PIXELS.width / VIEW.width
   c.setTransform(scale, 0, 0, scale, 0, 0)
   c.fillStyle = '#000'
@@ -74,7 +76,7 @@ export function drawDots(c: CanvasRenderingContext2D, { places, eye, zoom = 1, y
     c.fillStyle = ZONES[Math.floor(x / ZONE)]!
     c.fillRect(screen(x), MAP.floor, 60, 8) // marks, so you can see yourself move
   }
-  for (const s of SOLIDS) {
+  for (const s of solids) {
     const left = screen(s.x + s.w / 2) - s.w / 2
     if (left > view.width || left + s.w < 0) continue
     c.fillStyle = ZONES[Math.floor(s.x / ZONE)]!
@@ -93,7 +95,7 @@ export function drawDots(c: CanvasRenderingContext2D, { places, eye, zoom = 1, y
     c.beginPath()
     c.rect(0, 0, MINI.w, MINI.h)
     c.clip()
-    for (const s of SOLIDS) {
+    for (const s of solids) {
       c.fillStyle = ZONES[Math.floor(s.x / ZONE)]!
       c.fillRect(s.x * sx, s.y * sy, s.w * sx, Math.max(2, s.h * sy))
     }

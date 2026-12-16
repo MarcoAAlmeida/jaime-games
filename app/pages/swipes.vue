@@ -1,32 +1,31 @@
 <script setup lang="ts">
-// Practice for the swipe controls, alone, on the Dots Chase map. Not on the games list.
-import { JUMP, LEFT, MAP, move, newBody, RIGHT, SOLIDS, STEP, touching, way, wrap } from '#shared/dots-chase'
-import type { RunMode } from '#shared/swipes'
+// Practice for the swipe controls and the three jumps, alone. Not on the games list.
+import { LEFT, MAP, RIGHT, STEP, touching, way, wrap } from '#shared/dots-chase'
+import { BOOST, HOP, leap, newLeaper, PRACTICE } from '#shared/leaps'
 
 useHead({ title: 'Swipe practice', meta: [{ name: 'robots', content: 'noindex' }] })
 
-const MODES: { value: RunMode, label: string, how: string }[] = [
-  { value: 'hold', label: 'Hold', how: 'Lift your thumb to stop' },
-  { value: 'keep', label: 'Keep going', how: 'Tap on the left to stop' }
-]
-const mode = ref<RunMode>('hold')
 const surface = useTemplateRef('surface')
-const { held, thumbs, tuning } = useSwipes(surface, mode)
+const { next, thumbs } = useSwipes(surface)
 
 // without buttons the ground can be thin, so everything else is larger
 const SEEN = { width: 840, height: 420 }
 const canvas = useTemplateRef('canvas')
-let me = newBody(0)
+let me = newLeaper(200)
 let before = me
 let target: Place = { x: 700, y: MAP.floor }
 const touched = ref(0)
-const learned = reactive({ run: false, jump: false })
+const jumped = ref('')
+const JUMPS = { '': '', 'ground': 'jump', 'air': 'double jump', 'wall': 'wall jump' }
+const learned = reactive({ run: false, hop: false, high: false, air: false, wall: false })
+/** one hint at a time, in the order they build on each other */
+const hint = computed(() => !learned.hop ? 'Tap to hop' : !learned.high ? 'Swipe up to jump high' : !learned.air ? 'Tap again in the air' : !learned.wall ? 'Jump at a tall wall, then tap' : '')
 
-/** a new spot for the circle: the ground or a shelf, not too near */
+/** a new spot for the circle: the ground or on top of something, not too near */
 function hide() {
-  const shelves = SOLIDS.filter(s => s.y <= MAP.floor - 80).map(s => ({ x: s.x + s.w / 2, y: s.y }))
-  const ground = Array.from({ length: 12 }, (_, i) => ({ x: 130 + i * 320, y: MAP.floor })).filter(p => !SOLIDS.some(s => !s.thin && Math.abs(p.x - s.x - s.w / 2) < s.w / 2 + 30))
-  const far = [...shelves, ...ground].filter(p => Math.abs(way(me.x, p.x)) > 350)
+  const tops = PRACTICE.map(s => ({ x: s.x + s.w / 2, y: s.y }))
+  const ground = Array.from({ length: 12 }, (_, i) => ({ x: 130 + i * 320, y: MAP.floor })).filter(p => !PRACTICE.some(s => !s.thin && Math.abs(p.x - s.x - s.w / 2) < s.w / 2 + 30))
+  const far = [...tops, ...ground].filter(p => Math.abs(way(me.x, p.x)) > 350)
   target = far[Math.floor(Math.random() * far.length)]!
 }
 
@@ -39,11 +38,15 @@ function loop(now: number) {
   last = now
   while (owed >= STEP) {
     owed -= STEP
-    const keys = held()
+    const keys = next()
     if (keys & (LEFT | RIGHT)) learned.run = true
-    if (keys & JUMP) learned.jump = true
+    if (keys & HOP) learned.hop = true
+    if (keys & BOOST) learned.high = true
     before = me
-    me = move(me, keys, 0)
+    me = leap(me, keys, PRACTICE)
+    if (me.last === 'air') learned.air = true
+    if (me.last === 'wall') learned.wall = true
+    jumped.value = me.ground ? '' : JUMPS[me.last]
     if (touching(me, target)) {
       touched.value++
       hide()
@@ -52,7 +55,7 @@ function loop(now: number) {
   const part = owed / STEP
   const at = { x: wrap(before.x + way(before.x, me.x) * part), y: before.y + (me.y - before.y) * part }
   const c = canvas.value?.getContext('2d')
-  if (c) drawDots(c, { places: [at, target], eye: at, you: 0, view: SEEN })
+  if (c) drawDots(c, { places: [at, target], eye: at, you: 0, view: SEEN, solids: PRACTICE })
 }
 onMounted(() => {
   last = performance.now()
@@ -80,34 +83,16 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
           <UIcon name="i-lucide-move-horizontal" class="size-8" />
           Swipe to run
         </p>
-        <p v-if="!learned.jump" class="hint left-[75%]" data-testid="hint-jump">
-          <UIcon name="i-lucide-move-up" class="size-8" />
-          Swipe up to jump
+        <p v-if="hint" class="hint left-[75%]" data-testid="hint-jump">
+          {{ hint }}
         </p>
       </div>
 
-      <div class="corner flex flex-col gap-1 items-start">
-        <div class="flex" role="radiogroup" aria-label="How running works">
-          <button
-            v-for="m in MODES"
-            :key="m.value"
-            type="button"
-            role="radio"
-            :aria-checked="mode === m.value"
-            class="px-2.5 py-2 text-xs font-mono font-bold cursor-pointer focus-visible:outline-2 outline-white"
-            :class="mode === m.value ? 'bg-white text-black' : 'bg-zinc-800 text-white'"
-            @click="mode = m.value"
-          >
-            {{ m.label }}
-          </button>
-        </div>
-        <p class="text-[0.6875rem] font-mono text-zinc-300 pointer-events-none">
-          {{ MODES.find(m => m.value === mode)!.how }}
-        </p>
-      </div>
-      <p class="corner right text-right text-[0.6875rem] font-mono text-zinc-300 pointer-events-none" data-testid="tuning">
-        touched <b class="text-white text-base">{{ touched }}</b><br>
-        swipe {{ tuning.took }} ms, missed {{ tuning.missed }}
+      <p class="corner text-sm font-mono font-bold uppercase pointer-events-none" data-testid="jumped">
+        {{ jumped }}
+      </p>
+      <p class="corner right text-right text-[0.6875rem] font-mono text-zinc-300 pointer-events-none">
+        touched <b class="text-white text-base">{{ touched }}</b>
       </p>
     </div>
   </GameScreen>
@@ -133,7 +118,8 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
 .thumb.on { background: rgb(255 255 255 / 0.2); }
 .hint {
   position: absolute;
-  top: 45%;
+  top: 20%;
+  white-space: nowrap;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;

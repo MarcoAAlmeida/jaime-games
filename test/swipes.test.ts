@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { JUMP, LEFT, MAP, move, newBody, RIGHT } from '../shared/dots-chase'
+import { LEFT, MAP, RIGHT, type Solid } from '../shared/dots-chase'
+import { BOOST, HOP, leap, type Leaper, newLeaper, PRACTICE } from '../shared/leaps'
 import { Swipes } from '../shared/swipes'
 
 const W = 660
@@ -10,109 +11,140 @@ function drag(s: Swipes, id: number, [x1, y1]: number[], [x2, y2]: number[], t: 
   return t + ms
 }
 
-describe('steering', () => {
-  it.each([[20, 40], [300, 300]])('works from anywhere on the left half (%i, %i)', (x, y) => {
+describe('the left thumb', () => {
+  it.each([[20, 40], [300, 300]])('steers from anywhere on its half (%i, %i), until it lifts', (x, y) => {
     const s = new Swipes()
     s.down(1, x, y, 0, W)
-    expect(s.keys(0)).toBe(0)
+    expect(s.next()).toBe(0)
     drag(s, 1, [x, y], [x + 15, y], 0, 40)
-    expect(s.keys(40)).toBe(RIGHT)
-    s.up(1, 60)
-    expect(s.keys(60)).toBe(0)
+    expect(s.next()).toBe(RIGHT)
+    s.up(1)
+    expect(s.next()).toBe(0)
   })
 
   it('turns with the same short swipe after drifting far, even past the middle', () => {
     const s = new Swipes()
     s.down(1, 100, 200, 0, W)
     drag(s, 1, [100, 200], [400, 200], 0, 300)
-    expect(s.keys(300)).toBe(RIGHT)
     s.move(1, 388, 200, 310) // a tremble
-    expect(s.keys(310)).toBe(RIGHT)
+    expect(s.next()).toBe(RIGHT)
     s.move(1, 383, 200, 320)
-    expect(s.keys(320)).toBe(LEFT)
+    expect(s.next()).toBe(LEFT)
   })
 
-  it('ignores a resting thumb and a second finger', () => {
+  it('may rest and tremble; a second finger is ignored', () => {
     const s = new Swipes()
     s.down(1, 100, 200, 0, W)
     for (let i = 0; i < 50; i++) s.move(1, 100 + i % 2 * 8, 200 + i % 3 * 5, i * 10)
-    expect(s.keys(500)).toBe(0)
     s.down(2, 50, 100, 510, W)
     s.move(2, 150, 100, 520)
-    expect(s.keys(520)).toBe(0)
-  })
-
-  it('keep going: runs on after lifting, until a tap', () => {
-    const s = new Swipes()
-    s.mode = 'keep'
-    s.down(1, 100, 200, 0, W)
-    s.move(1, 60, 200, 30)
-    s.up(1, 50)
-    expect(s.keys(5000)).toBe(LEFT)
-    s.down(1, 200, 100, 6000, W)
-    expect(s.keys(6001)).toBe(LEFT)
-    s.up(1, 6080)
-    expect(s.keys(6081)).toBe(0)
+    expect(s.next()).toBe(0)
   })
 })
 
-describe('jumping', () => {
-  it('starts during the swipe, and keeps the direction', () => {
+describe('the right thumb', () => {
+  it('hops the moment it lands, and a swipe makes that jump high', () => {
     const s = new Swipes()
-    s.down(1, 100, 200, 0, W)
-    s.move(1, 130, 200, 10)
-    s.down(2, 500, 250, 20, W)
-    drag(s, 2, [500, 250], [500, 225], 20, 40)
-    expect(s.keys(60)).toBe(RIGHT | JUMP)
-    expect(s.took).toBeLessThanOrEqual(40)
+    s.down(2, 500, 250, 0, W)
+    expect([s.next(), s.next()]).toEqual([HOP, 0])
+    drag(s, 2, [500, 250], [500, 220], 0, 60)
+    expect([s.next(), s.next()]).toEqual([BOOST, 0])
   })
 
-  it('again without lifting, after moving down', () => {
+  it('counts two quick taps as two jumps, even within one frame', () => {
+    const s = new Swipes()
+    for (const t of [0, 5]) {
+      s.down(2, 500, 250, t, W)
+      s.up(2)
+    }
+    expect([s.next(), s.next(), s.next()]).toEqual([HOP, HOP, 0])
+  })
+
+  it('swipes again without lifting: a new, high jump', () => {
     const s = new Swipes()
     s.down(2, 500, 250, 0, W)
     let t = drag(s, 2, [500, 250], [500, 200], 0, 50)
-    expect(s.keys(t)).toBe(JUMP)
     t = drag(s, 2, [500, 200], [500, 240], t + 300, 60)
-    expect(s.keys(t)).toBe(0)
-    t = drag(s, 2, [500, 240], [500, 210], t, 50)
-    expect(s.keys(t)).toBe(JUMP)
+    drag(s, 2, [500, 240], [500, 210], t, 50)
+    expect([s.next(), s.next(), s.next(), s.next()]).toEqual([HOP, BOOST, HOP | BOOST, 0])
   })
 
-  it('not for a slow drift, which counts as missed', () => {
+  it('does nothing more for a slow drift, and nothing after release', () => {
     const s = new Swipes()
     s.down(2, 500, 250, 0, W)
-    const t = drag(s, 2, [500, 250], [500, 200], 0, 1500)
-    expect(s.keys(t)).toBe(0)
-    s.up(2, t)
-    expect(s.missed).toBe(1)
-  })
-
-  it('a flick clears a shelf; holding goes higher', () => {
-    const height = (hold: number) => {
-      const s = new Swipes()
-      s.down(2, 500, 250, 0, W)
-      s.move(2, 500, 225, 10)
-      let b = newBody(0)
-      let top = b.y
-      for (let t = 12; t < 1500; t += 1000 / 60) {
-        if (t >= hold) s.up(2, t)
-        b = move(b, s.keys(t), 0)
-        top = Math.min(top, b.y)
-      }
-      return MAP.floor - top
-    }
-    expect(height(20)).toBeGreaterThan(92)
-    expect(height(1000)).toBeGreaterThan(height(20) + 20)
-  })
-
-  it('release lets everything go', () => {
-    const s = new Swipes()
-    s.mode = 'keep'
-    s.down(1, 100, 200, 0, W)
-    s.move(1, 130, 200, 10)
-    s.down(2, 500, 250, 10, W)
-    s.move(2, 500, 200, 20)
+    drag(s, 2, [500, 250], [500, 200], 0, 1500)
+    expect([s.next(), s.next()]).toEqual([HOP, 0])
+    s.down(1, 100, 100, 0, W)
+    s.move(1, 150, 100, 10)
     s.release()
-    expect(s.keys(21)).toBe(0)
+    expect(s.next()).toBe(0)
+  })
+})
+
+describe('jumps', () => {
+  /** plays signals at given steps; returns every step */
+  function play(b: Leaper, at: Record<number, number>, held: number, solids: Solid[] = [], steps = 150) {
+    const all: Leaper[] = []
+    for (let i = 0; i < steps; i++) all.push(b = leap(b, (at[i] ?? 0) | held, solids))
+    return all
+  }
+  const height = (all: Leaper[]) => MAP.floor - Math.min(...all.map(b => b.y))
+
+  it('a tap clears a crate, a swipe a shelf, two more than either', () => {
+    const tap = height(play(newLeaper(200), { 0: HOP }, 0))
+    const swipe = height(play(newLeaper(200), { 0: HOP, 4: BOOST }, 0))
+    const late = height(play(newLeaper(200), { 0: HOP, 12: BOOST }, 0))
+    expect(Math.abs(swipe - late)).toBeLessThan(8) // a slower swipe is as good
+    const both = height(play(newLeaper(200), { 0: HOP, 4: BOOST, 22: HOP, 26: BOOST }, 0))
+    expect(tap).toBeGreaterThan(50)
+    expect(tap).toBeLessThan(65)
+    expect(swipe).toBeGreaterThan(110)
+    expect(both).toBeGreaterThan(210)
+    expect(both).toBeLessThan(262) // the tall walls need the third
+  })
+
+  it('never more than two in the open', () => {
+    const at = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i * 6, HOP]))
+    const all = play(newLeaper(200), at, 0, [], 28)
+    expect(all.filter((b, i) => i && b.vy < all[i - 1]!.vy).length).toBe(1) // one after the first
+  })
+
+  const wall: Solid = { x: 400, y: MAP.floor - 262, w: 48, h: 262 }
+  it('a third off a wall, away from it, once', () => {
+    const all = play(newLeaper(330), { 0: HOP, 4: BOOST, 22: HOP, 26: BOOST, 44: HOP, 70: HOP }, RIGHT, [wall])
+    const kick = all.findIndex(b => b.last === 'wall')
+    expect(all[kick]!.vx).toBeLessThan(0)
+    expect(height(all)).toBeGreaterThan(280)
+    expect(all.filter((b, i) => i && b.last === 'wall' && b.vy < all[i - 1]!.vy).length).toBe(1)
+  })
+
+  it('reaches the high ledge of the practice map with all three', () => {
+    let reached = false
+    for (let second = 14; second < 26 && !reached; second++) {
+      for (let third = second + 8; third < second + 26 && !reached; third++) {
+        let b = newLeaper(2340)
+        for (let i = 0; i < 120; i++) {
+          const key = i === 0 || i === second ? HOP | BOOST : i === third ? HOP : 0
+          b = leap(b, key | (i < third ? RIGHT : LEFT), PRACTICE)
+          if (b.ground && b.y === MAP.floor - 275) reached = true
+        }
+      }
+    }
+    expect(reached).toBe(true)
+  })
+
+  it('never gets stuck or lost on the practice map', () => {
+    let seed = 7
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    let b = newLeaper(200)
+    let dir = RIGHT
+    const visited = new Set<number>()
+    for (let i = 0; i < 36000; i++) {
+      if (i % 30 === 0) dir = random() < 0.8 ? RIGHT : LEFT
+      b = leap(b, dir | (random() < 0.06 ? HOP | (random() < 0.7 ? BOOST : 0) : 0), PRACTICE)
+      visited.add(Math.floor(b.x / 240))
+      expect(PRACTICE.some(s => !s.thin && b.x + 21 > s.x && b.x - 21 < s.x + s.w && b.y > s.y + 1 && b.y - 43 < s.y + s.h)).toBe(false)
+    }
+    expect(visited.size).toBe(16)
   })
 })
