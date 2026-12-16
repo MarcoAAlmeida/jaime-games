@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LEFT, MAP, RIGHT, type Solid } from '../shared/dots-chase'
-import { BOOST, HOP, leap, type Leaper, newLeaper, PRACTICE } from '../shared/leaps'
+import { BOOST, HOP, leap, LEAVE, type Leaper, newLeaper, PRACTICE } from '../shared/leaps'
 import { Swipes } from '../shared/swipes'
 
 const W = 660
@@ -67,6 +67,18 @@ describe('the right thumb', () => {
     t = drag(s, 2, [500, 200], [500, 240], t + 300, 60)
     drag(s, 2, [500, 240], [500, 210], t, 50)
     expect([s.next(), s.next(), s.next(), s.next()]).toEqual([HOP, BOOST, HOP | BOOST, 0])
+  })
+
+  it('swipes down once, but not on the way back to another swipe up', () => {
+    const s = new Swipes()
+    s.down(2, 500, 250, 0, W)
+    drag(s, 2, [500, 250], [500, 300], 0, 60)
+    expect([s.next(), s.next(), s.next()]).toEqual([HOP, LEAVE, 0])
+    s.up(2)
+    s.down(2, 500, 250, 1000, W)
+    const t = drag(s, 2, [500, 250], [500, 200], 1000, 50)
+    drag(s, 2, [500, 200], [500, 260], t, 60)
+    expect([s.next(), s.next(), s.next()]).toEqual([HOP, BOOST, 0])
   })
 
   it('does nothing more for a slow drift, and nothing after release', () => {

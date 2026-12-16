@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { LEFT, RIGHT } from '../shared/dots-chase'
 import { BURN, DROP, SIZE, WIDTH } from '../shared/drop'
-import { BOOST } from '../shared/leaps'
-import { bounce, bumping, cellAt, endTwoRound, FINISH, lavaAt, LONGEST, matchOver, newRacer, newTwoGame, nextTwoRound, RACE, race, type Racer, refuel, type Shaft, shaftFrom } from '../shared/two-drop'
+import { BOOST, LEAVE } from '../shared/leaps'
+import { bounce, bumping, cellAt, endTwoRound, explode, FINISH, lavaAt, LONGEST, matchOver, newRacer, newTwoGame, nextTwoRound, RACE, race, type Racer, refuel, type Shaft, shaftFrom, take, without } from '../shared/two-drop'
 
 const empty: Shaft = { rows: [], cells: [], spikes: [] }
 const floor: Shaft = { ...empty, rows: [{ y: 100, solid: [[0, WIDTH]] }] }
@@ -66,6 +66,41 @@ describe('a bounce', () => {
     const stunned = { ...air({ x: 230, y: 100, ground: true }), stun: 80 }
     const [, pushed] = bounce(air({ x: 200, y: 100, vx: 320 }), stunned)
     expect(run(pushed, 0, ledge, 60).y).toBeGreaterThan(120)
+  })
+})
+
+describe('TNT', () => {
+  const at = (y: number, over: Partial<Racer> = {}) => air({ y, ground: y === 100, ...over })
+
+  it('is left on a ledge, also when asked just before landing, and kept in the air', () => {
+    expect(race(at(100, { tnt: true }), LEAVE, floor).tnt).toBe(false)
+    expect(run(race(at(80, { tnt: true, vy: 150 }), LEAVE, floor), 0, floor, 10).tnt).toBe(false)
+    expect(run(race(at(0, { tnt: true }), LEAVE, floor), BURN, floor, 60).tnt).toBe(true)
+    expect(race(at(100, { tnt: true, stun: 50 }), LEAVE, floor).tnt).toBe(true)
+  })
+
+  it('only one at a time, but fuel still', () => {
+    const cells = [{ x: 200, y: 80, taken: false, tnt: true }, { x: 200, y: 80, taken: false, tnt: false }]
+    expect(cellAt(at(100), cells, [])).toBe(0)
+    expect(cellAt(at(100, { tnt: true }), cells, [])).toBe(1)
+    expect(take(at(100), cells[0]!).tnt).toBe(true)
+  })
+
+  const bomb = { row: 0, x: 200, at: 1500 }
+  it('throws both away from it and empties their tanks; far away nothing happens', () => {
+    expect(explode([at(100), at(100)], [bomb], floor, 1499)).toBeNull()
+    const blast = explode([at(100, { x: 170 }), at(190, { x: 230 })], [bomb], floor, 1500)!
+    const [a, b] = blast.bodies
+    expect([a.vx < 0, a.vy < 0, a.fuel, b.vx > 0, b.vy > 0, b.fuel]).toEqual([true, true, 0, true, true, 0])
+    expect([blast.hit, blast.rows, blast.bombs]).toEqual([[true, true], [0], []])
+    const far = at(-300)
+    expect(explode([far, far], [bomb], floor, 1500)!.bodies).toEqual([far, far])
+  })
+
+  it('takes the ledge away, and other TNT on it goes too', () => {
+    const blast = explode([at(-900), at(-900)], [bomb, { ...bomb, at: 2500 }, { ...bomb, row: 1, at: 9000 }], floor, 1500)!
+    expect(blast.bombs).toEqual([{ ...bomb, row: 1, at: 9000 }])
+    expect(run(at(100), 0, without(floor, blast.rows), 30).y).toBeGreaterThan(150)
   })
 })
 
@@ -136,7 +171,7 @@ describe('two robots racing', () => {
         const cell = cellAt(body, shaft.cells, taken)
         if (cell !== -1) {
           taken = [...taken, cell]
-          body = refuel(body)
+          body = take(body, shaft.cells[cell]!)
         }
         let their = bodies[seat ? 0 : 1]
         if (bumping(body, their)) {
@@ -166,7 +201,7 @@ it('counts rounds, up to three, then starts a new match', () => {
   let g = newTwoGame(1)
   expect(nextTwoRound(g, 2)).toBe(g)
   for (const n of [1, 2, 3]) {
-    g = endTwoRound(g, 1, 'line', g.bodies, [], 30000)
+    g = endTwoRound(g, 1, 'line', { ...g, elapsed: 30000 })
     expect([g.score[1], matchOver(g)]).toEqual([n, n === 3])
     g = nextTwoRound(g, n + 1)
   }

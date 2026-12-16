@@ -1,0 +1,6 @@
+- [x] 1.1 Swipe down as a signal, without disturbing repeated kicks, with tests
+- [x] 1.2 Crates, carrying, leaving, fuse, blast, with tests
+- [x] 1.3 The room decides and tells both
+- [x] 1.4 Crate, fuse and blast on screen; a hint the first time you carry one
+- [x] 1.5 Two-phone check with a real blast
+- [ ] 1.6 Marco: play it. Enough crates? Fuse and reach right?

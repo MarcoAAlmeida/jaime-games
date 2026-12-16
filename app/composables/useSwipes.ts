@@ -1,6 +1,6 @@
 import { LEFT, RIGHT } from '#shared/dots-chase'
 import { BURN } from '#shared/drop'
-import { BOOST, HOP } from '#shared/leaps'
+import { BOOST, HOP, LEAVE } from '#shared/leaps'
 import { Swipes } from '#shared/swipes'
 
 const SIDES: Record<string, number> = { ArrowLeft: LEFT, KeyA: LEFT, ArrowRight: RIGHT, KeyD: RIGHT }
@@ -11,10 +11,13 @@ const HIGH = 6 // steps a jump key must be held to make the jump a high one
 /**
  * Play with two thumbs and no buttons; see shared/swipes.ts. `surface` is the element that covers
  * the screen. On a keyboard: tap a jump key for a hop, hold it for a high jump. `thumbs` says where
- * to draw each thumb's trace. With `rocket`, Space brakes and Up or W kicks (BOOST) at once.
+ * to draw each thumb's trace. With `rocket`, Space brakes and Up or W kicks (BOOST) at once;
+ * with `leave`, Down or S is the swipe down.
  */
-export function useSwipes(surface: Readonly<Ref<HTMLElement | null>>, { rocket = false } = {}) {
+export function useSwipes(surface: Readonly<Ref<HTMLElement | null>>, { rocket = false, leave = false } = {}) {
   const holds: Record<string, number> = rocket ? { ...SIDES, ...BRAKES } : SIDES
+  const leaves = leave ? ['ArrowDown', 'KeyS'] : []
+  let leaving = false
   const jumps = rocket ? ['ArrowUp', 'KeyW'] : JUMPS
   const swipes = new Swipes()
   const keyboard = new Set<string>()
@@ -31,6 +34,8 @@ export function useSwipes(surface: Readonly<Ref<HTMLElement | null>>, { rocket =
     let all = swipes.next()
     for (const code of keyboard) all |= holds[code]!
     if (swipes.jump) all |= BURN
+    if (leaving) all |= LEAVE
+    leaving = false
     if (pressed) {
       if (pressed === 1) all |= rocket ? BOOST : HOP
       if (pressed === HIGH && !rocket) all |= BOOST
@@ -69,7 +74,8 @@ export function useSwipes(surface: Readonly<Ref<HTMLElement | null>>, { rocket =
     const jump = jumps.includes(e.code)
     if ((!jump && !(e.code in holds)) || e.ctrlKey || e.metaKey || e.altKey) return
     e.preventDefault()
-    if (!jump) keyboard.add(e.code)
+    if (leaves.includes(e.code)) leaving ||= !e.repeat
+    else if (!jump) keyboard.add(e.code)
     else if (!e.repeat) pressed = 1
   }
   const letGo = (e: KeyboardEvent) => {

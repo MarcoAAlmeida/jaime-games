@@ -1,6 +1,6 @@
 // Draws Two Dots Drop, with the same big pixels and pieces as Dots Drop. Only reads.
 import { DROP, SIZE, WIDTH } from '#shared/drop'
-import { FINISH, type Racer, type Shaft } from '#shared/two-drop'
+import { type Bomb, FINISH, RACE, type Racer, type Shaft } from '#shared/two-drop'
 
 export interface TwoScene {
   shaft: Shaft
@@ -16,11 +16,16 @@ export interface TwoScene {
   /** steps, for things that blink and flicker */
   t: number
   count?: number
+  bombs: Bomb[]
+  /** ms into the round, for the fuses */
+  elapsed: number
+  /** recent blasts; age from 0 to 1 */
+  blasts: { x: number, y: number, age: number }[]
 }
 
 const even = (n: number) => Math.round(n / 2) * 2
 
-export function drawTwo(c: CanvasRenderingContext2D, { shaft, taken, racers, at, follow, you, height, lava, t, count }: TwoScene) {
+export function drawTwo(c: CanvasRenderingContext2D, { shaft, taken, racers, at, follow, you, height, lava, t, count, bombs, elapsed, blasts }: TwoScene) {
   c.setTransform(0.5, 0, 0, 0.5, 0, 0)
   c.fillStyle = '#000'
   c.fillRect(0, 0, WIDTH, height)
@@ -57,8 +62,18 @@ export function drawTwo(c: CanvasRenderingContext2D, { shaft, taken, racers, at,
     }
   }
   shaft.cells.forEach((cell, i) => {
-    if (!taken.includes(i) && seen(cell.y - 12, cell.y + 12)) drawCell(c, cell.x, cell.y - top, t)
+    if (!taken.includes(i) && seen(cell.y - 12, cell.y + 12)) (cell.tnt ? drawTnt(c, cell.x, cell.y - top + 14, 28) : drawCell(c, cell.x, cell.y - top, t))
   })
+  for (const b of bombs) {
+    const y = shaft.rows[b.row]!.y - top
+    drawTnt(c, b.x, y, 28)
+    // the fuse gets shorter
+    const left = Math.max(0, (b.at - elapsed) / RACE.fuse)
+    c.fillStyle = '#d4d4d8'
+    c.fillRect(even(b.x) - 2, y - 28 - even(left * 24), 4, even(left * 24))
+    c.fillStyle = t % 12 < 6 ? '#fde047' : '#f97316'
+    c.fillRect(even(b.x) - 5, y - 34 - even(left * 24), 10, 10)
+  }
 
   // you on top of the other one
   for (const seat of you === 0 ? [1, 0] as const : [0, 1] as const) {
@@ -84,6 +99,7 @@ export function drawTwo(c: CanvasRenderingContext2D, { shaft, taken, racers, at,
       }
     }
     c.restore()
+    if (racer.tnt) drawTnt(c, x, y - SIZE, 18) // on its head, for both to see
     if (racer.stun) {
       // small squares going round its head
       c.fillStyle = '#fde047'
@@ -104,6 +120,27 @@ export function drawTwo(c: CanvasRenderingContext2D, { shaft, taken, racers, at,
       }
     }
   }
+  for (const b of blasts) {
+    for (let i = 0; i < 28; i++) {
+      const angle = i / 28 * Math.PI * 2
+      const far = b.age ** 0.6 * RACE.blast * (0.5 + i % 4 * 0.2)
+      const size = even((1 - b.age) * (10 + i % 3 * 6))
+      c.fillStyle = ['#fde047', '#f97316', '#ef4444', '#a855f7'][i % 4]!
+      c.fillRect(even(b.x + Math.cos(angle) * far) - size / 2, even(b.y - top + Math.sin(angle) * far) - size / 2, size, size)
+    }
+  }
   drawLava(c, even(lava) - top, t)
   if (count) digits(c, String(count), WIDTH / 2 - 36, height * 0.45, 24, '#fff')
+}
+
+/** A crate of TNT standing at y. */
+function drawTnt(c: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  const left = even(x - size / 2)
+  const up = even(y - size)
+  c.fillStyle = '#dc2626'
+  c.fillRect(left, up, size, size)
+  c.fillStyle = '#fff'
+  c.fillRect(left, up + even(size / 3), size, even(size / 3))
+  c.fillStyle = '#18181b'
+  for (const part of [0.2, 0.45, 0.7]) c.fillRect(left + even(size * part), up + even(size / 3) + 2, 2, even(size / 3) - 4)
 }

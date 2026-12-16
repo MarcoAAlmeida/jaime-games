@@ -5,6 +5,8 @@ import { LEFT, MAP, RIGHT, type Solid, SPECS, STEP, wrap } from './dots-chase'
 /** Signals that last one step: a jump, and "make the jump I just started a high one". */
 export const HOP = 4
 export const BOOST = 8
+/** A swipe down; only Two Dots Drop uses it. */
+export const LEAVE = 32
 
 export const LEAP = {
   hop: 540, // a tap: about 73 px high, clears a crate

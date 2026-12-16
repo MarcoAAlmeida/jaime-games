@@ -2,15 +2,17 @@ import type { Connection } from 'partyserver'
 import { checkInput } from '../../shared/dots-chase'
 import { SIZE } from '../../shared/drop'
 import { otherSeat, type Seat } from '../../shared/rooms'
-import { bounce, bumping, cellAt, endTwoRound, FINISH, lavaAt, LONGEST, newRacer, newTwoGame, nextTwoRound, race, type RaceMove, type Racer, refuel, type Shaft, shaftFrom, type TwoGame, type TwoView } from '../../shared/two-drop'
+import { type Bomb, bounce, bumping, cellAt, endTwoRound, explode, FINISH, lavaAt, LONGEST, newRacer, newTwoGame, nextTwoRound, type Progress, RACE, race, type RaceMove, type Racer, type Shaft, shaftFrom, take, type TntMessage, type TwoGame, type TwoView, without } from '../../shared/two-drop'
 import { LiveRoom } from './live-room'
 
-const ANY_KEYS = 31
+const ANY_KEYS = 63
 const newSeed = () => Math.floor(Math.random() * 2 ** 31)
 
 export class TwoDropRoom extends LiveRoom<TwoGame> {
   bodies: [Racer, Racer] = [newRacer(0), newRacer(1)]
   taken: number[] = []
+  bombs: Bomb[] = []
+  gone: number[] = []
   shaft: Shaft = { rows: [], cells: [], spikes: [] }
   /** each player's latest step */
   steps: [number, number] = [0, 0]
@@ -21,23 +23,25 @@ export class TwoDropRoom extends LiveRoom<TwoGame> {
 
   elapsed = () => this.phase === 'play' ? LONGEST - Math.max(0, this.until - Date.now()) : this.match.game.elapsed
 
+  progress = (): Progress => ({ bodies: this.bodies, taken: this.taken, bombs: this.bombs, gone: this.gone, elapsed: this.elapsed() })
+
   view = (game: TwoGame): TwoView => ({
     ...game,
+    ...this.progress(),
     phase: this.phase,
     ms: Math.max(0, this.until - Date.now()),
-    run: this.run,
-    bodies: this.bodies,
-    taken: this.taken,
-    elapsed: this.phase === 'play' ? this.elapsed() : game.elapsed
+    run: this.run
   })
 
   place(game: TwoGame) {
     this.bodies = game.bodies
     this.taken = game.taken
-    this.shaft = shaftFrom(game.seed)
+    this.bombs = game.bombs ?? [] // matches from before TNT
+    this.gone = game.gone ?? []
+    this.shaft = without(shaftFrom(game.seed), this.gone)
   }
 
-  paused = (game: TwoGame): TwoGame => ({ ...game, bodies: this.bodies, taken: this.taken, elapsed: this.elapsed() })
+  paused = (game: TwoGame): TwoGame => ({ ...game, ...this.progress() })
 
   begin() {
     this.steps = [0, 0]
@@ -51,7 +55,7 @@ export class TwoDropRoom extends LiveRoom<TwoGame> {
 
   async finish(winner: Seat, how: 'line' | 'lava') {
     if (this.phase !== 'play') return
-    this.match.game = endTwoRound(this.match.game, winner, how, this.bodies, this.taken, this.elapsed())
+    this.match.game = endTwoRound(this.match.game, winner, how, this.progress())
     this.stop()
     this.sync()
     await this.save()
@@ -65,13 +69,19 @@ export class TwoDropRoom extends LiveRoom<TwoGame> {
 
     const other = otherSeat(seat)
     const before = this.taken
+    const elapsed = this.elapsed()
     let bumped = false
+    let left = false
     for (let i = 0; i < steps; i++) {
       let body = race(this.bodies[seat], input.keys[i]!, this.shaft)
+      if (this.bodies[seat].tnt && !body.tnt) {
+        this.bombs = [...this.bombs, { row: this.shaft.rows.findIndex(r => r.y === body.y), x: body.x, at: elapsed + RACE.fuse }]
+        left = true
+      }
       const cell = cellAt(body, this.shaft.cells, this.taken)
       if (cell !== -1) {
         this.taken = [...this.taken, cell]
-        body = refuel(body)
+        body = take(body, this.shaft.cells[cell]!)
       }
       let their = this.bodies[other]
       if (bumping(body, their)) {
@@ -83,7 +93,18 @@ export class TwoDropRoom extends LiveRoom<TwoGame> {
     }
     this.steps[seat] = input.n
 
-    const lava = lavaAt(this.elapsed())
+    const blast = explode(this.bodies, this.bombs, this.shaft, elapsed)
+    if (blast) {
+      const at = this.bombs.filter(b => !blast.bombs.includes(b)).map(b => ({ x: b.x, y: this.shaft.rows[b.row]!.y }))
+      this.bodies = blast.bodies
+      this.bombs = blast.bombs
+      this.gone = [...this.gone, ...blast.rows]
+      this.shaft = without(this.shaft, blast.rows)
+      bumped ||= blast.hit[other]!
+      this.tell({ type: 'tnt', run: this.run, bombs: this.bombs, gone: this.gone, rows: blast.rows, at })
+    } else if (left) this.tell({ type: 'tnt', run: this.run, bombs: this.bombs, gone: this.gone })
+
+    const lava = lavaAt(elapsed)
     const burnt = this.bodies.map(b => lava > b.y - SIZE)
     if (this.bodies[seat].y >= FINISH) this.ctx.waitUntil(this.finish(seat, 'line'))
     else if (burnt[0] || burnt[1]) this.ctx.waitUntil(this.finish(burnt[0] && burnt[1] ? this.lower() : burnt[0] ? 1 : 0, 'lava'))
@@ -94,7 +115,7 @@ export class TwoDropRoom extends LiveRoom<TwoGame> {
     return true
   }
 
-  tell(move: RaceMove) {
-    this.broadcast(JSON.stringify(move))
+  tell(message: RaceMove | TntMessage) {
+    this.broadcast(JSON.stringify(message))
   }
 }

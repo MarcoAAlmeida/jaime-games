@@ -3,14 +3,14 @@ import { BATCH, type InputMessage, STEP } from '#shared/dots-chase'
 import { Playback, Predicted } from '#shared/dots-chase-net'
 import { METRE, WIDTH } from '#shared/drop'
 import { otherSeat, ROOM_ID, type Seat } from '#shared/rooms'
-import { lavaAt, matchOver, newRacer, race, type RaceMove, type Racer, shaftFrom, type TwoView } from '#shared/two-drop'
+import { type Bomb, lavaAt, matchOver, newRacer, race, type RaceMove, type Racer, shaftFrom, type TntMessage, type TwoView, without } from '#shared/two-drop'
 
 definePageMeta({ validate: route => ROOM_ID.test(String(route.params.id)), key: route => route.fullPath })
 useHead({ title: 'Two Dots Drop', meta: [{ name: 'robots', content: 'noindex' }] })
 
-const { state, online, live, you, full, opponentAway, sharing, send } = useRoom<TwoView, InputMessage | { type: 'next' }>('two-drop-room', String(useRoute().params.id), m => onMove(m as RaceMove))
+const { state, online, live, you, full, opponentAway, sharing, send } = useRoom<TwoView, InputMessage | { type: 'next' }>('two-drop-room', String(useRoute().params.id), m => onOther(m as RaceMove | TntMessage))
 const surface = useTemplateRef('surface')
-const { next, thumbs } = useSwipes(surface, { rocket: true })
+const { next, thumbs } = useSwipes(surface, { rocket: true, leave: true })
 
 const game = computed(() => state.value?.game)
 const phase = computed(() => game.value?.phase ?? 'waiting')
@@ -20,9 +20,10 @@ const playing = computed(() => online.value && phase.value === 'play' && you.val
 let run = -1
 let until = 0
 let began = 0 // when the round's clock was at zero, by this browser's
-let seed = -1
 let shaft = shaftFrom(0)
 let taken: number[] = []
+let bombs: Bomb[] = []
+let blasts: { x: number, y: number, age: number }[] = []
 let me: Predicted<Racer> | null = null
 let racers: [Racer, Racer] = [newRacer(0), newRacer(1)]
 let shown: [Playback, Playback] = [new Playback(racers[0]), new Playback(racers[1])]
@@ -30,7 +31,7 @@ let batch: number[] = []
 let sentAt = new Map<number, number>()
 let owed = 0
 let t = 0
-const stats = reactive({ delay: 0, bumps: 0, biggest: 0 })
+const stats = reactive({ delay: 0, bumps: 0, blasts: 0, biggest: 0 })
 const showStats = 'stats' in useRoute().query
 
 watch(state, (now, before) => {
@@ -40,8 +41,10 @@ watch(state, (now, before) => {
   if (g.run === run && live.value && g.phase === before?.game.phase) return
   run = g.run
   began = performance.now() - g.elapsed
-  if (g.seed !== seed) shaft = shaftFrom(seed = g.seed)
+  shaft = without(shaftFrom(g.seed), g.gone)
   taken = g.taken
+  bombs = g.bombs
+  blasts = []
   racers = [...g.bodies]
   me = now.you === null ? null : new Predicted(g.bodies[now.you], (body, keys) => race(body, keys, shaft), x => x)
   shown = [new Playback(g.bodies[0]), new Playback(g.bodies[1])]
@@ -50,8 +53,15 @@ watch(state, (now, before) => {
   owed = 0
 })
 
-function onMove(m: RaceMove) {
-  if (m.type !== 'move' || m.run !== run) return
+function onOther(m: RaceMove | TntMessage) {
+  if (m.run !== run) return
+  if (m.type === 'tnt') {
+    bombs = m.bombs
+    shaft = without(shaft, m.gone)
+    for (const at of m.at ?? []) blasts.push({ ...at, age: 0 })
+    stats.blasts += m.at?.length ?? 0
+    return
+  }
   if (m.taken) taken = m.taken
   if (m.bumped) stats.bumps++
   if (m.seat !== you.value || !me) {
@@ -72,6 +82,9 @@ const measure = () => {
   height.value = Math.round(Math.min(910, Math.max(640, WIDTH * innerHeight / innerWidth)) / 2) * 2
 }
 const depth = ref(0)
+/** carrying TNT, until the first one was left */
+const hint = ref(false)
+let knows = false
 /** the other one, while off screen */
 const away = reactive({ where: '' as '' | 'up' | 'down', metres: 0, x: 0 })
 
@@ -88,7 +101,9 @@ function loop(now: number) {
     while (owed >= STEP) {
       owed -= STEP
       const keys = next()
+      const had = me.body.tnt
       me.step(keys)
+      if (had && !me.body.tnt) knows = true
       batch.push(keys)
       if (batch.length === BATCH) {
         sentAt.set(me.n, performance.now())
@@ -106,6 +121,8 @@ function loop(now: number) {
     racers[seat] = me.body
     at[seat] = me.at(playing.value ? owed / STEP : 1)
   }
+  hint.value = !!me?.body.tnt && !knows && playing.value
+  blasts = blasts.map(b => ({ ...b, age: b.age + dt / 0.6 })).filter(b => b.age < 1)
   const follow = seat ?? (at[1].y > at[0].y ? 1 : 0)
   const other = otherSeat(follow)
   const gap = at[other].y - at[follow].y
@@ -113,9 +130,10 @@ function loop(now: number) {
   away.metres = Math.round(Math.abs(gap) / METRE)
   away.x = Math.min(85, Math.max(15, at[other].x / WIDTH * 100))
   depth.value = Math.max(0, Math.floor(at[follow].y / METRE))
+  const elapsed = phase.value === 'play' ? now - began : game.value.elapsed
   drawTwo(c, {
     shaft, taken, racers, at, follow, you: seat, height: height.value, t: Math.floor(t),
-    lava: lavaAt(phase.value === 'play' ? now - began : game.value.elapsed),
+    lava: lavaAt(elapsed), bombs, elapsed, blasts,
     count: phase.value === 'countdown' ? Math.ceil(Math.max(0, until - now) / 1000) : 0
   })
 }
@@ -198,6 +216,11 @@ const seats = computed(() => (you.value === null ? [0, 1] : [you.value, otherSea
         {{ away.metres }} m
       </p>
 
+      <p v-if="hint" class="absolute top-[62%] left-[75%] -translate-x-1/2 w-40 flex flex-col items-center gap-1 text-center text-sm bg-black/80 p-2 pointer-events-none" data-testid="hint">
+        <UIcon name="i-lucide-move-down" class="size-8" />
+        On a ledge, swipe down to leave the TNT
+      </p>
+
       <div v-if="status" class="absolute inset-x-4 top-[38%] flex flex-col items-center gap-3 text-center pointer-events-none">
         <p class="bg-black border-2 border-white px-4 py-2 text-lg" role="status" data-testid="status">
           {{ status }}
@@ -207,7 +230,7 @@ const seats = computed(() => (you.value === null ? [0, 1] : [you.value, otherSea
         </div>
       </div>
       <p v-if="showStats" class="absolute bottom-3 left-4 text-xs font-normal pointer-events-none" data-testid="stats">
-        delay {{ stats.delay }} ms, bumps {{ stats.bumps }}, biggest correction {{ stats.biggest }}
+        delay {{ stats.delay }} ms, bumps {{ stats.bumps }}, blasts {{ stats.blasts }}, biggest correction {{ stats.biggest }}
       </p>
     </div>
     <ShareMatch v-model:open="sharing" title="Play Two Dots Drop with me" />

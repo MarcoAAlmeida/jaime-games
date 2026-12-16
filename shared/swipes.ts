@@ -1,7 +1,7 @@
 // Thumbs to signals: the left half of the screen steers, the right half jumps. Pure, so it can be
 // tested and tuned without a phone. Distances are CSS px (about the same size on every phone).
 import { LEFT, RIGHT } from './dots-chase'
-import { BOOST, HOP } from './leaps'
+import { BOOST, HOP, LEAVE } from './leaps'
 
 export const TUNING = {
   start: 10, // from where the thumb landed, to start running
@@ -15,7 +15,7 @@ export const TUNING = {
 export class Swipes {
   dir: -1 | 0 | 1 = 0
   steer: { id: number, x: number, y: number, far: number, swiped: boolean } | null = null
-  jump: { id: number, x: number, y: number, at: number, top: number, on: boolean, swipes: number, trail: { t: number, y: number }[] } | null = null
+  jump: { id: number, x: number, y: number, at: number, top: number, on: boolean, swipes: number, left: boolean, trail: { t: number, y: number }[] } | null = null
   private signals: number[] = []
 
   /** A thumb landing on the right is a hop at once: waiting to see whether it's a tap would be felt. */
@@ -23,7 +23,7 @@ export class Swipes {
     if (x < width / 2) {
       if (!this.steer) this.steer = { id, x, y, far: x, swiped: false }
     } else if (!this.jump) {
-      this.jump = { id, x, y, at: t, top: y, on: false, swipes: 0, trail: [{ t, y }] }
+      this.jump = { id, x, y, at: t, top: y, on: false, swipes: 0, left: false, trail: [{ t, y }] }
       this.signals.push(HOP)
     }
   }
@@ -56,6 +56,11 @@ export class Swipes {
         j.trail = []
       }
       j.trail = [...j.trail.filter(p => p.t >= t - TUNING.within), { t, y }]
+      // down, but only as the first thing a touch does: later it is the way back for another swipe up
+      if (!j.swipes && !j.left && y - Math.min(...j.trail.map(p => p.y)) >= TUNING.rise) {
+        j.left = true
+        this.signals.push(LEAVE)
+      }
       if (Math.max(...j.trail.map(p => p.y)) - y < TUNING.rise) return
       j.on = true
       j.top = y
