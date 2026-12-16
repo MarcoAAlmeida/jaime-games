@@ -1,6 +1,6 @@
 // Draws Dots Drop on a small canvas that is then enlarged, so everything has big square pixels.
 // Only reads; never changes the game.
-import { broken, type Drop, DROP, METRE, middle, SIZE, spans, WIDTH, ZONE, zoneAt } from '#shared/drop'
+import { broken, type Drop, DROP, METRE, middle, SIZE, spans, type Spikes, WIDTH, ZONE, zoneAt } from '#shared/drop'
 
 export interface DropScene {
   game: Drop
@@ -11,6 +11,8 @@ export interface DropScene {
   sparks: Spark[]
   /** squares flying from a crash: 0 to 1 */
   burst?: number
+  /** recent TNT; age from 0 to 1 */
+  blasts: { x: number, y: number, age: number }[]
 }
 
 /** where on the screen the shape is: high up, to see what is coming */
@@ -19,7 +21,7 @@ const COLORS_BY_ZONE = ['#a855f7', '#22c55e', '#ec4899', '#38bdf8', '#a3a3a3']
 const zoneColor = (y: number) => COLORS_BY_ZONE[zoneAt(y) % COLORS_BY_ZONE.length]!
 const even = (n: number) => Math.round(n / 2) * 2
 
-export function drawDrop(c: CanvasRenderingContext2D, { game, at, height, sparks, burst }: DropScene) {
+export function drawDrop(c: CanvasRenderingContext2D, { game, at, height, sparks, burst, blasts }: DropScene) {
   c.setTransform(0.5, 0, 0, 0.5, 0, 0)
   c.fillStyle = '#000'
   c.fillRect(0, 0, WIDTH, height)
@@ -76,7 +78,13 @@ export function drawDrop(c: CanvasRenderingContext2D, { game, at, height, sparks
     }
   }
 
-  for (const cell of game.cells) if (!cell.taken) drawCell(c, cell.x, cell.y - top, t)
+  for (const s of game.spikes) drawSpikes(c, s, top)
+  for (const cell of game.cells) {
+    if (cell.taken) continue
+    if (cell.tnt) drawTnt(c, cell.x, cell.y - top + 14, 28)
+    else drawCell(c, cell.x, cell.y - top, t)
+  }
+  for (const b of game.bombs) drawFuse(c, b.x, b.row.y - top, (b.at - t) / DROP.fuse, t)
 
   for (const p of sparks) {
     const size = Math.max(2, Math.round((1 - p.age) * 4) * 2)
@@ -92,11 +100,17 @@ export function drawDrop(c: CanvasRenderingContext2D, { game, at, height, sparks
     if (flame) fire(c, x, y, flame)
     // the shape is the tank; white means slow enough to land
     const safe = game.ground || game.vy <= DROP.safe
+    c.save()
+    c.translate(x, y - SIZE / 2)
+    if (game.tumble) c.rotate(Math.floor(t / 4) * Math.PI / 4)
+    if (game.protected) c.globalAlpha = 0.6
     c.fillStyle = safe ? '#fff' : '#f97316'
-    c.fillRect(x - SIZE / 2, y - SIZE, SIZE, SIZE)
+    c.fillRect(-SIZE / 2, -SIZE / 2, SIZE, SIZE)
     const empty = even((SIZE - 8) * (1 - game.fuel))
     c.fillStyle = safe ? '#3f3f46' : '#431407'
-    c.fillRect(x - SIZE / 2 + 4, y - SIZE + 4, SIZE - 8, empty)
+    c.fillRect(-SIZE / 2 + 4, -SIZE / 2 + 4, SIZE - 8, empty)
+    c.restore()
+    if (game.tnt) drawTnt(c, x, y - SIZE, 18)
   } else if (burst < 1) {
     for (let i = 0; i < 16; i++) {
       const angle = i / 16 * Math.PI * 2
@@ -107,7 +121,8 @@ export function drawDrop(c: CanvasRenderingContext2D, { game, at, height, sparks
     }
   }
 
-  drawLava(c, even(game.lava) - top, t)
+  for (const b of blasts) drawBlast(c, b.x, b.y - top, b.age)
+  drawLava(c, even(game.lava) - top, t, game.cold > 0)
 }
 
 /** Marks down both walls, so you can see how fast you fall. */
@@ -126,17 +141,18 @@ export function drawCell(c: CanvasRenderingContext2D, x: number, y: number, t: n
   c.fillRect(even(x) - 6, even(y) - 6, 12, 12)
 }
 
-/** The lava with its edge at `lava` on the screen, or a glow that widens as it gets near. */
-export function drawLava(c: CanvasRenderingContext2D, lava: number, t: number) {
+/** The lava with its edge at `lava` on the screen, or a glow that widens as it gets near. Grey while it stands still. */
+export function drawLava(c: CanvasRenderingContext2D, lava: number, t: number, cold = false) {
   if (lava > 0) {
     // three layers with a slow wave, the lowest the brightest: its edge is what burns
-    for (const [up, color] of [[0, '#fde047'], [8, '#f97316'], [20, '#dc2626']] as const) {
+    for (const [up, color] of (cold ? [[0, '#a1a1aa'], [8, '#71717a'], [20, '#3f3f46']] : [[0, '#fde047'], [8, '#f97316'], [20, '#dc2626']]) as [number, string][]) {
       c.fillStyle = color
       for (let x = 0; x < WIDTH; x += 12) {
         const wave = even(Math.sin(x / 34 + t / 22 + up) * 5 + Math.sin(x / 13 - t / 31) * 3)
         c.fillRect(x, 0, 12, Math.max(0, lava - 8 - up + wave))
       }
     }
+    if (cold) return
     // drips, only for show
     for (let i = 0; i < 5; i++) {
       const fall = (t * 1.5 + i * 37) % 120
@@ -145,7 +161,54 @@ export function drawLava(c: CanvasRenderingContext2D, lava: number, t: number) {
     }
   } else if (lava > -400) {
     const wide = even(WIDTH * (1 + lava / 400))
-    c.fillStyle = '#f97316'
+    c.fillStyle = cold ? '#71717a' : '#f97316'
     c.fillRect((WIDTH - wide) / 2, 0, wide, 6)
+  }
+}
+
+/** A crate of TNT standing at y. */
+export function drawTnt(c: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  const left = even(x - size / 2)
+  const up = even(y - size)
+  c.fillStyle = '#dc2626'
+  c.fillRect(left, up, size, size)
+  c.fillStyle = '#fff'
+  c.fillRect(left, up + even(size / 3), size, even(size / 3))
+  c.fillStyle = '#18181b'
+  for (const part of [0.2, 0.45, 0.7]) c.fillRect(left + even(size * part), up + even(size / 3) + 2, 2, even(size / 3) - 4)
+}
+
+/** TNT on a ledge: the fuse gets shorter, from 1 to 0. */
+export function drawFuse(c: CanvasRenderingContext2D, x: number, y: number, left: number, t: number) {
+  drawTnt(c, x, y, 28)
+  const long = even(Math.max(0, left) * 24)
+  c.fillStyle = '#d4d4d8'
+  c.fillRect(even(x) - 2, even(y) - 28 - long, 4, long)
+  c.fillStyle = t % 12 < 6 ? '#fde047' : '#f97316'
+  c.fillRect(even(x) - 5, even(y) - 34 - long, 10, 10)
+}
+
+/** Flying squares, no flash. */
+export function drawBlast(c: CanvasRenderingContext2D, x: number, y: number, age: number) {
+  for (let i = 0; i < 28; i++) {
+    const angle = i / 28 * Math.PI * 2
+    const far = age ** 0.6 * DROP.blast * (0.5 + i % 4 * 0.2)
+    const size = even((1 - age) * (10 + i % 3 * 6))
+    c.fillStyle = ['#fde047', '#f97316', '#ef4444', '#a855f7'][i % 4]!
+    c.fillRect(even(x + Math.cos(angle) * far) - size / 2, even(y + Math.sin(angle) * far) - size / 2, size, size)
+  }
+}
+
+/** White teeth on a red strip, unlike anything else here. */
+export function drawSpikes(c: CanvasRenderingContext2D, s: Spikes, top: number) {
+  const left = s.side < 0
+  c.fillStyle = '#ef4444'
+  c.fillRect(left ? 0 : WIDTH - 8, even(s.from) - top, 8, even(s.to - s.from))
+  c.fillStyle = '#fff'
+  for (let y = even(s.from); y + 16 <= s.to; y += 20) {
+    for (let i = 0; i < 4; i++) {
+      const long = 14 - i * 4 // longest in the middle
+      for (const dy of [6 - i * 2, 8 + i * 2]) c.fillRect(left ? 8 : WIDTH - 8 - long, y - top + dy, long, 2)
+    }
   }
 }

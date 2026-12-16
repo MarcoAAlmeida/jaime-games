@@ -6,8 +6,13 @@ import { Drop, type Event, metres, WIDTH } from '#shared/drop'
 useHead({ title: 'Dots Drop' })
 
 const surface = useTemplateRef('surface')
-const { next, thumbs } = useSwipes(surface, { rocket: true })
-const { muted, play, toggleMute } = useSounds<Event | 'burn'>({
+const { next, thumbs } = useSwipes(surface, { rocket: true, leave: true })
+const { muted, play, toggleMute } = useSounds<Event | 'burn' | 'tick'>({
+  tumble: [{ hz: 700, to: 300, long: 0.1 }, { hz: 600, to: 250, at: 0.12, long: 0.1 }, { hz: 500, to: 200, at: 0.24, long: 0.12 }],
+  crate: [{ hz: 330, long: 0.06 }, { hz: 330, at: 0.09, long: 0.1 }],
+  leave: [{ hz: 440, to: 220, long: 0.1 }],
+  tick: [{ hz: 1200, long: 0.03 }],
+  blast: [{ hz: 160, to: 30, long: 0.6 }, { hz: 90, to: 35, long: 0.5 }],
   burn: [{ hz: 70, to: 55, long: 0.07 }],
   kick: [{ hz: 160, to: 620, long: 0.2 }],
   empty: [{ hz: 120, long: 0.05 }, { hz: 90, at: 0.08, long: 0.08 }],
@@ -33,9 +38,19 @@ const depth = ref(0)
 const over = ref<Drop['over']>('')
 const record = ref(false)
 const learned = reactive({ steer: false, brake: false, kick: false, refuel: false })
-/** shown the first time the lava comes into view */
-const warning = ref(false)
+/** a few words in the middle: the lava coming, or stopping */
+const warning = ref('')
 let warned = false
+let told: ReturnType<typeof setTimeout> | undefined
+function tell(text: string) {
+  warning.value = text
+  clearTimeout(told)
+  told = setTimeout(() => (warning.value = ''), 2500)
+}
+/** carrying TNT, until the first one was left */
+const carrying = ref(false)
+let knows = false
+let blasts: { x: number, y: number, age: number }[] = []
 
 const canvas = useTemplateRef('canvas')
 let game = new Drop(1)
@@ -47,6 +62,8 @@ function start() {
   game = new Drop(Math.floor(Math.random() * 2 ** 31), best.value)
   before = { x: game.x, y: game.y }
   sparks = []
+  blasts = []
+  warning.value = ''
   over.value = ''
   record.value = false
   depth.value = 0
@@ -80,12 +97,19 @@ function tick() {
   if (game.burning) learned.brake = true
   if (game.kicked === 0) learned.kick = true
   if (game.ground && game.started && game.fuel === 1) learned.refuel = true
-  if (!warned && game.lava > game.y - height.value * EYE) {
-    warned = warning.value = true
-    setTimeout(() => (warning.value = false), 2500)
+  if (!warned && !game.cold && game.lava > game.y - height.value * EYE) {
+    warned = true
+    tell('Don\'t stop for long!')
   }
   for (const e of game.events) play(e)
   if (game.burning && game.t % 5 === 0) play('burn')
+  if (game.bombs.length && game.t % 15 === 0) play('tick')
+  if (game.events.includes('leave')) knows = true
+  carrying.value = game.tnt && !knows
+  if (game.blasts.length) {
+    blasts.push(...game.blasts.map(b => ({ ...b, age: 0 })))
+    tell('The lava stops for 5 seconds!')
+  }
 
   sparks = sparks.map(p => ({ ...p, x: p.x + p.vx * STEP, y: p.y + p.vy * STEP, age: p.age + STEP / 0.5 })).filter(p => p.age < 1)
   const lit = game.kicked === 0 ? 10 : game.kicked < 14 || (game.burning && game.t % 2) ? 1 : 0
@@ -108,10 +132,11 @@ function loop(now: number) {
     owed -= STEP
     tick()
   }
+  blasts = blasts.map(b => ({ ...b, age: b.age + dt / 0.6 })).filter(b => b.age < 1)
   const part = game.over ? 1 : owed / STEP
   const at = { x: before.x + (game.x - before.x) * part, y: before.y + (game.y - before.y) * part }
   const c = canvas.value?.getContext('2d')
-  if (c) drawDrop(c, { game, at, height: height.value, sparks, burst: game.over ? Math.min(1, (now - ended) / 700) : undefined })
+  if (c) drawDrop(c, { game, at, height: height.value, sparks, blasts, burst: game.over ? Math.min(1, (now - ended) / 700) : undefined })
 }
 const key = (e: KeyboardEvent) => {
   if (['Space', 'Enter', 'ArrowUp', 'KeyW'].includes(e.code) && !e.repeat) again()
@@ -135,6 +160,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
+  clearTimeout(told)
   removeEventListener('resize', measure)
   removeEventListener('keydown', key)
 })
@@ -178,9 +204,9 @@ onBeforeUnmount(() => {
         </span>
         <template v-if="!over">
           <p v-if="warning" class="hint left-1/2 top-[45%]! text-orange-400" role="status" data-testid="warning">
-            Don't stop for long!
+            {{ warning }}
           </p>
-          <RocketHints :learned="learned" />
+          <RocketHints :learned="learned" :tnt="carrying" />
         </template>
       </div>
 

@@ -56,6 +56,28 @@ lava that follows it down reaches it, and SHALL say which and how deep it got.
 - **WHEN** the run has ended and the player taps
 - **THEN** a new run starts at once
 
+### Requirement: Spikes
+The system SHALL have spikes on parts of the walls, never beside an opening.
+Touching them SHALL throw the shape off the wall, with steering and rocket
+off for a moment.
+
+#### Scenario: Touching spikes
+- **WHEN** the shape touches spikes
+- **THEN** it tumbles away from the wall, and for a moment afterwards spikes do nothing
+
+### Requirement: TNT
+The system SHALL let the player pick up one TNT crate at a time and leave it
+on a ledge by swiping down. After 1.5 seconds it SHALL destroy the ledge,
+throw and drain the shape if it is near, and stop the lava for 5 seconds.
+
+#### Scenario: A blast
+- **WHEN** TNT blows up
+- **THEN** its ledge is gone and the lava, now grey, stands still for 5 seconds
+
+#### Scenario: Staying near
+- **WHEN** the shape is near the blast
+- **THEN** it is thrown away from it and its tank is empty
+
 ### Requirement: A Shaft That Gets Harder
 The system SHALL bring something new every 250 m, and every row SHALL have
 a way through.

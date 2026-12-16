@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LEFT, RIGHT, STEP } from '../shared/dots-chase'
 import { broken, BURN, Drop, DROP, metres, middle, SIZE, spans, WIDTH, ZONE } from '../shared/drop'
-import { BOOST } from '../shared/leaps'
+import { BOOST, LEAVE } from '../shared/leaps'
 
 /** in the air, with nothing around */
 function falling(vy = 0) {
@@ -62,6 +62,61 @@ describe('the rocket', () => {
     d.cells = [{ x: d.x, y: d.y + 10, taken: false }]
     run(d, 0, 5)
     expect(d.fuel).toBeCloseTo(0.7)
+  })
+})
+
+describe('spikes', () => {
+  it('throw you off the wall without steering or rocket, then let you be for a moment', () => {
+    const d = falling()
+    d.x = 30
+    d.spikes = [{ side: -1, from: -200, to: 9000 }]
+    run(d, LEFT, 10)
+    expect([d.tumble > 0, d.vx > 0]).toEqual([true, true])
+    run(d, LEFT | BURN | BOOST, 20)
+    expect(d.fuel).toBe(1)
+    run(d, LEFT, 60)
+    expect([d.tumble, d.protected > 0]).toEqual([0, true])
+  })
+})
+
+describe('TNT', () => {
+  const planted = () => {
+    const d = falling(200)
+    floor(d, 20)
+    d.tnt = true
+    run(d, 0, 20)
+    d.step(LEAVE)
+    return d
+  }
+
+  it('is left on a ledge, not in the air', () => {
+    const d = falling()
+    d.tnt = true
+    run(d, LEAVE, 5)
+    expect([d.tnt, d.bombs.length]).toEqual([true, 0])
+    const e = planted()
+    expect([e.tnt, e.bombs.length]).toEqual([false, 1])
+  })
+
+  it('takes the ledge, throws whoever is near, empties the tank and stops the lava', () => {
+    const d = planted()
+    run(d, 0, DROP.fuse)
+    expect([d.rows[0]!.gone, d.fuel, d.vy < 0, d.bombs.length]).toEqual([true, 0, true, 0])
+    const { lava } = d
+    run(d, 0, 100)
+    expect(d.lava).toBe(lava)
+    d.cold = 0
+    d.step(0)
+    expect(d.lava).toBeGreaterThan(lava)
+  })
+
+  it('blows up at once when the floor under it goes', () => {
+    const d = falling(200)
+    d.rows = [{ ...d.rows[0]!, kind: 'gap', y: 30, x: d.x, w: 120, crumble: true }, { ...d.rows[0]! }]
+    d.tnt = true
+    d.step(LEAVE)
+    run(d, 0, 40)
+    expect([d.bombs.length, d.rows[0]!.gone]).toEqual([0, true])
   })
 })
 
@@ -145,6 +200,19 @@ describe('the shaft', () => {
       return metres(d.deepest)
     }).sort((a, b) => a - b)
     expect(depths[15]).toBeLessThan(ZONE * 2.5)
+  })
+
+  it('has spikes between floors, and TNT, from early on', () => {
+    let spikes = 0
+    for (let seed = 0; seed < 40; seed++) {
+      const d = new Drop(seed)
+      d.y = 8000
+      d.step(0)
+      spikes += d.spikes.length
+      expect(d.cells.some(c => c.tnt)).toBe(true)
+      for (const s of d.spikes) expect(d.rows.some(r => r.y > s.from - 100 && r.y < s.to + 90)).toBe(false)
+    }
+    expect(spikes / 40).toBeGreaterThan(1.5) // in about 3000 units
   })
 
   it('is the same for the same seed', () => {

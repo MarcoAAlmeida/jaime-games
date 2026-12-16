@@ -14,4 +14,5 @@
 
 - [x] 3.0 After Marco's first try (2026-12-16): refuel while standing, lava, easier landings
 - [x] 3.1 Deploy
+- [x] 3.1b Spikes and TNT, shared with Two Dots Drop
 - [ ] 3.2 Marco: play on a phone; tune fuel and speed

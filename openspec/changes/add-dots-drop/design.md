@@ -30,6 +30,11 @@ worked out from the time. A race down the same shaft needs only the seed.
 **A robot checks fairness.** A simple player falls down many shafts in the
 tests. If it can't get through every kind of row, the shaft is unfair.
 
+**TNT alone needs a use.** With nobody to sabotage, its blast stops the lava
+for 5 seconds: time to refuel, at the price of being thrown and drained if
+you stay near. It goes off at once when the floor under it breaks or opens.
+Spikes, TNT and their drawing are the same code as in Two Dots Drop.
+
 ## Risks
 
 - **Fuel may feel stingy or generous.** All numbers are in one place, to

@@ -2,7 +2,7 @@
 // The shaft comes from a seed and everything that moves from the time, so a run can be repeated.
 // y grows downwards; a body's y is its bottom, its x the middle. One call of `step` is 1/60 s.
 import { LEFT, RIGHT, STEP } from './dots-chase'
-import { BOOST, HOP } from './leaps'
+import { BOOST, HOP, LEAVE } from './leaps'
 
 /** Signal: the right thumb is down. */
 export const BURN = 16
@@ -35,7 +35,19 @@ export const DROP = {
   lava: 180, // its speed at the top...
   lavaFaster: 0.12, // ...plus this much per metre
   lavaLag: 850, // never further behind than this
-  wind: 130
+  wind: 130,
+  // spikes
+  tumble: 48, // steps without steering or rocket
+  protected: 60, // steps after it without another
+  throw: 300, // off the wall
+  // TNT
+  fuse: 90, // steps
+  blast: 190, // how far it reaches
+  blown: 540, // upwards, or down for who is below
+  aside: 360,
+  knock: 20, // steps without steering
+  soon: 12, // steps a swipe down waits for a landing
+  cold: 300 // steps the lava stops after a blast
 }
 
 export interface Row {
@@ -55,10 +67,14 @@ export interface Row {
   landed: number
   /** pushes sideways between the row above and this one */
   wind: number
+  /** blown up */
+  gone?: boolean
 }
-export interface Cell { x: number, y: number, taken: boolean }
+/** fuel, or TNT */
+export interface Cell { x: number, y: number, taken: boolean, tnt?: boolean }
+export interface Spikes { side: -1 | 1, from: number, to: number }
 export type Span = [from: number, to: number]
-export type Event = 'kick' | 'cell' | 'empty' | 'full' | 'land' | 'crumble' | 'zone' | 'best' | 'crash' | 'burnt'
+export type Event = 'tumble' | 'crate' | 'leave' | 'blast' | 'kick' | 'cell' | 'empty' | 'full' | 'land' | 'crumble' | 'zone' | 'best' | 'crash' | 'burnt'
 
 /** Small repeatable random numbers (mulberry32). */
 export function randomFrom(seed: number) {
@@ -84,12 +100,25 @@ export const broken = (r: Row, t: number) => r.landed >= 0 && t - r.landed >= DR
 
 /** the solid parts of a row at a time; the last one is the breaking floor, when there is one */
 export function spans(r: Row, t: number): Span[] {
+  if (r.gone) return []
   const x = middle(r, t)
   const half = r.w / 2 * openness(r, t)
   if (r.kind === 'island') return [[x - half, x + half]]
   const all: Span[] = [[0, x - half], [x + half, WIDTH]]
   if (r.crumble && !broken(r, t)) all.push([x - half, x + half])
   return all.filter(([a, b]) => b - a > 1)
+}
+
+/** does this shape, pressed against this wall (-1 left, 1 right), touch spikes? */
+export const spiked = (b: { y: number }, wall: -1 | 0 | 1, spikes: Spikes[]) =>
+  !!wall && spikes.some(s => s.side === wall && b.y > s.from && b.y - SIZE < s.to)
+
+/** What the nearest of these blasts does to a shape, or null when all are too far. */
+export function blownBy(b: { x: number, y: number }, blasts: { x: number, y: number }[]) {
+  const near = blasts.map(at => ({ dx: b.x - at.x, dy: b.y - at.y }))
+    .filter(d => Math.hypot(d.dx, d.dy > 0 ? d.dy - SIZE : d.dy) < DROP.blast) // from below, its top counts
+    .sort((p, q) => Math.abs(p.dx) - Math.abs(q.dx))[0]
+  return near ? { vx: (near.dx < 0 ? -1 : 1) * DROP.aside, vy: near.dy > 0 ? DROP.blown : -DROP.blown, ground: false, fuel: 0, burning: false, knock: DROP.knock } : null
 }
 
 /** A shape with a rocket. */
@@ -162,6 +191,20 @@ export class Drop implements Flyer {
   best: number
   rows: Row[] = []
   cells: Cell[] = []
+  spikes: Spikes[] = []
+  /** steps left of tumbling, of being safe from spikes, of being thrown */
+  tumble = 0
+  protected = 0
+  knock = 0
+  /** carries TNT; steps in which a swipe down still counts */
+  tnt = false
+  leave = 0
+  /** TNT on ledges; it blows up at step `at` */
+  bombs: { row: Row, x: number, at: number }[] = []
+  /** where it blew up in the last step */
+  blasts: { x: number, y: number }[] = []
+  /** steps for which the lava stands still */
+  cold = 0
   /** what happened in the last step, for sounds and sparks */
   events: Event[] = []
   private random: () => number
@@ -215,11 +258,21 @@ export class Drop implements Flyer {
         row.wind = random() < 0.5 ? -DROP.wind : DROP.wind
       }
       this.rows.push(row)
+      // spikes between two floors, never on a side where either is open next to the wall
+      const shut = (side: -1 | 1, r: Row) => r.kind === 'gap' && (side < 0 ? r.x - r.sway - r.w / 2 > 60 : r.x + r.sway + r.w / 2 < WIDTH - 60)
+      const sides = ([-1, 1] as const).filter(side => shut(side, row) && shut(side, above))
+      const long = 80 + random() * (60 + 60 * hard)
+      const from = above.y + 110 + random() * (space - 210 - long)
+      const side = sides[Math.floor(random() * sides.length)]
+      if (side && n > 3 && random() < 0.95) this.spikes.push({ side, from, to: from + long })
+      // TNT on the far side: you have to want it
+      if (n % 6 === 4) this.cells.push({ x: this.last > WIDTH / 2 ? 80 : WIDTH - 80, y: y - space * 0.5, taken: false, tnt: true })
       // one on the way at least every third row; others where you have to go and get them
       if (n % 3 === 1 || row.crumble) this.cells.push({ x: clamp(row.kind === 'gap' ? row.x : this.last, 30, WIDTH - 30), y: y - space * 0.42, taken: false })
       else if (random() < 0.4) this.cells.push({ x: this.last > WIDTH / 2 ? 34 : WIDTH - 34, y: y - 60 - random() * 60, taken: false })
     }
     const gone = this.y - 1400
+    if (this.spikes[0] && this.spikes[0].to < gone) this.spikes = this.spikes.filter(s => s.to >= gone)
     if (this.rows[0]!.y < gone) this.rows = this.rows.filter(r => r.y >= gone)
     if (this.cells[0] && this.cells[0].y < gone) this.cells = this.cells.filter(c => c.y >= gone)
   }
@@ -231,6 +284,22 @@ export class Drop implements Flyer {
     return spans(r, t).some(([a, b]) => right > a && left < b)
   }
 
+  /** TNT rides on its ledge, and blows up when its time comes or the floor under it goes */
+  private burst() {
+    for (const b of this.bombs) {
+      if (b.row.sway) b.x += middle(b.row, this.t) - middle(b.row, this.t - 1)
+      if (!spans(b.row, this.t).some(([from, to]) => b.x > from - 10 && b.x < to + 10)) b.at = this.t
+    }
+    const rows = this.bombs.filter(b => b.at <= this.t).map(b => b.row)
+    if (!rows.length) return
+    this.blasts = this.bombs.filter(b => rows.includes(b.row)).map(b => ({ x: b.x, y: b.row.y }))
+    this.bombs = this.bombs.filter(b => !rows.includes(b.row))
+    for (const r of rows) r.gone = true
+    Object.assign(this, blownBy(this, this.blasts))
+    this.cold = DROP.cold
+    this.events.push('blast')
+  }
+
   step(keys: number) {
     this.events = []
     if (this.over) return
@@ -238,7 +307,21 @@ export class Drop implements Flyer {
     const next = this.rows.find(r => r.y > this.y + 0.5)
     const was = this.y
     const stood = this.ground
-    this.events = fly(this, keys, { wind: this.started ? next?.wind : 0 }).events
+    this.blasts = []
+    const less = (n: number) => Math.max(0, n - 1)
+    const tumbling = this.tumble > 0
+    this.tumble = less(this.tumble)
+    this.protected = tumbling && !this.tumble ? DROP.protected : less(this.protected)
+    this.knock = less(this.knock)
+    this.leave = keys & LEAVE && !tumbling ? DROP.soon : less(this.leave)
+    const { wall, events } = fly(this, tumbling ? 0 : this.knock ? keys & ~(LEFT | RIGHT) : keys, { wind: this.started ? next?.wind : 0, loose: tumbling || this.knock > 0 })
+    this.events = events
+    if (!tumbling && !this.protected && spiked(this, wall, this.spikes)) {
+      this.tumble = DROP.tumble
+      this.vx = -wall * DROP.throw
+      this.vy *= 0.5
+      this.events.push('tumble')
+    }
     if (this.kicked === 0) this.started = true
     if (this.vy > 0) {
       const hit = this.rows.find(r => was <= r.y + 0.5 && this.y >= r.y && this.under(r, this.t))
@@ -257,6 +340,11 @@ export class Drop implements Flyer {
           this.fuel = Math.min(1, this.fuel + STEP / DROP.refill)
           if (this.fuel === 1) this.events.push('full')
         }
+        if (this.tnt && this.leave && !this.tumble) {
+          this.tnt = false
+          this.bombs.push({ row: hit, x: this.x, at: this.t + DROP.fuse })
+          this.events.push('leave')
+        }
         if (hit.sway) this.x = clamp(this.x + middle(hit, this.t) - middle(hit, this.t - 1), SIZE / 2, WIDTH - SIZE / 2)
         // only the part over the opening breaks
         const x = middle(hit, this.t)
@@ -269,19 +357,27 @@ export class Drop implements Flyer {
     if (this.y > 1) this.started = true
 
     for (const c of this.cells) {
-      if (c.taken || Math.abs(c.x - this.x) > SIZE / 2 + 14 || c.y < this.y - SIZE - 14 || c.y > this.y + 14) continue
+      if (c.taken || (c.tnt && this.tnt) || Math.abs(c.x - this.x) > SIZE / 2 + 14 || c.y < this.y - SIZE - 14 || c.y > this.y + 14) continue
       c.taken = true
+      if (c.tnt) {
+        this.tnt = true
+        this.leave = 0
+        this.events.push('crate')
+        continue
+      }
       this.fuel = Math.min(1, this.fuel + DROP.cell)
       this.events.push('cell')
     }
 
+    this.burst()
     if (this.y > this.deepest) {
       if (zoneAt(this.y) > zoneAt(this.deepest)) this.events.push('zone')
       if (this.best && metres(this.deepest) <= this.best && metres(this.y) > this.best) this.events.push('best')
       this.deepest = this.y
     }
     if (this.started) {
-      this.lava = Math.max(this.lava + (DROP.lava + metres(this.y) * DROP.lavaFaster) * STEP, this.y - DROP.lavaLag)
+      if (this.cold) this.cold--
+      else this.lava = Math.max(this.lava + (DROP.lava + metres(this.y) * DROP.lavaFaster) * STEP, this.y - DROP.lavaLag)
       if (this.lava > this.y - SIZE) {
         this.over = 'burnt'
         this.events.push('burnt')

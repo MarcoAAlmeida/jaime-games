@@ -14,6 +14,9 @@ you go down. Same abstract shapes and early console look.
   the shaft are the quick way: half a tank each.
 - **Hitting a ledge too fast ends the run**; a gentle landing doesn't. Lava
   follows you down, so you can refuel, but not for long.
+- **Spikes** on parts of the walls make you tumble, and **TNT** blows up a
+  ledge and stops the lava for 5 seconds (added 2026-12-16, after Two Dots
+  Drop).
 - **Every 250 m** the colours change and something new appears: moving
   gaps, crumbling floors, gates, wind.
 - The best depth is kept on the device and drawn across the shaft.

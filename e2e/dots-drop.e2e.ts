@@ -10,7 +10,7 @@ const drop = (p: Page) => p.evaluate(() => {
   return { x, y, vx, vy, fuel, over, ground }
 })
 
-test('fall, brake, kick, crash, again; the best depth is kept', async ({ browser }) => {
+test('fall, brake, kick, crash, again; the best depth is kept; TNT', async ({ browser }) => {
   const p = (await person(browser, UPRIGHT)).page
   const shot = (name: string) => p.screenshot({ path: test.info().outputPath(`${name}.png`) })
   await p.goto('/', { waitUntil: 'networkidle' })
@@ -57,6 +57,33 @@ test('fall, brake, kick, crash, again; the best depth is kept', async ({ browser
   await p.reload({ waitUntil: 'networkidle' })
   await expect(p.getByTestId('depth')).toContainText('best 75 m')
 
+  // TNT: left with a swipe down, it takes the ledge and stops the lava
+  await p.waitForFunction(() => '__game' in globalThis)
+  await p.evaluate(() => {
+    const { drop } = (globalThis as unknown as Game).__game
+    drop.rows = [drop.rows[0]!, { ...drop.rows[0]!, y: 4000, w: 420 }]
+    drop.spikes = [{ side: -1, from: 120, to: 300 }]
+    drop.tnt = true
+  })
+  await expect(p.getByTestId('hint-rocket')).toContainText('swipe down')
+  await touch('touchStart', [right(450)])
+  await touch('touchMove', [right(465)])
+  await touch('touchMove', [right(490)])
+  await touch('touchEnd', [])
+  await expect.poll(() => p.evaluate(() => (globalThis as unknown as Game).__game.drop.bombs.length)).toBe(1)
+  await p.waitForTimeout(500)
+  await shot('fuse')
+  await expect(p.getByText('The lava stops for 5 seconds!')).toBeVisible()
+  await shot('blast')
+  expect(await p.evaluate(() => (globalThis as unknown as Game).__game.drop.cold)).toBeGreaterThan(0)
+  await p.evaluate(() => {
+    const { drop } = (globalThis as unknown as Game).__game
+    drop.lava = drop.y - 160
+  })
+  await p.waitForTimeout(60)
+  await shot('cold')
+
+  await p.evaluate(() => document.fullscreenElement && document.exitFullscreen())
   await p.setViewportSize({ width: 660, height: 330 })
   await expect(p.getByText('Hold your phone upright')).toBeVisible()
 })

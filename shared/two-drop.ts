@@ -2,7 +2,7 @@
 // A player's own steps move only their own shape, so a browser can guess ahead. What happens
 // between the two (bounces, fuel squares, the finish, the lava) is decided by the room.
 import { LEFT, RIGHT, STEP } from './dots-chase'
-import { type Cell as Square, clamp, DROP, fastest, fly, type Flyer, METRE, randomFrom, SIZE, type Span, WIDTH } from './drop'
+import { blownBy, type Cell, clamp, DROP, fastest, fly, type Flyer, METRE, randomFrom, SIZE, type Span, spiked, type Spikes, WIDTH } from './drop'
 import { LEAVE } from './leaps'
 import type { Seat } from './rooms'
 
@@ -10,20 +10,13 @@ export const FINISH = 300 * METRE
 export const WINS = 3
 
 export const RACE = {
-  tumble: 48, // steps
-  stun: 90,
-  protected: 60, // after either
+  stun: 90, // steps
   apart: 30, // after a bounce, until the next one
-  knock: 20, // after a bounce, without steering
-  throw: 300, // off the spikes
   side: 360, // apart, plus half of the other one's speed
   up: 380, // off a head
   down: 220, // what the head gets
   lift: 480, // kicked from below
-  fuse: 1500, // ms
-  blast: 190, // how far it reaches
-  blown: 540, // upwards, or down for who is below
-  soon: 12, // steps a swipe down waits for a landing
+  fuse: DROP.fuse * STEP * 1000, // ms: the room keeps time by the clock
   lava: { from: -700, speed: 150, faster: 1.2 }
 }
 
@@ -39,12 +32,9 @@ export interface Racer extends Flyer {
   leave: number
 }
 
-/** fuel, or TNT */
-export interface Cell extends Square { tnt: boolean }
 /** TNT on a ledge; it blows up `at` ms into the round */
 export interface Bomb { row: number, x: number, at: number }
 export interface Ledges { y: number, solid: Span[] }
-export interface Spikes { side: -1 | 1, from: number, to: number }
 export interface Shaft { rows: Ledges[], cells: Cell[], spikes: Spikes[] }
 
 export const newRacer = (seat: Seat): Racer =>
@@ -77,7 +67,7 @@ export function shaftFrom(seed: number): Shaft {
     }
     solid = solid.filter(([a, b]) => b - a > 1)
     rows.push({ y, solid })
-    if (n % 2) cells.push({ x: clamp(way, 30, WIDTH - 30), y: y - space * 0.42, taken: false, tnt: false })
+    if (n % 2) cells.push({ x: clamp(way, 30, WIDTH - 30), y: y - space * 0.42, taken: false })
     // TNT on the far side: you have to want it
     if (n % 4 === 2) cells.push({ x: way > WIDTH / 2 ? 70 + random() * 60 : WIDTH - 70 - random() * 60, y: y - space * 0.45, taken: false, tnt: true })
     // never on the side where either floor is open next to the wall
@@ -102,14 +92,14 @@ export function race(before: Racer, keys: number, { rows, spikes }: Shaft): Race
   if (helpless) {
     b.stun = less(b.stun)
     b.tumble = less(b.tumble)
-    if (!b.stun && !b.tumble) b.protected = RACE.protected
+    if (!b.stun && !b.tumble) b.protected = DROP.protected
   }
-  b.leave = keys & LEAVE && !helpless ? RACE.soon : less(b.leave)
+  b.leave = keys & LEAVE && !helpless ? DROP.soon : less(b.leave)
   const { wall } = fly(b, helpless ? 0 : b.knock ? keys & ~(LEFT | RIGHT) : keys, { loose: helpless || b.knock > 0 })
 
-  if (wall && !b.stun && !b.tumble && !b.protected && spikes.some(s => s.side === wall && b.y > s.from && b.y - SIZE < s.to)) {
-    b.tumble = RACE.tumble
-    b.vx = -wall * RACE.throw
+  if (!b.stun && !b.tumble && !b.protected && spiked(b, wall, spikes)) {
+    b.tumble = DROP.tumble
+    b.vx = -wall * DROP.throw
     b.vy *= 0.5
   }
 
@@ -158,7 +148,7 @@ export function bounce(one: Racer, two: Racer): [Racer, Racer] {
     const [va, vb] = [a.vx, b.vx]
     a.vx = way * (RACE.side + Math.abs(vb) / 2)
     b.vx = -way * (RACE.side + Math.abs(va) / 2)
-    a.knock = b.knock = RACE.knock
+    a.knock = b.knock = DROP.knock
   }
   return [a, b]
 }
@@ -179,17 +169,9 @@ export function explode(bodies: [Racer, Racer], bombs: Bomb[], shaft: Shaft, ela
   const going = bombs.filter(b => rows.includes(b.row)) // two on one ledge go together
   const hit = [false, false]
   const thrown = bodies.map((before, seat) => {
-    const near = going.map(b => ({ dx: before.x - b.x, dy: before.y - shaft.rows[b.row]!.y }))
-      .filter(d => Math.hypot(d.dx, d.dy > 0 ? d.dy - SIZE : d.dy) < RACE.blast) // from below, its top counts
-      .sort((a, b) => Math.abs(a.dx) - Math.abs(b.dx))[0]
-    if (!near) return before
-    hit[seat] = true
-    return {
-      ...before,
-      vx: (near.dx < 0 ? -1 : 1) * RACE.side,
-      vy: near.dy > 0 ? RACE.blown : -RACE.blown,
-      ground: false, fuel: 0, burning: false, knock: RACE.knock
-    }
+    const thrown = blownBy(before, going.map(b => ({ x: b.x, y: shaft.rows[b.row]!.y })))
+    hit[seat] = !!thrown
+    return thrown ? { ...before, ...thrown } : before
   }) as [Racer, Racer]
   return { bodies: thrown, bombs: bombs.filter(b => !going.includes(b)), rows, hit }
 }
