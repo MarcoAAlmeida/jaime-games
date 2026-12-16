@@ -1,0 +1,48 @@
+## Step 1: does the movement feel good?
+
+### 1. Rules and map
+
+- [ ] 1.1 `shared/pet-tag.ts`: run, jump, land and wrap, at fixed steps, without net, stamina or exit
+- [ ] 1.2 The map, four screens wide
+- [ ] 1.3 Tests: same inputs give the same result, landing, gaps, the seam
+
+### 2. Room
+
+- [ ] 2.1 `MatchRoom` lets a game run a clock and choose when to save; the other games' checks still pass
+- [ ] 2.2 `PetTagRoom`: inputs in, positions out; the clock stops when someone leaves
+
+### 3. Screen
+
+- [ ] 3.1 Draw the map, both shapes and the mini-map; the view follows your shape
+- [ ] 3.2 Keyboard and touch controls
+- [ ] 3.3 Own shape at once, corrections, smooth other shape
+- [ ] 3.4 Show delay and size of corrections on screen
+
+### 4. Try it
+
+- [ ] 4.1 Browser checks with added delay (0, 100 and 200 ms) and uneven arrival: own response, corrections, smoothness
+- [ ] 4.2 Deploy at `/pet-tag`, not on the games list
+- [ ] 4.3 Marco: desktop against phone, on Wi-Fi and on mobile data
+- [ ] 4.4 **Stop.** Write down what was measured and felt; go on only when Marco says so
+
+## Step 2: the game
+
+### 5. Rounds
+
+- [ ] 5.1 Countdown, touch, time, swapped roles, score, next round
+- [ ] 5.2 Pause and return
+- [ ] 5.3 Two simple computer players and a script to check the balance; tune
+
+### 6. Look and sound
+
+- [ ] 6.1 The early console look: digits, colours, touch and win effects, no strong flashing
+- [ ] 6.2 Beeps made in code, using the shared mute
+- [ ] 6.3 Start page and a card on the games list
+
+### 7. Verification
+
+- [ ] 7.1 Browser checks: a full round both ways, the seam, tampered input, watcher, pause and return, mute
+- [ ] 7.2 Everything fits 660 x 330 and 568 x 250
+- [ ] 7.3 Deploy, then repeat the checks live, with the other games'
+- [ ] 7.4 Marco: desktop and phone
+- [ ] 7.5 Update `docs/roadmap.md`
