@@ -1,0 +1,36 @@
+## Why
+
+Marco liked the swipe controls and the rocket, and wants a new game around
+them: a fall down a shaft, where a rocket with limited fuel sets how fast
+you go down. Same abstract shapes and early console look.
+
+## What Changes
+
+- **Dots Drop**, a one-player game at `/dots-drop`, on the games list. The
+  phone is held upright. The score is how deep you get.
+- **Falling is free, slowing down costs fuel.** Left thumb steers. Right
+  thumb: hold to brake, swipe up for a kick.
+- **Fuel cells** in the shaft fill half a tank each.
+- **Hitting a ledge too fast ends the run**; a gentle landing doesn't. A
+  ceiling follows you down, so you can rest, but not for long.
+- **Every 250 m** the colours change and something new appears: moving
+  gaps, crumbling floors, gates, wind.
+- The best depth is kept on the device and drawn across the shaft.
+
+**Not in scope:** the two-player race down the same shaft (later), logins,
+shared high scores. Swipes and Dots Chase don't change.
+
+## Capabilities
+
+### New Capabilities
+- `dots-drop`: the one-player falling game.
+
+### Modified Capabilities
+(none)
+
+## Impact
+
+- `shared/drop.ts`: the rules, pure and repeatable from a seed.
+- `app/`: one page, its drawing, `GameScreen` can ask for an upright phone,
+  `useSwipes` also says when the right thumb is down.
+- No server part: it runs on one device.
