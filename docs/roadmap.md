@@ -41,7 +41,9 @@ push to jaime's `main` is a deploy.
 
 ## 3. Later
 
-- **A deeper Dots Chase** (next), beside the first one: same look, larger
+- **Dots Drop, two players**: a race down the same shaft. `shared/drop.ts`
+  builds the shaft from a seed, so a room only has to share that.
+- **A deeper Dots Chase**, beside the first one: same look, larger
   level, characters. Controls come first: swipes instead of buttons,
   `openspec/changes/add-swipe-controls/`.
 - **Stratego**: hidden pieces like Naval Battle, with a bigger board and

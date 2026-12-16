@@ -63,7 +63,7 @@ function shape(c: CanvasRenderingContext2D, role: 0 | 1, x: number, y: number, s
 
 const FLAME = ['#fff', '#fde047', '#ef4444'] as const
 /** Three nested tongues of fire, longest when just lit. */
-function fire(c: CanvasRenderingContext2D, x: number, y: number, power: number) {
+export function fire(c: CanvasRenderingContext2D, x: number, y: number, power: number) {
   const flicker = Math.floor(performance.now() / 50) % 2 * 4
   for (const [i, half] of [[2, 14], [1, 10], [0, 4]] as const) {
     const long = Math.round((power * (14 + i * 16) + flicker) / 2) * 2

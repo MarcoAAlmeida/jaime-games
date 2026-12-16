@@ -14,6 +14,12 @@ export interface Game {
 
 export const GAMES: Game[] = [
   {
+    title: 'Dots Drop',
+    url: '/dots-drop',
+    about: 'Fall down the shaft as deep as you can. Your rocket slows you down, but the fuel runs out fast.',
+    how: '1 player · phone held upright, or keyboard'
+  },
+  {
     title: 'Swipes',
     url: '/swipes',
     about: 'Two thumbs, no buttons. Swipe to run, tap to hop, and rocket up to the high ledges after the circle.',

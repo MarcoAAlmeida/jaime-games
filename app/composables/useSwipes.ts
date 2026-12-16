@@ -1,17 +1,21 @@
 import { LEFT, RIGHT } from '#shared/dots-chase'
+import { BURN } from '#shared/drop'
 import { BOOST, HOP } from '#shared/leaps'
 import { Swipes } from '#shared/swipes'
 
 const SIDES: Record<string, number> = { ArrowLeft: LEFT, KeyA: LEFT, ArrowRight: RIGHT, KeyD: RIGHT }
 const JUMPS = ['ArrowUp', 'KeyW', 'Space']
+const BRAKES = { Space: BURN, ArrowDown: BURN, KeyS: BURN }
 const HIGH = 6 // steps a jump key must be held to make the jump a high one
 
 /**
  * Play with two thumbs and no buttons; see shared/swipes.ts. `surface` is the element that covers
  * the screen. On a keyboard: tap a jump key for a hop, hold it for a high jump. `thumbs` says where
- * to draw each thumb's trace.
+ * to draw each thumb's trace. With `rocket`, Space brakes and Up or W kicks (BOOST) at once.
  */
-export function useSwipes(surface: Readonly<Ref<HTMLElement | null>>) {
+export function useSwipes(surface: Readonly<Ref<HTMLElement | null>>, { rocket = false } = {}) {
+  const holds: Record<string, number> = rocket ? { ...SIDES, ...BRAKES } : SIDES
+  const jumps = rocket ? ['ArrowUp', 'KeyW'] : JUMPS
   const swipes = new Swipes()
   const keyboard = new Set<string>()
   let pressed = 0 // steps since a jump key went down, or 0
@@ -25,10 +29,11 @@ export function useSwipes(surface: Readonly<Ref<HTMLElement | null>>) {
   /** the signals for the next step; call once per step */
   const next = () => {
     let all = swipes.next()
-    for (const code of keyboard) all |= SIDES[code]!
+    for (const code of keyboard) all |= holds[code]!
+    if (swipes.jump) all |= BURN
     if (pressed) {
-      if (pressed === 1) all |= HOP
-      if (pressed === HIGH) all |= BOOST
+      if (pressed === 1) all |= rocket ? BOOST : HOP
+      if (pressed === HIGH && !rocket) all |= BOOST
       pressed++
     }
     return all
@@ -61,15 +66,15 @@ export function useSwipes(surface: Readonly<Ref<HTMLElement | null>>) {
     if (e.cancelable && (x < 30 || x > innerWidth - 30)) e.preventDefault()
   }
   const press = (e: KeyboardEvent) => {
-    const jump = JUMPS.includes(e.code)
-    if ((!jump && !(e.code in SIDES)) || e.ctrlKey || e.metaKey || e.altKey) return
+    const jump = jumps.includes(e.code)
+    if ((!jump && !(e.code in holds)) || e.ctrlKey || e.metaKey || e.altKey) return
     e.preventDefault()
     if (!jump) keyboard.add(e.code)
     else if (!e.repeat) pressed = 1
   }
   const letGo = (e: KeyboardEvent) => {
     keyboard.delete(e.code)
-    if (JUMPS.includes(e.code) && pressed > 1) pressed = 0
+    if (jumps.includes(e.code) && pressed > 1) pressed = 0
   }
 
   onMounted(() => {
