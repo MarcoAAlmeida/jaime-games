@@ -1,24 +1,31 @@
 // The browser's side of playing online: your own shape moves at once, the other one smoothly.
-import { type Body, move, STEP, way, wrap } from './dots-chase'
+import { STEP, way, wrap } from './dots-chase'
 
 const SMOOTH = 0.1 // seconds in which a correction fades
 const JUMPY = 200 // px: further than this, go there at once
 
 /** Your own shape: moves with your buttons now, and is put right when the room answers. */
-export class Predicted {
+export class Predicted<Body extends { x: number, y: number }> {
   private before: Body
   private offset = { x: 0, y: 0 }
   private pending: { n: number, keys: number }[] = []
   n = 0
 
-  constructor(public body: Body, private role: 0 | 1) {
-    this.before = body
+  body: Body
+  private move: (body: Body, keys: number) => Body
+  private round: (x: number) => number
+
+  /** `move` is one step of the game; `round` keeps x on a map that has no ends */
+  constructor(body: Body, move: (body: Body, keys: number) => Body, round = wrap) {
+    this.body = this.before = body
+    this.move = move
+    this.round = round
   }
 
   step(keys: number) {
     this.n++
     this.before = this.body
-    this.body = move(this.body, keys, this.role)
+    this.body = this.move(this.body, keys)
     this.pending.push({ n: this.n, keys })
     if (this.pending.length > 300) this.pending.shift() // five seconds without an answer
     const fade = 1 - STEP / SMOOTH
@@ -33,7 +40,7 @@ export class Predicted {
     let body = truth
     for (const p of this.pending) {
       before = body
-      body = move(body, p.keys, this.role)
+      body = this.move(body, p.keys)
     }
     const dx = way(guess.x, body.x)
     const dy = body.y - guess.y
@@ -48,7 +55,7 @@ export class Predicted {
   /** Where to draw it: `part` (0 to 1) of the way from the last step to this one. */
   at(part: number) {
     const { before: a, body: b } = this
-    return { x: wrap(a.x + way(a.x, b.x) * part + this.offset.x), y: a.y + (b.y - a.y) * part + this.offset.y }
+    return { x: this.round(a.x + way(a.x, b.x) * part + this.offset.x), y: a.y + (b.y - a.y) * part + this.offset.y }
   }
 }
 

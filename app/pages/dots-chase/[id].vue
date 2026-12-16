@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { otherSeat, ROOM_ID, type Seat } from '#shared/rooms'
-import { along, BATCH, type DotsMessage, type DotsView, JUMP, LEFT, type MoveMessage, newBody, type ReplayMessage, RIGHT, type Role, STEP, way, wrap } from '#shared/dots-chase'
+import { along, BATCH, type Body, type DotsMessage, type DotsView, JUMP, LEFT, move, type MoveMessage, newBody, type ReplayMessage, RIGHT, type Role, STEP, way, wrap } from '#shared/dots-chase'
 import { Playback, Predicted } from '#shared/dots-chase-net'
 
 definePageMeta({ validate: route => ROOM_ID.test(String(route.params.id)), key: route => route.fullPath })
@@ -28,7 +28,7 @@ const { held, touched, down, slide, up } = useDotsControls(() => playing.value &
 // One run is a stretch of uninterrupted play. Each starts from the room's places, counting from 1.
 let run = -1
 let until = 0 // when this phase ends, by this browser's clock
-let me: Predicted | null = null
+let me: Predicted<Body> | null = null
 let shown: [Playback, Playback] = [new Playback(newBody(0)), new Playback(newBody(1))]
 let batch: number[] = []
 let sentAt = new Map<number, number>() // step number -> when it left
@@ -49,7 +49,7 @@ watch(state, (now, before) => {
   if (!changed) return
   const stopped = before?.game.phase === 'play'
   run = g.run
-  me = now.you === null ? null : new Predicted(g.bodies[roleOf(now.you)], roleOf(now.you))
+  me = now.you === null ? null : new Predicted(g.bodies[roleOf(now.you)], (body, keys) => move(body, keys, roleOf(now.you!)))
   shown = [new Playback(g.bodies[0]), new Playback(g.bodies[1])]
   batch = []
   sentAt = new Map()

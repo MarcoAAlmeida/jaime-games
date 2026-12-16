@@ -181,10 +181,10 @@ export const BATCH = 3 // steps per message: 20 messages a second
 const SAVED = 60 // steps a player can have in hand after a hiccup: one second
 
 /** The message if it is well formed, else null. */
-export function checkInput(m: Record<string, unknown>): InputMessage | null {
+export function checkInput(m: Record<string, unknown>, most = LEFT | RIGHT | JUMP): InputMessage | null {
   const { run, n, keys } = m
   if (m.type !== 'input' || !Number.isSafeInteger(run) || !Number.isSafeInteger(n) || !Array.isArray(keys) || !keys.length || keys.length > SAVED) return null
-  return keys.every(k => Number.isInteger(k) && k >= 0 && k <= 7) ? { type: 'input', run: run as number, n: n as number, keys } : null
+  return keys.every(k => Number.isInteger(k) && k >= 0 && k <= most) ? { type: 'input', run: run as number, n: n as number, keys } : null
 }
 
 /** Time is earned: 60 steps a second, so sending faster doesn't move faster. */

@@ -40,7 +40,7 @@ const MINI = { y: 12, w: 480, h: 48 }
 
 // 3 x 5 digits, row by row
 const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001001001001', '111101111101111', '111101111001111']
-function digits(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string) {
+export function digits(c: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color: string) {
   c.fillStyle = color
   for (const d of text) {
     [...DIGITS[Number(d)]!].forEach((on, i) => {

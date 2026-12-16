@@ -14,7 +14,8 @@
     "bindings": [
       { "name": "TicTacToeRoom", "class_name": "TicTacToeRoom" },
       { "name": "NavalBattleRoom", "class_name": "NavalBattleRoom" },
-      { "name": "DotsChaseRoom", "class_name": "DotsChaseRoom" }
+      { "name": "DotsChaseRoom", "class_name": "DotsChaseRoom" },
+      { "name": "TwoDropRoom", "class_name": "TwoDropRoom" }
     ]
   },
   "migrations": [
@@ -22,6 +23,7 @@
     { "tag": "v2", "new_sqlite_classes": ["TicTacToeRoom"] },
     { "tag": "v3", "deleted_classes": ["LabRoom"] }, // the two-phone test
     { "tag": "v4", "new_sqlite_classes": ["NavalBattleRoom"] },
-    { "tag": "v5", "new_sqlite_classes": ["DotsChaseRoom"] }
+    { "tag": "v5", "new_sqlite_classes": ["DotsChaseRoom"] },
+    { "tag": "v6", "new_sqlite_classes": ["TwoDropRoom"] }
   ]
 }

@@ -27,12 +27,7 @@ export function drawDrop(c: CanvasRenderingContext2D, { game, at, height, sparks
   const t = game.t
   const block = (x: number, y: number, w: number, h: number) => c.fillRect(even(x), even(y) - top, even(w), h)
 
-  // marks down both walls, so you can see how fast you fall
-  for (let y = Math.max(0, Math.floor(top / 80) * 80); y < top + height; y += 80) {
-    c.fillStyle = zoneColor(y)
-    block(0, y, 8, 40)
-    block(WIDTH - 8, y, 8, 40)
-  }
+  drawWalls(c, top, height)
   // a new zone, and your best so far
   for (let z = Math.max(1, zoneAt(top)); z * ZONE * METRE < top + height; z++) {
     c.fillStyle = zoneColor(z * ZONE * METRE)
@@ -81,13 +76,7 @@ export function drawDrop(c: CanvasRenderingContext2D, { game, at, height, sparks
     }
   }
 
-  for (const cell of game.cells) {
-    if (cell.taken) continue
-    c.fillStyle = '#fde047'
-    block(cell.x - 12, cell.y - 12, 24, 24)
-    c.fillStyle = t % 50 < 25 ? '#fff' : '#f97316'
-    block(cell.x - 6, cell.y - 6, 12, 12)
-  }
+  for (const cell of game.cells) if (!cell.taken) drawCell(c, cell.x, cell.y - top, t)
 
   for (const p of sparks) {
     const size = Math.max(2, Math.round((1 - p.age) * 4) * 2)
@@ -118,8 +107,27 @@ export function drawDrop(c: CanvasRenderingContext2D, { game, at, height, sparks
     }
   }
 
-  // the lava, or a glow that widens as it gets near
-  const lava = even(game.lava) - top
+  drawLava(c, even(game.lava) - top, t)
+}
+
+/** Marks down both walls, so you can see how fast you fall. */
+export function drawWalls(c: CanvasRenderingContext2D, top: number, height: number) {
+  for (let y = Math.max(0, Math.floor(top / 80) * 80); y < top + height; y += 80) {
+    c.fillStyle = zoneColor(y)
+    for (const x of [0, WIDTH - 8]) c.fillRect(x, y - top, 8, 40)
+  }
+}
+
+/** A fuel square; y on the screen. */
+export function drawCell(c: CanvasRenderingContext2D, x: number, y: number, t: number) {
+  c.fillStyle = '#fde047'
+  c.fillRect(even(x) - 12, even(y) - 12, 24, 24)
+  c.fillStyle = t % 50 < 25 ? '#fff' : '#f97316'
+  c.fillRect(even(x) - 6, even(y) - 6, 12, 12)
+}
+
+/** The lava with its edge at `lava` on the screen, or a glow that widens as it gets near. */
+export function drawLava(c: CanvasRenderingContext2D, lava: number, t: number) {
   if (lava > 0) {
     // three layers with a slow wave, the lowest the brightest: its edge is what burns
     for (const [up, color] of [[0, '#fde047'], [8, '#f97316'], [20, '#dc2626']] as const) {

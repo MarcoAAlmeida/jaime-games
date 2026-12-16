@@ -1,0 +1,246 @@
+<script setup lang="ts">
+import { BATCH, type InputMessage, STEP } from '#shared/dots-chase'
+import { Playback, Predicted } from '#shared/dots-chase-net'
+import { METRE, WIDTH } from '#shared/drop'
+import { otherSeat, ROOM_ID, type Seat } from '#shared/rooms'
+import { lavaAt, matchOver, newRacer, race, type RaceMove, type Racer, shaftFrom, type TwoView } from '#shared/two-drop'
+
+definePageMeta({ validate: route => ROOM_ID.test(String(route.params.id)), key: route => route.fullPath })
+useHead({ title: 'Two Dots Drop', meta: [{ name: 'robots', content: 'noindex' }] })
+
+const { state, online, live, you, full, opponentAway, sharing, send } = useRoom<TwoView, InputMessage | { type: 'next' }>('two-drop-room', String(useRoute().params.id), m => onMove(m as RaceMove))
+const surface = useTemplateRef('surface')
+const { next, thumbs } = useSwipes(surface, { rocket: true })
+
+const game = computed(() => state.value?.game)
+const phase = computed(() => game.value?.phase ?? 'waiting')
+const playing = computed(() => online.value && phase.value === 'play' && you.value !== null)
+
+// One run is a stretch of uninterrupted play. Each starts from the room's places, counting from 1.
+let run = -1
+let until = 0
+let began = 0 // when the round's clock was at zero, by this browser's
+let seed = -1
+let shaft = shaftFrom(0)
+let taken: number[] = []
+let me: Predicted<Racer> | null = null
+let racers: [Racer, Racer] = [newRacer(0), newRacer(1)]
+let shown: [Playback, Playback] = [new Playback(racers[0]), new Playback(racers[1])]
+let batch: number[] = []
+let sentAt = new Map<number, number>()
+let owed = 0
+let t = 0
+const stats = reactive({ delay: 0, bumps: 0, biggest: 0 })
+const showStats = 'stats' in useRoute().query
+
+watch(state, (now, before) => {
+  if (!now) return
+  const g = now.game
+  until = performance.now() + g.ms
+  if (g.run === run && live.value && g.phase === before?.game.phase) return
+  run = g.run
+  began = performance.now() - g.elapsed
+  if (g.seed !== seed) shaft = shaftFrom(seed = g.seed)
+  taken = g.taken
+  racers = [...g.bodies]
+  me = now.you === null ? null : new Predicted(g.bodies[now.you], (body, keys) => race(body, keys, shaft), x => x)
+  shown = [new Playback(g.bodies[0]), new Playback(g.bodies[1])]
+  batch = []
+  sentAt = new Map()
+  owed = 0
+})
+
+function onMove(m: RaceMove) {
+  if (m.type !== 'move' || m.run !== run) return
+  if (m.taken) taken = m.taken
+  if (m.bumped) stats.bumps++
+  if (m.seat !== you.value || !me) {
+    racers[m.seat] = m.body
+    // a bump is told between two steps; their next step shows where it took them
+    if (!m.bumped) shown[m.seat].push(m.n, m.body)
+    return
+  }
+  const left = sentAt.get(m.n)
+  sentAt.delete(m.n)
+  if (left !== undefined) stats.delay = Math.round(stats.delay ? stats.delay * 0.9 + (performance.now() - left) * 0.1 : performance.now() - left)
+  stats.biggest = Math.max(stats.biggest, Math.round(me.confirm(m.n, m.body)))
+}
+
+// as much of the shaft as the screen is tall, within reason so that it stays fair
+const height = ref(760)
+const measure = () => {
+  height.value = Math.round(Math.min(910, Math.max(640, WIDTH * innerHeight / innerWidth)) / 2) * 2
+}
+const depth = ref(0)
+/** the other one, while off screen */
+const away = reactive({ where: '' as '' | 'up' | 'down', metres: 0, x: 0 })
+
+const canvas = useTemplateRef('canvas')
+let frame = 0
+let last = 0
+function loop(now: number) {
+  frame = requestAnimationFrame(loop)
+  const dt = Math.min(0.1, (now - last) / 1000)
+  last = now
+  t += dt * 60
+  if (me && playing.value) {
+    owed += dt
+    while (owed >= STEP) {
+      owed -= STEP
+      const keys = next()
+      me.step(keys)
+      batch.push(keys)
+      if (batch.length === BATCH) {
+        sentAt.set(me.n, performance.now())
+        send({ type: 'input', run, n: me.n, keys: batch })
+        batch = []
+      }
+    }
+  } else next() // taps made while waiting don't count
+
+  const c = canvas.value?.getContext('2d')
+  if (!c || !game.value) return
+  const at = [shown[0].frame(dt), shown[1].frame(dt)] as [Place, Place]
+  const seat = you.value
+  if (me && seat !== null) {
+    racers[seat] = me.body
+    at[seat] = me.at(playing.value ? owed / STEP : 1)
+  }
+  const follow = seat ?? (at[1].y > at[0].y ? 1 : 0)
+  const other = otherSeat(follow)
+  const gap = at[other].y - at[follow].y
+  away.where = gap < -height.value * EYE ? 'up' : gap > height.value * (1 - EYE) + 44 ? 'down' : ''
+  away.metres = Math.round(Math.abs(gap) / METRE)
+  away.x = Math.min(85, Math.max(15, at[other].x / WIDTH * 100))
+  depth.value = Math.max(0, Math.floor(at[follow].y / METRE))
+  drawTwo(c, {
+    shaft, taken, racers, at, follow, you: seat, height: height.value, t: Math.floor(t),
+    lava: lavaAt(phase.value === 'play' ? now - began : game.value.elapsed),
+    count: phase.value === 'countdown' ? Math.ceil(Math.max(0, until - now) / 1000) : 0
+  })
+}
+onMounted(() => {
+  measure()
+  addEventListener('resize', measure)
+  last = performance.now()
+  frame = requestAnimationFrame(loop)
+  // for tests and the console
+  const g = { stats, get phase() { return phase.value }, get me() { return me?.body }, get racers() { return racers }, get shaft() { return shaft } }
+  ;(globalThis as unknown as { __game: unknown }).__game = g
+})
+onBeforeUnmount(() => {
+  cancelAnimationFrame(frame)
+  removeEventListener('resize', measure)
+})
+
+const over = computed(() => phase.value === 'over' && !!game.value?.result)
+const finished = computed(() => over.value && matchOver(game.value!))
+const status = computed(() => {
+  const g = game.value
+  if (!state.value || !g) return 'Connecting...'
+  if (!online.value) return 'Reconnecting...'
+  if (over.value) {
+    const { winner, how } = g.result!
+    const won = winner === you.value
+    if (you.value === null) return `The ${winner ? 'circle' : 'square'} wins${finished.value ? ' the match' : ''}`
+    if (finished.value) return won ? 'You win the match!' : 'They win the match'
+    if (how === 'lava') return won ? 'The lava got them!' : 'The lava got you'
+    return won ? 'You got there first!' : 'They got there first'
+  }
+  if (phase.value === 'waiting') {
+    if (!full.value) return 'Waiting for another player'
+    return opponentAway.value ? 'They\'re disconnected. Paused.' : 'A player is disconnected. Paused.'
+  }
+  if (phase.value === 'countdown') return you.value === null ? 'Get ready' : `You're the ${you.value ? 'circle' : 'square'}`
+  return ''
+})
+const who = (seat: Seat) => {
+  const there = state.value!.players[seat].seat
+  if (there === 'free') return 'free'
+  if (there === 'away' && seat !== you.value) return 'offline'
+  return seat === you.value ? 'you' : you.value === null ? '' : 'them'
+}
+const seats = computed(() => (you.value === null ? [0, 1] : [you.value, otherSeat(you.value)]) as Seat[])
+</script>
+
+<template>
+  <GameScreen upright>
+    <div class="fixed inset-0 bg-zinc-900 text-white flex items-center justify-center font-mono font-bold">
+      <div class="relative" :style="{ aspectRatio: `${WIDTH} / ${height}`, width: `min(100dvw, ${100 * WIDTH / height}dvh)` }">
+        <canvas ref="canvas" :width="WIDTH / 2" :height="height / 2" class="block size-full" style="image-rendering: pixelated" aria-label="The shaft, with both shapes" />
+      </div>
+
+      <div ref="surface" class="absolute inset-0 touch-none" data-testid="surface" @contextmenu.prevent>
+        <span v-if="thumbs.steer" class="thumb" :style="{ left: `${thumbs.steer.x}px`, top: `${thumbs.steer.y}px` }">
+          <UIcon v-if="thumbs.dir" :name="thumbs.dir < 0 ? 'i-lucide-chevron-left' : 'i-lucide-chevron-right'" />
+        </span>
+        <span v-if="thumbs.jump" class="thumb" :style="{ left: `${thumbs.jump.x}px`, top: `${thumbs.jump.y}px` }">
+          <UIcon name="i-lucide-flame" class="text-3xl" />
+        </span>
+      </div>
+
+      <ul v-if="state" class="corner left-4 flex flex-col gap-1 text-sm pointer-events-none" data-testid="players">
+        <li v-for="seat in seats" :key="seat" class="flex items-center gap-2">
+          <span class="size-4" :class="{ 'rounded-full': seat === 1 }" :style="{ background: COLORS[seat] }" role="img" :aria-label="seat ? 'circle' : 'square'" />
+          <span class="w-14">{{ who(seat) }}</span>
+          <span class="text-lg leading-none" data-testid="score">{{ game!.score[seat] }}</span>
+        </li>
+      </ul>
+      <div class="corner right-4 flex flex-col items-end gap-1">
+        <UButton color="neutral" variant="solid" icon="i-lucide-qr-code" aria-label="Share" title="Share" @click="sharing = true" />
+        <p class="text-sm pointer-events-none" data-testid="depth">
+          {{ depth }} / 300 m
+        </p>
+      </div>
+
+      <p v-if="away.where && full" class="away" :class="away.where" :style="{ left: `${away.x}%` }" data-testid="away">
+        <UIcon :name="away.where === 'up' ? 'i-lucide-arrow-up' : 'i-lucide-arrow-down'" />
+        {{ away.metres }} m
+      </p>
+
+      <div v-if="status" class="absolute inset-x-4 top-[38%] flex flex-col items-center gap-3 text-center pointer-events-none">
+        <p class="bg-black border-2 border-white px-4 py-2 text-lg" role="status" data-testid="status">
+          {{ status }}
+        </p>
+        <div v-if="over" class="flex gap-2 pointer-events-auto">
+          <UButton v-if="you !== null" class="bg-white text-black hover:bg-zinc-200 active:bg-zinc-300" size="xl" color="neutral" variant="solid" :label="finished ? 'Play again' : 'Next round'" :disabled="!online" @click="send({ type: 'next' })" />
+        </div>
+      </div>
+      <p v-if="showStats" class="absolute bottom-3 left-4 text-xs font-normal pointer-events-none" data-testid="stats">
+        delay {{ stats.delay }} ms, bumps {{ stats.bumps }}, biggest correction {{ stats.biggest }}
+      </p>
+    </div>
+    <ShareMatch v-model:open="sharing" title="Play Two Dots Drop with me" />
+  </GameScreen>
+</template>
+
+<style scoped>
+.corner { position: absolute; top: max(0.75rem, env(safe-area-inset-top)); text-shadow: 0 0 4px #000, 0 0 4px #000; }
+.away {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem 0.5rem;
+  background: #000;
+  border: 2px solid currentColor;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.away.up { top: calc(max(0.75rem, env(safe-area-inset-top)) + 4.5rem); }
+.away.down { bottom: max(1.5rem, env(safe-area-inset-bottom)); }
+.thumb {
+  position: absolute;
+  width: 4rem;
+  height: 4rem;
+  margin: -2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.5rem;
+  border: 2px solid rgb(255 255 255 / 0.35);
+  color: rgb(255 255 255 / 0.7);
+  pointer-events: none;
+}
+</style>

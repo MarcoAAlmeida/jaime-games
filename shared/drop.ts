@@ -28,6 +28,7 @@ export const DROP = {
   safe: 400, // landing faster than this ends the run
   speed: 320, // sideways
   accel: 2600,
+  slide: 500, // how quickly a shape that can't steer stops sliding
   rub: 0.7, // against a wall: this part of the fastest fall
   inset: 6, // a corner this far over a ledge doesn't count
   crumble: 21, // steps before a floor gives way
@@ -60,7 +61,7 @@ export type Span = [from: number, to: number]
 export type Event = 'kick' | 'cell' | 'empty' | 'full' | 'land' | 'crumble' | 'zone' | 'best' | 'crash' | 'burnt'
 
 /** Small repeatable random numbers (mulberry32). */
-function randomFrom(seed: number) {
+export function randomFrom(seed: number) {
   return () => {
     seed = (seed + 0x6D2B79F5) | 0
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
@@ -69,7 +70,7 @@ function randomFrom(seed: number) {
   }
 }
 
-const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v))
+export const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(low, v))
 const approach = (v: number, to: number, d: number) => v < to ? Math.min(v + d, to) : Math.max(v - d, to)
 export const metres = (y: number) => Math.max(0, Math.floor(y / METRE))
 export const zoneAt = (y: number) => Math.floor(metres(y) / ZONE)
@@ -91,7 +92,57 @@ export function spans(r: Row, t: number): Span[] {
   return all.filter(([a, b]) => b - a > 1)
 }
 
-export class Drop {
+/** A shape with a rocket. */
+export interface Flyer {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  ground: boolean
+  fuel: number
+  burning: boolean
+  /** steps since the last kick */
+  kicked: number
+}
+
+/**
+ * Moves a shape one step: steering, walls, rocket, falling. Landing is up to the game: `ground`
+ * is false afterwards. `loose`: thrown about, so it slides on without steering.
+ */
+export function fly(b: Flyer, keys: number, { wind = 0, loose = false } = {}): { wall: -1 | 0 | 1, events: Event[] } {
+  const events: Event[] = []
+  b.kicked++
+  const dir = (keys & RIGHT ? 1 : 0) - (keys & LEFT ? 1 : 0)
+  b.vx = loose ? approach(b.vx, 0, DROP.slide * STEP) : approach(b.vx, dir * DROP.speed + (b.ground ? 0 : wind), DROP.accel * STEP)
+  b.x += b.vx * STEP
+  const inside = clamp(b.x, SIZE / 2, WIDTH - SIZE / 2)
+  const wall = b.x < inside ? -1 : b.x > inside ? 1 : 0
+  if (wall) b.vx = 0
+  b.x = inside
+
+  // the rocket; off while standing or rising, so a resting thumb wastes nothing
+  b.burning = false
+  if (keys & BOOST && b.fuel >= DROP.kickFuel) {
+    b.fuel -= DROP.kickFuel
+    b.vy = Math.min(b.vy, -DROP.kick)
+    b.kicked = 0
+    b.ground = false
+    events.push('kick')
+  } else if (keys & (BURN | HOP) && b.fuel > 0 && b.vy > 0 && !b.ground) {
+    b.burning = true
+    b.fuel = Math.max(0, b.fuel - STEP / DROP.tank)
+  }
+  if ((b.burning && !b.fuel) || (keys & BOOST && b.kicked)) events.push('empty')
+  const top = fastest(b.y) * (wall && dir ? DROP.rub : 1)
+  if (b.burning && b.vy > DROP.drift) b.vy = approach(b.vy, DROP.drift, DROP.brake * STEP)
+  else if (b.vy > top) b.vy = approach(b.vy, top, DROP.gravity * STEP)
+  else b.vy = Math.min(b.burning ? DROP.drift : top, b.vy + DROP.gravity * STEP)
+  b.y += b.vy * STEP
+  b.ground = false
+  return { wall, events }
+}
+
+export class Drop implements Flyer {
   t = 0
   x = WIDTH / 2
   y = 0
@@ -184,41 +235,11 @@ export class Drop {
     this.events = []
     if (this.over) return
     this.t++
-    this.kicked++
-    const dir = (keys & RIGHT ? 1 : 0) - (keys & LEFT ? 1 : 0)
-
     const next = this.rows.find(r => r.y > this.y + 0.5)
-    const wind = this.started ? next?.wind ?? 0 : 0
-    this.vx = approach(this.vx, dir * DROP.speed + (this.ground ? 0 : wind), DROP.accel * STEP)
-    this.x += this.vx * STEP
-    const wall = clamp(this.x, SIZE / 2, WIDTH - SIZE / 2)
-    const rubbing = wall !== this.x && dir !== 0
-    if (wall !== this.x) this.vx = 0
-    this.x = wall
-
-    // the rocket; off while standing or rising, so a resting thumb wastes nothing
-    this.burning = false
-    if (keys & BOOST && this.fuel >= DROP.kickFuel) {
-      this.fuel -= DROP.kickFuel
-      this.vy = Math.min(this.vy, -DROP.kick)
-      this.kicked = 0
-      this.ground = false
-      this.started = true
-      this.events.push('kick')
-    } else if (keys & (BURN | HOP) && this.fuel > 0 && this.vy > 0 && !this.ground) {
-      this.burning = true
-      this.fuel = Math.max(0, this.fuel - STEP / DROP.tank)
-    }
-    if ((this.burning && !this.fuel) || (keys & BOOST && this.kicked)) this.events.push('empty')
-    const top = fastest(this.y) * (rubbing ? DROP.rub : 1)
-    if (this.burning && this.vy > DROP.drift) this.vy = approach(this.vy, DROP.drift, DROP.brake * STEP)
-    else if (this.vy > top) this.vy = approach(this.vy, top, DROP.gravity * STEP)
-    else this.vy = Math.min(this.burning ? DROP.drift : top, this.vy + DROP.gravity * STEP)
-
     const was = this.y
-    this.y += this.vy * STEP
     const stood = this.ground
-    this.ground = false
+    this.events = fly(this, keys, { wind: this.started ? next?.wind : 0 }).events
+    if (this.kicked === 0) this.started = true
     if (this.vy > 0) {
       const hit = this.rows.find(r => was <= r.y + 0.5 && this.y >= r.y && this.under(r, this.t))
       if (hit) {

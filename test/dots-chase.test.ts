@@ -101,7 +101,7 @@ function play(delay: number, jitter: number, seconds = 20) {
   const random = dice(42)
   let room = newBody(1)
   const allowance = new Allowance(0)
-  const me = new Predicted(newBody(1), 1)
+  const me = new Predicted(newBody(1), (b, keys) => move(b, keys, 1))
   const other = new Playback(newBody(1))
   const up: { t: number, n: number, keys: number[] }[] = []
   const down: { t: number, n: number, body: Body }[] = []
@@ -204,7 +204,7 @@ describe('over a network', () => {
   })
 
   it('puts you right, gently, when the room disagrees', () => {
-    const me = new Predicted(at(500), 1)
+    const me = new Predicted(at(500), (b, keys) => move(b, keys, 1))
     for (let i = 0; i < 10; i++) me.step(0)
     const before = me.at(1).x
     expect(me.confirm(5, at(540))).toBe(40)
