@@ -53,10 +53,10 @@ bars if needed, so a wide screen is no advantage. 660 x 330 is exactly 2:1.
 the circle would otherwise be hard to find, and the runner couldn't see
 the square coming. It also has marks for the part on screen.
 
-**Balance.** Starting idea: the square is bigger and a little faster; the
-circle turns quicker and fits through low gaps. They start half a map
-apart. A script plays many rounds with two simple computer players, to
-catch a hopeless role early. Real people decide the final numbers.
+**Balance.** The square is bigger and a little faster (260 against 235);
+the circle turns quicker, fits through low gaps and starts 700 px ahead.
+Chosen with two simple computer players: at 255 the square seldom caught
+a good runner, at 280 nearly always. Real people decide the final numbers.
 
 **Phone controls.** Left and right under the left thumb, jump under the
 right, drawn over the ground strip at the bottom, where nothing happens.

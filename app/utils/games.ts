@@ -14,6 +14,12 @@ export interface Game {
 
 export const GAMES: Game[] = [
   {
+    title: 'Dots Chase',
+    url: '/dots-chase',
+    about: 'The square has 45 seconds to touch the circle. Then you swap. Share the QR code and play from two screens.',
+    how: '2 players online · phone or desktop'
+  },
+  {
     title: 'Naval Battle',
     url: '/naval-battle',
     about: 'Hide your fleet, then hunt for theirs. Share the QR code and play from two screens.',

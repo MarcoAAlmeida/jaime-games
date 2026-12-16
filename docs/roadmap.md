@@ -10,7 +10,7 @@ Updated 2026-12-15.
 - **jaime**: its site links to `games.jaime.stream`. Its own `/games`
   gallery goes away once the list here is live.
 
-## 1. Online games: Tic-Tac-Toe and Naval Battle
+## 1. Online games: Tic-Tac-Toe, Naval Battle, Dots Chase
 
 Live since 2026-12-15 at `/tic-tac-toe`; behaviour in `openspec/specs/`
 (`match-rooms`, `tic-tac-toe`). For the next game, reuse `GameScreen`,
@@ -20,6 +20,14 @@ and add a `MatchRoom` subclass in `rooms/`.
 **Naval Battle** is live too, at `/naval-battle`. Its rooms send each
 person their own view (`viewFor`), so hidden ships never reach the other
 player's browser.
+
+**Dots Chase** is live at `/dots-chase`, the first real-time game: the
+browser moves your own shape at once and the room decides. For another
+one, start from `shared/dots-chase-net.ts` (guessing ahead, smoothing) and
+`rooms/src/dots-chase.ts`. `?stats` in a match's address shows delay and
+corrections; `node scripts/balance-dots.ts` checks the balance. From
+Brazil the room is about 150 ms away and back: Cloudflare doesn't run
+Durable Objects in South America yet (2026-12-15).
 
 ## 2. The games list: live
 
@@ -33,8 +41,6 @@ push to jaime's `main` is a deploy.
 
 ## 3. Later
 
-- **Dots Chase** (next): pet-chase as a square and a circle, online and in
-  real time. Touch the pet to win. `openspec/changes/add-dots-chase/`.
 - **Stratego**: hidden pieces like Naval Battle, with a bigger board and
   richer rules.
 - **Login shared with jaime**: waits on jaime's

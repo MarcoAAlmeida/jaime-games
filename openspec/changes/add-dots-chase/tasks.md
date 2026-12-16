@@ -23,7 +23,10 @@
 - [x] 4.1 Browser checks with added delay (0, 100 and 200 ms) and uneven arrival: own response, corrections, smoothness
 - [x] 4.2 Deploy at `/dots-chase`, not on the games list
 - [ ] 4.3 Marco: desktop against phone, on Wi-Fi and on mobile data
-- [ ] 4.4 **Stop.** Write down what was measured and felt; go on only when Marco says so
+- [x] 4.4 **Stop.** Write down what was measured and felt; go on only when Marco says so
+
+Marco gave the go-ahead for step 2 on 2026-12-15, without notes on how it
+felt; 4.3 is covered by 7.4.
 
 Measured 2026-12-15 from a desktop in Brazil: about 25 ms to Cloudflare,
 about 150 ms to the room and back, so the distance to the room is most of
@@ -35,21 +38,21 @@ newest known place.
 
 ### 5. Rounds
 
-- [ ] 5.1 Countdown, touch, time, swapped roles, score, next round
-- [ ] 5.2 Pause and return
-- [ ] 5.3 Photo finish: the room remembers the last moments; every screen replays them
-- [ ] 5.4 Two simple computer players and a script to check the balance; tune
+- [x] 5.1 Countdown, touch, time, swapped roles, score, next round
+- [x] 5.2 Pause and return
+- [x] 5.3 Photo finish: the room remembers the last moments; every screen replays them
+- [x] 5.4 Two simple computer players and a script to check the balance; tune
 
 ### 6. Look and sound
 
-- [ ] 6.1 The early console look: digits, colours, touch and win effects, no strong flashing
-- [ ] 6.2 Beeps made in code, using the shared mute
-- [ ] 6.3 Start page and a card on the games list
+- [x] 6.1 The early console look: digits, colours, touch and win effects, no strong flashing
+- [x] 6.2 Beeps made in code, using the shared mute
+- [x] 6.3 Start page and a card on the games list
 
 ### 7. Verification
 
-- [ ] 7.1 Browser checks: a full round both ways, the seam, tampered input, watcher, pause and return, mute
-- [ ] 7.2 Everything fits 660 x 330 and 568 x 250
+- [x] 7.1 Browser checks: a full round both ways, the seam, tampered input, watcher, pause and return, mute
+- [x] 7.2 Everything fits 660 x 330 and 568 x 250
 - [ ] 7.3 Deploy, then repeat the checks live, with the other games'
 - [ ] 7.4 Marco: desktop and phone
-- [ ] 7.5 Update `docs/roadmap.md`
+- [x] 7.5 Update `docs/roadmap.md`

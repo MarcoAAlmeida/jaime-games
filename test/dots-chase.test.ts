@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Allowance, type Body, checkInput, JUMP, LEFT, MAP, move, newBody, RIGHT, SOLIDS, SPECS, way } from '../shared/dots-chase'
+import { along, Allowance, type Body, checkInput, endRound, JUMP, LEFT, MAP, move, newBody, newGame, nextRound, Recorder, RIGHT, SOLIDS, SPECS, touching, way } from '../shared/dots-chase'
 import { Playback, Predicted } from '../shared/dots-chase-net'
 
 const run = (b: Body, keys: number, steps: number, role: 0 | 1 = 1) => {
@@ -80,9 +80,9 @@ describe('moving', () => {
 
 describe('what the room accepts', () => {
   it('refuses malformed input', () => {
-    const ok = { type: 'input', n: 3, keys: [0, 7, 1] }
+    const ok = { type: 'input', run: 1, n: 3, keys: [0, 7, 1] }
     expect(checkInput(ok)).toEqual(ok)
-    for (const bad of [{ keys: [] }, { keys: [8] }, { keys: [1.5] }, { keys: ['1'] }, { keys: 'x' }, { keys: Array(61).fill(1) }, { n: '3' }, { n: NaN }, { n: undefined }]) {
+    for (const bad of [{ keys: [] }, { keys: [8] }, { keys: [1.5] }, { keys: ['1'] }, { keys: 'x' }, { keys: Array(61).fill(1) }, { n: '3' }, { n: NaN }, { n: undefined }, { run: undefined }, { run: 1.5 }]) {
       expect(checkInput({ ...ok, ...bad })).toBeNull()
     }
   })
@@ -140,6 +140,59 @@ function play(delay: number, jitter: number, seconds = 20) {
   const jumps = drawn.slice(120).map((x, i) => i ? Math.abs(way(drawn[120 + i - 1]!, x)) : 0)
   return { corrected, response, gaps: other.gaps, jump: Math.max(...jumps), behind: other.behind }
 }
+
+describe('touching', () => {
+  const floor = MAP.floor
+  it.each([
+    ['side by side', 100, floor, 136, floor, true],
+    ['just apart', 100, floor, 138, floor, false],
+    ['the circle on top', 100, floor, 100, floor - 44, true],
+    ['above', 100, floor, 100, floor - 46, false],
+    // a box would say yes here: the circle's corner is empty
+    ['corner to corner', 100, floor, 135, floor - 42, false],
+    ['across the ends', MAP.width - 10, floor, 20, floor, true]
+  ])('%s', (_, x1, y1, x2, y2, yes) => {
+    expect(touching({ x: x1, y: y1 }, { x: x2, y: y2 })).toBe(yes)
+  })
+})
+
+describe('rounds', () => {
+  const bodies = newGame().bodies
+  it('gives the point to the chaser on a touch, to the runner on time', () => {
+    expect(endRound(newGame(), 'touch', bodies, 9000)).toMatchObject({ result: { winner: 0, how: 'touch' }, score: [1, 0], left: 9000 })
+    expect(endRound(newGame(), 'time', bodies, 0)).toMatchObject({ result: { winner: 1, how: 'time' }, score: [0, 1] })
+  })
+  it('swaps roles and keeps the score, only when the round is over', () => {
+    const g = newGame()
+    expect(nextRound(g)).toBe(g)
+    const second = nextRound(endRound(g, 'touch', bodies, 1))
+    expect(second).toMatchObject({ round: 2, chaser: 1, score: [1, 0], result: null, left: 45_000 })
+    expect(endRound(second, 'touch', bodies, 1).score).toEqual([1, 1])
+  })
+})
+
+describe('the photo finish', () => {
+  it('keeps the last moments, in order, ending exactly at the touch', () => {
+    const r = new Recorder()
+    for (let t = 0; t < 5000; t += 50) {
+      for (let i = 0; i < 3; i++) r.add(0, t, (2 - i) * 16.7, { x: t / 10 + i, y: 380 })
+      if (t < 4800) r.add(1, t + 10, 0, { x: 900, y: 300 })
+    }
+    const [a, b] = r.finish(4960)
+    for (const trail of [a, b]) {
+      expect(trail.at(-1)![0]).toBe(0)
+      expect(trail.length).toBeLessThan(130)
+      trail.forEach((p, i) => expect(i === 0 || p[0] >= trail[i - 1]![0]).toBe(true))
+    }
+    expect(a[0]![0]).toBeLessThanOrEqual(-1500)
+    expect(along(a, 0).x).toBe(497)
+    expect(along(b, -700).x).toBe(900)
+  })
+  it('crosses the ends the short way', () => {
+    expect(along([[-100, MAP.width - 10, 0], [0, 10, 0]], -50).x).toBe(0)
+    expect(along([[0, 5, 6]], -1500)).toEqual({ x: 5, y: 6 })
+  })
+})
 
 describe('over a network', () => {
   it.each([[0, 0], [50, 20], [100, 40], [200, 100]])('%i ms and up to %i more: moves at once, no corrections, smooth', (delay, jitter) => {
