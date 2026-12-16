@@ -1,12 +1,12 @@
 ## Why
 
-Marco wants a two-player Dots Drop where players get in each other's way.
+Marco wants a two-player One Dot Drop where players get in each other's way.
 Bouncing off each other is the heart of it, and the riskiest part online,
 so it comes first and alone.
 
 ## What Changes
 
-- **Two Dots Drop**, a new game beside the one-player Dots Drop, which
+- **Two Dots Drop**, a new game beside the one-player One Dot Drop, which
   doesn't change. Two phones, joined by link or QR code.
 - **A race.** Both fall down the same shaft. First to 300 m wins the round,
   first to 3 rounds wins the match.
@@ -18,9 +18,9 @@ so it comes first and alone.
   tumbling: no steering and no rocket for a moment.
 - **Hitting a ledge too fast stuns** you for a moment; it doesn't end the
   round.
-- Rocket, refuelling and fuel squares work as in Dots Drop, but there is
+- Rocket, refuelling and fuel squares work as in One Dot Drop, but there is
   one of each square for both.
-- Controls as in Dots Drop, phone upright. An arrow shows where the other
+- Controls as in One Dot Drop, phone upright. An arrow shows where the other
   player is when off screen.
 
 **Not in scope, in likely order:**
@@ -39,7 +39,7 @@ so it comes first and alone.
 
 ## Impact
 
-- `shared/`: rules for two bodies in one shaft. What Dots Drop and Dots
+- `shared/`: rules for two bodies in one shaft. What One Dot Drop and Dots
   Chase already have is shared, not copied.
 - `rooms/`: one more room class and migration.
 - `app/`: a start page and a match page; the share and waiting screens must

@@ -6,7 +6,8 @@ you go down. Same abstract shapes and early console look.
 
 ## What Changes
 
-- **Dots Drop**, a one-player game at `/dots-drop`, on the games list. The
+- **One Dot Drop** (first called Dots Drop), a one-player game at
+  `/dots-drop`, on the games list. The
   phone is held upright. The score is how deep you get.
 - **Falling is free, slowing down costs fuel.** Left thumb steers. Right
   thumb: hold to brake, swipe up for a kick.

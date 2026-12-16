@@ -1,4 +1,4 @@
-// The rules of Dots Drop: a fall down a shaft, braked by a rocket with little fuel.
+// The rules of One Dot Drop: a fall down a shaft, braked by a rocket with little fuel.
 // The shaft comes from a seed and everything that moves from the time, so a run can be repeated.
 // y grows downwards; a body's y is its bottom, its x the middle. One call of `step` is 1/60 s.
 import { LEFT, RIGHT, STEP } from './dots-chase'

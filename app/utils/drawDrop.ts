@@ -1,4 +1,4 @@
-// Draws Dots Drop on a small canvas that is then enlarged, so everything has big square pixels.
+// Draws One Dot Drop on a small canvas that is then enlarged, so everything has big square pixels.
 // Only reads; never changes the game.
 import { broken, type Drop, DROP, METRE, middle, SIZE, spans, type Spikes, WIDTH, ZONE, zoneAt } from '#shared/drop'
 

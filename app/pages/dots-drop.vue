@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// Dots Drop: one player, on this device only. The rules are in shared/drop.ts.
+// One Dot Drop: one player, on this device only. The rules are in shared/drop.ts.
 import { LEFT, RIGHT, STEP } from '#shared/dots-chase'
 import { Drop, type Event, metres, WIDTH } from '#shared/drop'
 
-useHead({ title: 'Dots Drop' })
+useHead({ title: 'One Dot Drop' })
 
 const surface = useTemplateRef('surface')
 const { next, thumbs } = useSwipes(surface, { rocket: true, leave: true })

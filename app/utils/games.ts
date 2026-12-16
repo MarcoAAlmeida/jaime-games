@@ -20,7 +20,7 @@ export const GAMES: Game[] = [
     how: '2 players online · phones held upright, or keyboard'
   },
   {
-    title: 'Dots Drop',
+    title: 'One Dot Drop',
     url: '/dots-drop',
     about: 'Fall down the shaft as deep as you can. Your rocket slows you down, but the fuel runs out fast.',
     how: '1 player · phone held upright, or keyboard'

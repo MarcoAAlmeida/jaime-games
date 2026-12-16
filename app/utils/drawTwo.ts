@@ -1,4 +1,4 @@
-// Draws Two Dots Drop, with the same big pixels and pieces as Dots Drop. Only reads.
+// Draws Two Dots Drop, with the same big pixels and pieces as One Dot Drop. Only reads.
 import { DROP, SIZE, WIDTH } from '#shared/drop'
 import { type Bomb, FINISH, RACE, type Racer, type Shaft } from '#shared/two-drop'
 
