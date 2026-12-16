@@ -6,7 +6,9 @@ const me = (p: Page) => p.evaluate(() => ({ ...(globalThis as unknown as { __gam
 
 test('two thumbs, no buttons: run, jump while running, turn, stop, double jump', async ({ browser }) => {
   const p = (await person(browser, PHONE)).page
-  await p.goto('/swipes', { waitUntil: 'networkidle' })
+  await p.goto('/', { waitUntil: 'networkidle' })
+  await p.screenshot({ path: test.info().outputPath('list.png') })
+  await p.getByTestId('game').filter({ hasText: 'Swipes' }).click()
   await expect(p.getByTestId('hint-run')).toBeVisible()
   await p.touchscreen.tap(250, 200) // the first finger lift goes full screen
   await p.waitForTimeout(700)

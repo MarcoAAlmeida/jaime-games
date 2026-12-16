@@ -14,6 +14,13 @@ export interface Game {
 
 export const GAMES: Game[] = [
   {
+    title: 'Swipes',
+    url: '/swipes',
+    about: 'Two thumbs, no buttons. Swipe to run, tap to hop, and rocket up to the high ledges after the circle.',
+    how: '1 player · phone or keyboard',
+    inProgress: true
+  },
+  {
     title: 'Dots Chase',
     url: '/dots-chase',
     about: 'The square has 45 seconds to touch the circle. Then you swap. Share the QR code and play from two screens.',

@@ -36,5 +36,5 @@ proposals), and Dots Chase, which keeps its buttons.
 
 - `shared/`: from finger movements to signals, and new movement rules with
   three jumps. Dots Chase keeps its own.
-- `app/`: a composable any game can use, and the practice page, not on the
-  games list. No room: it runs on one device.
+- `app/`: a composable any game can use, and the practice page, on the
+  games list as "Swipes" since 2026-12-16. No room: it runs on one device.

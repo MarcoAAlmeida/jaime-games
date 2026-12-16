@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// Practice for the swipe controls and the three jumps, alone. Not on the games list.
+// Practice for the swipe controls and the three jumps, alone.
 import { LEFT, MAP, RIGHT, STEP, touching, way, wrap } from '#shared/dots-chase'
 import { BOOST, HOP, leap, LEAP, newLeaper, PRACTICE, SKY } from '#shared/leaps'
 
-useHead({ title: 'Swipe practice', meta: [{ name: 'robots', content: 'noindex' }] })
+useHead({ title: 'Swipes' })
 
 const surface = useTemplateRef('surface')
 const { next, thumbs } = useSwipes(surface)

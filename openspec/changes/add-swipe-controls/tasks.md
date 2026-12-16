@@ -9,7 +9,8 @@
 
 - [x] 2.1 One shape and a circle to touch, full view, no buttons; traces and hint
 - [x] 2.2 A map with tall walls and high ledges; hints one at a time
-- [x] 2.3 One browser check with two thumbs, then deploy, not on the games list
+- [x] 2.3 One browser check with two thumbs, then deploy
+- [x] 2.4 On the games list as "Swipes", in progress (Marco, 2026-12-16)
 
 ## 3. Decide
 
