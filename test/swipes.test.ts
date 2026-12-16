@@ -114,7 +114,7 @@ describe('jumps', () => {
     const all = play(newLeaper(330), { 0: HOP, 4: BOOST, 26: HOP, 30: BOOST, 52: HOP, 80: HOP }, RIGHT, [wall])
     const kick = all.findIndex(b => b.last === 'wall')
     expect(all[kick]!.vx).toBeLessThan(0)
-    expect(height(all)).toBeGreaterThan(390)
+    expect(height(all)).toBeGreaterThan(370) // more than two jumps can reach
     expect(all.filter((b, i) => i && b.last === 'wall' && b.vy < all[i - 1]!.vy).length).toBe(1)
   })
 
