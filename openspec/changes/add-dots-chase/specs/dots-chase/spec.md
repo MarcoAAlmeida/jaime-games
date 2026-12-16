@@ -68,6 +68,25 @@ decide positions, touches and time from button presses alone.
 - **WHEN** input arrives from someone without a seat
 - **THEN** nothing moves
 
+### Requirement: Photo Finish
+The system SHALL follow every catch with a short slow-motion replay of
+the moments before it, ending on a still of the touch. The replay SHALL
+use the positions the server judged by, and SHALL be the same for both
+players and watchers. Play SHALL NOT pause for a touch the server has not
+confirmed.
+
+#### Scenario: A close catch
+- **WHEN** the server confirms a touch
+- **THEN** everyone sees the same replay, ending with the shapes touching, and then the result
+
+#### Scenario: It only looked like a touch
+- **WHEN** the shapes overlap on one player's screen but not on the server
+- **THEN** the round continues without a pause
+
+#### Scenario: Skipping
+- **WHEN** a player asks for the next round during the replay
+- **THEN** the replay ends and the next round begins
+
 ### Requirement: Rounds And Roles
 The system SHALL begin each round with a short countdown once both
 players are present, and SHALL show each player which shape is theirs.

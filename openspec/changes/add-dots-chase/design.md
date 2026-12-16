@@ -33,6 +33,14 @@ nobody can cheat on position or on a touch; learn early if it feels bad.
 just clear and still be caught. That can't be removed, only kept small.
 Nothing shows a catch before the server says so.
 
+**Photo finish** (Marco's idea). The room remembers about the last 1.5
+seconds of both shapes, in the order it judged them, and sends them once
+with the catch. Each screen plays them at about a third of the speed, with
+the view on the touch, and stops on the still. It shows what the server
+saw, which may differ a little from what the player saw. Pausing at every
+possible touch, until the server answers, was rejected: near misses would
+keep interrupting the chase.
+
 **A map that wraps.** 3840 x 480, seen through a 960 x 480 window that
 follows your own shape. With walls at the ends, the runner would be
 trapped there. Wrapping affects distance, drawing and the touch, so one

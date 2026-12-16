@@ -37,7 +37,8 @@ newest known place.
 
 - [ ] 5.1 Countdown, touch, time, swapped roles, score, next round
 - [ ] 5.2 Pause and return
-- [ ] 5.3 Two simple computer players and a script to check the balance; tune
+- [ ] 5.3 Photo finish: the room remembers the last moments; every screen replays them
+- [ ] 5.4 Two simple computer players and a script to check the balance; tune
 
 ### 6. Look and sound
 
