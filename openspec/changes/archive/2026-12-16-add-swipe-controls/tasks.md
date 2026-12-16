@@ -14,6 +14,6 @@
 
 ## 3. Decide
 
-- [ ] 3.1 Marco: try the jumps on a phone, also near the edges
-- [ ] 3.2 Tune the numbers
+- [x] 3.1 Marco: try the jumps on a phone, also near the edges
+- [x] 3.2 Tune the numbers
 - [ ] 3.3 Update `docs/roadmap.md`: the new game's level and characters come next

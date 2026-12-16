@@ -1,6 +1,6 @@
 # Roadmap
 
-Updated 2026-12-15.
+Updated 2026-12-16.
 
 ## Where things live
 
@@ -41,12 +41,15 @@ push to jaime's `main` is a deploy.
 
 ## 3. Later
 
+- **Still to learn from playing** (numbers are in `DROP` and `RACE`): do bumps
+  feel late, do the two meet often enough, does TNT catch anyone, does the
+  lava matter, are spikes fair in One Dot Drop, is the fuel right?
 - **Two Dots Drop**, live with bumps and TNT. Possible next: moving gaps and
   gates, flame push, fuel theft, help for whoever is behind. Real-time rooms
   share `rooms/src/live-room.ts`; `?stats` shows delay and corrections.
 - **A deeper Dots Chase**, beside the first one: same look, larger
-  level, characters. Controls come first: swipes instead of buttons,
-  `openspec/changes/add-swipe-controls/`.
+  level, characters. The controls are ready: `openspec/specs/swipe-controls/`,
+  with jumps in `shared/leaps.ts`.
 - **Stratego**: hidden pieces like Naval Battle, with a bigger board and
   richer rules.
 - **Login shared with jaime**: waits on jaime's
