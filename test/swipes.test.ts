@@ -96,11 +96,11 @@ describe('jumps', () => {
     const late = height(play(newLeaper(200), { 0: HOP, 12: BOOST }, 0))
     expect(Math.abs(swipe - late)).toBeLessThan(8) // a slower swipe is as good
     const both = height(play(newLeaper(200), { 0: HOP, 4: BOOST, 22: HOP, 26: BOOST }, 0))
-    expect(tap).toBeGreaterThan(50)
-    expect(tap).toBeLessThan(65)
-    expect(swipe).toBeGreaterThan(110)
-    expect(both).toBeGreaterThan(210)
-    expect(both).toBeLessThan(262) // the tall walls need the third
+    expect(tap).toBeGreaterThan(62)
+    expect(tap).toBeLessThan(80)
+    expect(swipe).toBeGreaterThan(155)
+    expect(both).toBeGreaterThan(300)
+    expect(both).toBeLessThan(380) // the tall walls need the third
   })
 
   it('never more than two in the open', () => {
@@ -109,28 +109,34 @@ describe('jumps', () => {
     expect(all.filter((b, i) => i && b.vy < all[i - 1]!.vy).length).toBe(1) // one after the first
   })
 
-  const wall: Solid = { x: 400, y: MAP.floor - 262, w: 48, h: 262 }
+  const wall: Solid = { x: 400, y: MAP.floor - 380, w: 48, h: 380 }
   it('a third off a wall, away from it, once', () => {
-    const all = play(newLeaper(330), { 0: HOP, 4: BOOST, 22: HOP, 26: BOOST, 44: HOP, 70: HOP }, RIGHT, [wall])
+    const all = play(newLeaper(330), { 0: HOP, 4: BOOST, 26: HOP, 30: BOOST, 52: HOP, 80: HOP }, RIGHT, [wall])
     const kick = all.findIndex(b => b.last === 'wall')
     expect(all[kick]!.vx).toBeLessThan(0)
-    expect(height(all)).toBeGreaterThan(280)
+    expect(height(all)).toBeGreaterThan(390)
     expect(all.filter((b, i) => i && b.last === 'wall' && b.vy < all[i - 1]!.vy).length).toBe(1)
   })
 
   it('reaches the high ledge of the practice map with all three', () => {
     let reached = false
-    for (let second = 14; second < 26 && !reached; second++) {
+    for (let second = 14; second < 32 && !reached; second++) {
       for (let third = second + 8; third < second + 26 && !reached; third++) {
         let b = newLeaper(2340)
-        for (let i = 0; i < 120; i++) {
+        for (let i = 0; i < 160; i++) {
           const key = i === 0 || i === second ? HOP | BOOST : i === third ? HOP : 0
           b = leap(b, key | (i < third ? RIGHT : LEFT), PRACTICE)
-          if (b.ground && b.y === MAP.floor - 275) reached = true
+          if (b.ground && b.y === MAP.floor - 430) reached = true
         }
       }
     }
     expect(reached).toBe(true)
+  })
+
+  it('burns for high and mid-air jumps, not for a hop', () => {
+    expect(play(newLeaper(200), { 0: HOP }, 0).some(b => b.rocket)).toBe(false)
+    expect(play(newLeaper(200), { 0: HOP, 4: BOOST }, 0)[4]!.rocket).toBe(16)
+    expect(play(newLeaper(200), { 0: HOP, 10: HOP }, 0)[10]!.rocket).toBe(16)
   })
 
   it('never gets stuck or lost on the practice map', () => {

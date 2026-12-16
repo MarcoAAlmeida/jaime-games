@@ -20,7 +20,16 @@ export interface Scene {
   view?: { width: number, height: number }
   /** the map's blocks, when not Dots Chase's */
   solids?: Solid[]
+  /** how far the view has risen, and how far the map goes above y = 0 */
+  rise?: number
+  sky?: number
+  /** a rocket flame under your shape: 1 just lit, 0 out */
+  flame?: number
+  sparks?: Spark[]
 }
+
+/** left behind by a rocket jump; age goes from 0 to 1 */
+export interface Spark { x: number, y: number, vx: number, vy: number, age: number }
 
 export const PIXELS = { width: 480, height: 240 }
 export const COLORS = ['#f97316', '#22d3ee'] as const // square, circle
@@ -52,7 +61,21 @@ function shape(c: CanvasRenderingContext2D, role: 0 | 1, x: number, y: number, s
   }
 }
 
-export function drawDots(c: CanvasRenderingContext2D, { places, eye, zoom = 1, you, time, count, burst, view = VIEW, solids = SOLIDS }: Scene) {
+const FLAME = ['#fff', '#fde047', '#ef4444'] as const
+/** Three nested tongues of fire, longest when just lit. */
+function fire(c: CanvasRenderingContext2D, x: number, y: number, power: number) {
+  const flicker = Math.floor(performance.now() / 50) % 2 * 4
+  for (const [i, half] of [[2, 14], [1, 10], [0, 4]] as const) {
+    const long = Math.round((power * (14 + i * 16) + flicker) / 2) * 2
+    c.fillStyle = FLAME[i]
+    for (let d = 0; d < long; d += 2) {
+      const w = Math.round(half * (1 - d / long) / 2) * 2
+      c.fillRect(x - w, y + d, w * 2, 2)
+    }
+  }
+}
+
+export function drawDots(c: CanvasRenderingContext2D, { places, eye, zoom = 1, you, time, count, burst, view = VIEW, solids = SOLIDS, rise = 0, sky = 0, flame = 0, sparks = [] }: Scene) {
   const scale = PIXELS.width / VIEW.width
   c.setTransform(scale, 0, 0, scale, 0, 0)
   c.fillStyle = '#000'
@@ -69,7 +92,7 @@ export function drawDots(c: CanvasRenderingContext2D, { places, eye, zoom = 1, y
     c.translate(view.width / 2, view.height / 2)
     c.scale(zoom, zoom)
     c.translate(-view.width / 2, -y)
-  }
+  } else c.translate(0, Math.round(rise / 2) * 2)
   c.fillStyle = GROUND
   c.fillRect(0, MAP.floor, view.width, view.height - MAP.floor)
   for (let x = 0; x < MAP.width; x += 120) {
@@ -87,7 +110,7 @@ export function drawDots(c: CanvasRenderingContext2D, { places, eye, zoom = 1, y
   // the whole map in small
   if (zoom === 1) {
     const sx = MINI.w / MAP.width
-    const sy = MINI.h / MAP.floor
+    const sy = MINI.h / (MAP.floor + sky)
     c.save()
     c.translate((view.width - MINI.w) / 2, MINI.y)
     c.fillStyle = '#18181b'
@@ -97,14 +120,14 @@ export function drawDots(c: CanvasRenderingContext2D, { places, eye, zoom = 1, y
     c.clip()
     for (const s of solids) {
       c.fillStyle = ZONES[Math.floor(s.x / ZONE)]!
-      c.fillRect(s.x * sx, s.y * sy, s.w * sx, Math.max(2, s.h * sy))
+      c.fillRect(s.x * sx, (s.y + sky) * sy, s.w * sx, Math.max(2, s.h * sy))
     }
     // the part on screen; drawn twice where it crosses the ends
     c.strokeStyle = '#fff'
     c.lineWidth = 2
     const from = Math.round(wrap(eye.x - view.width / 2) * sx)
     for (const x of [from, from - MINI.w]) c.strokeRect(x, 1, view.width * sx, MINI.h - 2)
-    for (const role of [0, 1] as const) shape(c, role, Math.round(places[role].x * sx), Math.max(12, Math.round(places[role].y * sy)), 12)
+    for (const role of [0, 1] as const) shape(c, role, Math.round(places[role].x * sx), Math.max(12, Math.round((places[role].y + sky) * sy)), 12)
     c.restore()
   }
 
@@ -115,7 +138,13 @@ export function drawDots(c: CanvasRenderingContext2D, { places, eye, zoom = 1, y
     c.translate(view.width / 2, view.height / 2)
     c.scale(zoom, zoom)
     c.translate(-view.width / 2, -y)
+  } else c.translate(0, Math.round(rise / 2) * 2)
+  for (const p of sparks) {
+    const size = Math.max(2, Math.round((1 - p.age) * 4) * 2)
+    c.fillStyle = p.age < 0.25 ? '#fde047' : p.age < 0.6 ? '#ef4444' : '#71717a'
+    c.fillRect(screen(p.x) - size / 2, Math.round(p.y / 2) * 2, size, size)
   }
+  if (flame > 0 && you !== null) fire(c, screen(places[you].x), Math.round(places[you].y / 2) * 2, flame)
   for (const role of [0, 1] as const) {
     const x = screen(places[role].x)
     const y = Math.round(places[role].y / 2) * 2

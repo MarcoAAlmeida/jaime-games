@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Practice for the swipe controls and the three jumps, alone. Not on the games list.
 import { LEFT, MAP, RIGHT, STEP, touching, way, wrap } from '#shared/dots-chase'
-import { BOOST, HOP, leap, newLeaper, PRACTICE } from '#shared/leaps'
+import { BOOST, HOP, leap, LEAP, newLeaper, PRACTICE, SKY } from '#shared/leaps'
 
 useHead({ title: 'Swipe practice', meta: [{ name: 'robots', content: 'noindex' }] })
 
@@ -29,12 +29,26 @@ function hide() {
   target = far[Math.floor(Math.random() * far.length)]!
 }
 
+let rise = 0 // the view follows you up
+let sparks: Spark[] = []
+const calm = import.meta.client && matchMedia('(prefers-reduced-motion: reduce)').matches
+/** one step of the rocket: a burst when lit, then a trail */
+function burn() {
+  sparks = sparks.map(p => ({ ...p, x: wrap(p.x + p.vx * STEP), y: Math.min(MAP.floor - 4, p.y + p.vy * STEP), age: p.age + STEP / 0.5 })).filter(p => p.age < 1)
+  if (calm || !me.rocket) return
+  const lit = me.rocket > before.rocket
+  for (let i = 0; i < (lit ? 10 : 1); i++) {
+    sparks.push({ x: wrap(me.x + (Math.random() - 0.5) * 24), y: me.y + 6, vx: (Math.random() - 0.5) * (lit ? 320 : 100), vy: 60 + Math.random() * 160, age: 0 })
+  }
+}
+
 let frame = 0
 let last = 0
 let owed = 0
 function loop(now: number) {
   frame = requestAnimationFrame(loop)
-  owed += Math.min(0.1, (now - last) / 1000)
+  const dt = Math.min(0.1, (now - last) / 1000)
+  owed += dt
   last = now
   while (owed >= STEP) {
     owed -= STEP
@@ -44,6 +58,7 @@ function loop(now: number) {
     if (keys & BOOST) learned.high = true
     before = me
     me = leap(me, keys, PRACTICE)
+    burn()
     if (me.last === 'air') learned.air = true
     if (me.last === 'wall') learned.wall = true
     jumped.value = me.ground ? '' : JUMPS[me.last]
@@ -54,8 +69,10 @@ function loop(now: number) {
   }
   const part = owed / STEP
   const at = { x: wrap(before.x + way(before.x, me.x) * part), y: before.y + (me.y - before.y) * part }
+  // follow quickly, without snapping; the ground stays in view until you are high
+  rise += (Math.max(0, 150 - at.y) - rise) * (1 - Math.exp(-dt * 10))
   const c = canvas.value?.getContext('2d')
-  if (c) drawDots(c, { places: [at, target], eye: at, you: 0, view: SEEN, solids: PRACTICE })
+  if (c) drawDots(c, { places: [at, target], eye: at, you: 0, view: SEEN, solids: PRACTICE, rise, sky: SKY, flame: me.rocket / LEAP.rocket, sparks })
 }
 onMounted(() => {
   last = performance.now()

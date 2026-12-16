@@ -27,13 +27,14 @@ test('two thumbs, no buttons: run, jump while running, turn, stop, double jump',
   await touch('touchStart', [left(150), right(240)])
   await touch('touchMove', [left(150), right(225)])
   await touch('touchMove', [left(150), right(200)])
-  await p.waitForTimeout(250)
+  await p.waitForTimeout(120)
+  await p.screenshot({ path: test.info().outputPath('flame.png') })
   const up = await me(p)
   expect(up.y).toBeLessThan(MAP.floor - 70)
   expect(up.vx).toBeGreaterThan(200)
   await p.screenshot({ path: test.info().outputPath('both.png') })
   await expect(p.getByTestId('hint-run')).toBeHidden()
-  await p.waitForTimeout(700)
+  await p.waitForTimeout(900)
 
   await touch('touchMove', [left(130), right(200)]) // a short swipe back
   await expect.poll(async () => (await me(p)).vx, { intervals: [30] }).toBeLessThan(-50)
@@ -46,4 +47,6 @@ test('two thumbs, no buttons: run, jump while running, turn, stop, double jump',
   await p.waitForTimeout(120)
   await p.touchscreen.tap(520, 180)
   await expect(p.getByTestId('jumped')).toHaveText('double jump')
+  await p.waitForTimeout(80)
+  await p.screenshot({ path: test.info().outputPath('double.png') })
 })

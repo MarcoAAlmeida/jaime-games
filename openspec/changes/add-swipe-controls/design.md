@@ -15,7 +15,7 @@ the same short swipe, however far the thumb has drifted.
 **The hop starts when the thumb lands.** Waiting to learn whether it is a
 tap or a swipe would be felt as delay. If the thumb then rises 18 px
 within 150 ms, the same jump becomes a high one, always to the same height
-(about 129 px; a hop is about 58). So resting the right thumb on the
+(about 180 px; a hop is about 73; raised on 2026-12-16 at Marco's request). So resting the right thumb on the
 screen costs one hop. Moving down and up again is a new, high jump.
 
 **Three jumps at most.** Ground, air, wall: the air and wall jumps come
@@ -23,6 +23,11 @@ back on landing. The wall jump also works before the air jump. It goes up
 and away, and steering can't cancel the push for 0.15 s. Pushing against a
 wall slows the fall, which leaves time to tap. A jump asked for up to 0.1 s
 too early or too late still counts.
+
+**A rocket for the big jumps.** High and mid-air jumps light a flame under
+the shape and leave sparks; a hop doesn't, so you see which one you got.
+The view rises with the shape once it is high. With reduced motion there
+are no sparks.
 
 **Distances are real ones.** They are in CSS pixels, which are about the
 same size on every phone, not in parts of the map. All numbers sit in one

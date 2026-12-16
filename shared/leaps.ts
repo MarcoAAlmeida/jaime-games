@@ -7,13 +7,14 @@ export const HOP = 4
 export const BOOST = 8
 
 export const LEAP = {
-  hop: 480, // a tap: about 58 px high, clears a crate
-  high: 720, // a swipe: about 129 px, however late in the hop it comes
-  wall: 680, // off a wall: up...
+  hop: 540, // a tap: about 73 px high, clears a crate
+  high: 850, // a swipe: about 180 px, however late in the hop it comes
+  wall: 780, // off a wall: up...
   kick: 300, // ...and away from it
   locked: 9, // steps in which steering can't cancel the kick
   late: 14, // steps after a hop in which a swipe still makes it high
   grace: 6, // steps: a jump still counts this long after an edge or wall, or before landing
+  rocket: 16, // steps the flame burns after a high or mid-air jump
   slide: 240 // falling speed while pushing against a wall
 }
 const GRAVITY = 2000
@@ -36,6 +37,8 @@ export interface Leaper {
   side: -1 | 0 | 1
   /** height at which the last jump began */
   from: number
+  /** steps left of the flame */
+  rocket: number
   /** a waiting jump is to be a high one */
   high: boolean
   /** jumps still to be had before landing */
@@ -46,7 +49,7 @@ export interface Leaper {
 }
 
 export const newLeaper = (x: number): Leaper =>
-  ({ x, y: MAP.floor, vx: 0, vy: 0, ground: true, press: 0, edge: 0, wall: 0, locked: 0, boost: 0, side: 0, from: MAP.floor, high: false, second: true, third: true, last: '' })
+  ({ x, y: MAP.floor, vx: 0, vy: 0, ground: true, press: 0, edge: 0, wall: 0, locked: 0, boost: 0, side: 0, from: MAP.floor, rocket: 0, high: false, second: true, third: true, last: '' })
 
 const approach = (v: number, to: number, d: number) => v < to ? Math.min(v + d, to) : Math.max(v - d, to)
 
@@ -61,6 +64,7 @@ export function leap(before: Leaper, keys: number, solids: Solid[]): Leaper {
   b.edge = b.ground ? LEAP.grace : less(b.edge)
   b.wall = less(b.wall)
   b.boost = less(b.boost)
+  b.rocket = less(b.rocket)
   if (b.ground) b.second = b.third = true
 
   if (keys & HOP) {
@@ -73,6 +77,7 @@ export function leap(before: Leaper, keys: number, solids: Solid[]): Leaper {
       // just enough to end up as high as a jump that was high from the start
       const left = LEAP.high ** 2 / (2 * GRAVITY) - (b.from - b.y)
       b.vy = Math.min(b.vy, -Math.sqrt(2 * GRAVITY * Math.max(0, left)))
+      b.rocket = LEAP.rocket
       b.boost = 0
     }
   }
@@ -80,6 +85,7 @@ export function leap(before: Leaper, keys: number, solids: Solid[]): Leaper {
   const jump = (last: Leaper['last'], up: number) => {
     b.vy = -(b.high ? Math.max(up, LEAP.high) : up)
     b.from = b.y
+    b.rocket = b.high || last === 'air' ? LEAP.rocket : 0
     b.boost = b.high || last === 'wall' ? 0 : LEAP.late
     b.press = b.edge = b.wall = 0
     b.high = false
@@ -139,9 +145,11 @@ const block = (x: number, h: number, w = 48): Solid => ({ x, y: MAP.floor - h, w
 const ledge = (x: number, h: number, w: number): Solid => ({ x, y: MAP.floor - h, w, h: 12, thin: true })
 /** To practise on: crates for a hop, shelves for a high jump, then ledges for two and three jumps. */
 export const PRACTICE: Solid[] = [
-  block(420, 42), block(620, 42), ledge(760, 100, 160),
-  ledge(1060, 200, 160), block(1400, 170),
-  ledge(1640, 100, 140), ledge(1860, 200, 140),
-  ledge(2140, 275, 150), block(2390, 262), // off the wall, back to the high ledge
-  block(2640, 42), ledge(2780, 200, 180), block(3080, 262), ledge(3210, 275, 150), block(3500, 100)
+  block(420, 50), block(620, 50), ledge(760, 140, 160),
+  ledge(1060, 290, 160), block(1400, 240),
+  ledge(1640, 140, 140), ledge(1860, 290, 140),
+  ledge(2140, 430, 150), block(2390, 380), // off the wall, back to the high ledge
+  block(2640, 50), ledge(2780, 290, 180), block(3080, 380), ledge(3210, 430, 150), block(3500, 140)
 ]
+/** how far above y = 0 the practice map goes */
+export const SKY = 200
