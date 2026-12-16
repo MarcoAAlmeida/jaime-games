@@ -6,15 +6,20 @@ the room and the online part need no change.
 
 ## Decisions
 
-**A moving centre, not a fixed one.** The thumb's landing point is the
-centre, and 12 px to either side starts a run. When the thumb goes
-further, the centre follows 24 px behind. So turning round always takes
-the same short swipe back, however far the thumb has drifted.
+**Turning counts from the furthest point.** 10 px from where the thumb
+landed starts a run. After that, the furthest point reached is
+remembered, and 16 px back from it turns round. So turning always takes
+the same short swipe, however far the thumb has drifted.
 
 **Jump on the way up, not on the lift.** The jump starts as soon as the
 thumb has risen 18 px within 150 ms. Waiting for the end of the swipe
 would add about a tenth of a second. Moving down and up again jumps again,
 without lifting. A slow drift upward does nothing.
+
+**A flick is a proper jump.** A quick swipe ends with the thumb in the air,
+so "lift early for a low jump" would make most jumps low. A jump is held
+for at least 167 ms: a flick clears a shelf (about 97 px), and keeping the
+thumb down goes to the full 129 px.
 
 **Distances are real ones.** They are in CSS pixels, which are about the
 same size on every phone, not in parts of the map. All numbers sit in one

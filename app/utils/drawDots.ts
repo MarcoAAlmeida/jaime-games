@@ -16,13 +16,16 @@ export interface Scene {
   count?: number
   /** squares flying from the touch: 0 to 1 */
   burst?: number
+  /** how much of the map to show, when not the usual 960 x 480; the canvas must be half of it */
+  view?: { width: number, height: number }
 }
 
 export const PIXELS = { width: 480, height: 240 }
 export const COLORS = ['#f97316', '#22d3ee'] as const // square, circle
 const GROUND = '#3f3f46'
 const ZONES = ['#a855f7', '#22c55e', '#ec4899', '#a3a3a3'] // one per screen of the map: you know where you are
-const MINI = { x: 240, y: 12, w: 480, h: 48 }
+const ZONE = VIEW.width
+const MINI = { y: 12, w: 480, h: 48 }
 
 // 3 x 5 digits, row by row
 const DIGITS = ['111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001', '111100111001111', '111100111101111', '111001001001001', '111101111101111', '111101111001111']
@@ -47,34 +50,34 @@ function shape(c: CanvasRenderingContext2D, role: 0 | 1, x: number, y: number, s
   }
 }
 
-export function drawDots(c: CanvasRenderingContext2D, { places, eye, zoom = 1, you, time, count, burst }: Scene) {
+export function drawDots(c: CanvasRenderingContext2D, { places, eye, zoom = 1, you, time, count, burst, view = VIEW }: Scene) {
   const scale = PIXELS.width / VIEW.width
   c.setTransform(scale, 0, 0, scale, 0, 0)
   c.fillStyle = '#000'
-  c.fillRect(0, 0, VIEW.width, VIEW.height)
+  c.fillRect(0, 0, view.width, view.height)
 
   // where something at map x is on screen: the nearest way round, on whole pixels
   const centre = Math.round(eye.x / 2) * 2
-  const screen = (x: number) => Math.round((VIEW.width / 2 + way(centre, x)) / 2) * 2
+  const screen = (x: number) => Math.round((view.width / 2 + way(centre, x)) / 2) * 2
   c.save()
   if (zoom !== 1) {
     // closer, but never past the ground or the sky
-    const high = VIEW.height / zoom / 2
-    const y = Math.round(Math.min(VIEW.height - high, Math.max(high, eye.y))) // on whole pixels
-    c.translate(VIEW.width / 2, VIEW.height / 2)
+    const high = view.height / zoom / 2
+    const y = Math.round(Math.min(view.height - high, Math.max(high, eye.y))) // on whole pixels
+    c.translate(view.width / 2, view.height / 2)
     c.scale(zoom, zoom)
-    c.translate(-VIEW.width / 2, -y)
+    c.translate(-view.width / 2, -y)
   }
   c.fillStyle = GROUND
-  c.fillRect(0, MAP.floor, VIEW.width, VIEW.height - MAP.floor)
+  c.fillRect(0, MAP.floor, view.width, view.height - MAP.floor)
   for (let x = 0; x < MAP.width; x += 120) {
-    c.fillStyle = ZONES[Math.floor(x / VIEW.width)]!
+    c.fillStyle = ZONES[Math.floor(x / ZONE)]!
     c.fillRect(screen(x), MAP.floor, 60, 8) // marks, so you can see yourself move
   }
   for (const s of SOLIDS) {
     const left = screen(s.x + s.w / 2) - s.w / 2
-    if (left > VIEW.width || left + s.w < 0) continue
-    c.fillStyle = ZONES[Math.floor(s.x / VIEW.width)]!
+    if (left > view.width || left + s.w < 0) continue
+    c.fillStyle = ZONES[Math.floor(s.x / ZONE)]!
     c.fillRect(left, s.y, s.w, s.h)
   }
   c.restore()
@@ -84,32 +87,32 @@ export function drawDots(c: CanvasRenderingContext2D, { places, eye, zoom = 1, y
     const sx = MINI.w / MAP.width
     const sy = MINI.h / MAP.floor
     c.save()
-    c.translate(MINI.x, MINI.y)
+    c.translate((view.width - MINI.w) / 2, MINI.y)
     c.fillStyle = '#18181b'
     c.fillRect(0, 0, MINI.w, MINI.h)
     c.beginPath()
     c.rect(0, 0, MINI.w, MINI.h)
     c.clip()
     for (const s of SOLIDS) {
-      c.fillStyle = ZONES[Math.floor(s.x / VIEW.width)]!
+      c.fillStyle = ZONES[Math.floor(s.x / ZONE)]!
       c.fillRect(s.x * sx, s.y * sy, s.w * sx, Math.max(2, s.h * sy))
     }
     // the part on screen; drawn twice where it crosses the ends
     c.strokeStyle = '#fff'
     c.lineWidth = 2
-    const from = Math.round(wrap(eye.x - VIEW.width / 2) * sx)
-    for (const x of [from, from - MINI.w]) c.strokeRect(x, 1, VIEW.width * sx, MINI.h - 2)
+    const from = Math.round(wrap(eye.x - view.width / 2) * sx)
+    for (const x of [from, from - MINI.w]) c.strokeRect(x, 1, view.width * sx, MINI.h - 2)
     for (const role of [0, 1] as const) shape(c, role, Math.round(places[role].x * sx), Math.max(12, Math.round(places[role].y * sy)), 12)
     c.restore()
   }
 
   c.save()
   if (zoom !== 1) {
-    const high = VIEW.height / zoom / 2
-    const y = Math.round(Math.min(VIEW.height - high, Math.max(high, eye.y))) // on whole pixels
-    c.translate(VIEW.width / 2, VIEW.height / 2)
+    const high = view.height / zoom / 2
+    const y = Math.round(Math.min(view.height - high, Math.max(high, eye.y))) // on whole pixels
+    c.translate(view.width / 2, view.height / 2)
     c.scale(zoom, zoom)
-    c.translate(-VIEW.width / 2, -y)
+    c.translate(-view.width / 2, -y)
   }
   for (const role of [0, 1] as const) {
     const x = screen(places[role].x)
@@ -132,5 +135,5 @@ export function drawDots(c: CanvasRenderingContext2D, { places, eye, zoom = 1, y
   c.restore()
 
   if (time !== undefined) digits(c, String(time).padStart(2, '0'), 738, 16, 8, time <= 10 ? '#facc15' : '#fff')
-  if (count) digits(c, String(count), VIEW.width / 2 - 36, 110, 24, '#fff')
+  if (count) digits(c, String(count), view.width / 2 - 36, 110, 24, '#fff')
 }
