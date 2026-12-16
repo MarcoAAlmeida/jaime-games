@@ -10,6 +10,7 @@ test('two thumbs, no buttons: run, jump while running, turn, stop, double jump',
   await p.screenshot({ path: test.info().outputPath('list.png') })
   await p.getByTestId('game').filter({ hasText: 'Swipes' }).click()
   await expect(p.getByTestId('hint-run')).toBeVisible()
+  await p.waitForFunction(() => '__game' in globalThis) // running, not just drawn
   await p.touchscreen.tap(250, 200) // the first finger lift goes full screen
   await p.waitForTimeout(700)
   await p.screenshot({ path: test.info().outputPath('start.png') })
