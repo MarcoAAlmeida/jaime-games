@@ -2,14 +2,14 @@
 
 ### 1. Rules and map
 
-- [ ] 1.1 `shared/pet-tag.ts`: run, jump, land and wrap, at fixed steps, without net, stamina or exit
+- [ ] 1.1 `shared/dots-chase.ts`: run, jump, land and wrap, at fixed steps, without net, stamina or exit
 - [ ] 1.2 The map, four screens wide
 - [ ] 1.3 Tests: same inputs give the same result, landing, gaps, the seam
 
 ### 2. Room
 
-- [ ] 2.1 `MatchRoom` lets a game run a clock and choose when to save; the other games' checks still pass
-- [ ] 2.2 `PetTagRoom`: inputs in, positions out; the clock stops when someone leaves
+- [ ] 2.1 `MatchRoom` lets a game handle messages without saving each one; the other games' checks still pass
+- [ ] 2.2 `DotsChaseRoom`: inputs in, positions out; nobody moves when someone is away
 
 ### 3. Screen
 
@@ -21,7 +21,7 @@
 ### 4. Try it
 
 - [ ] 4.1 Browser checks with added delay (0, 100 and 200 ms) and uneven arrival: own response, corrections, smoothness
-- [ ] 4.2 Deploy at `/pet-tag`, not on the games list
+- [ ] 4.2 Deploy at `/dots-chase`, not on the games list
 - [ ] 4.3 Marco: desktop against phone, on Wi-Fi and on mobile data
 - [ ] 4.4 **Stop.** Write down what was measured and felt; go on only when Marco says so
 

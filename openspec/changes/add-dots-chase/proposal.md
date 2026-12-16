@@ -7,7 +7,7 @@ into art before the movement is proven.
 
 ## What Changes
 
-- `/pet-tag`: start a match. `/pet-tag/<match id>`: play it. Links, seats,
+- `/dots-chase`: start a match. `/dots-chase/<match id>`: play it. Links, seats,
   watching, sharing, avatars and the landscape screen work as in the
   other games.
 - **One rule:** the square chases, the circle runs. The square wins by
@@ -32,7 +32,7 @@ pet-chase in boterie.
 ## Capabilities
 
 ### New Capabilities
-- `pet-tag`: movement, the map, the mini-map, rounds and the online feel.
+- `dots-chase`: movement, the map, the mini-map, rounds and the online feel.
 
 ### Modified Capabilities
 (none; `match-rooms`, `player-avatars` and `game-sounds` already apply)
@@ -40,8 +40,8 @@ pet-chase in boterie.
 ## Impact
 
 - `shared/`: the movement rules and the map, run by both server and browser.
-- `rooms/`: `PetTagRoom`, the first room with a clock. Changes to
-  `MatchRoom` so a game can run between messages without saving each step.
+- `rooms/`: `DotsChaseRoom`, the first real-time room. `MatchRoom` lets a
+  game handle a message without saving and sending everything.
 - `app/`: the pages, the drawing, touch controls, generated sounds and a
   card on the games list.
 - No new dependencies.

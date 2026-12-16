@@ -42,8 +42,11 @@ function myAvatar(): string {
 
 export const newRoomId = () => crypto.randomUUID().replaceAll('-', '').slice(0, 12)
 
-/** A live connection to a match: the latest state it sent, and whether we are connected. */
-export function useRoom<GameView, Message>(party: string, room: string) {
+/**
+ * A live connection to a match: the latest state it sent, and whether we are connected.
+ * `onOther` gets the messages of real-time games that aren't the whole state.
+ */
+export function useRoom<GameView, Message>(party: string, room: string, onOther?: (message: { type: string }) => void) {
   const state = shallowRef<MatchState<GameView> | null>(null)
   const online = ref(false)
   /** false when the latest state is the first after connecting: we didn't see what led to it */
@@ -77,9 +80,11 @@ export function useRoom<GameView, Message>(party: string, room: string) {
     socket.addEventListener('message', (e) => {
       heard = Date.now()
       if (e.data === 'pong') return
+      const message = JSON.parse(e.data)
+      if (message.type !== 'state') return onOther?.(message)
       live.value = !firstState
       firstState = false
-      state.value = JSON.parse(e.data)
+      state.value = message
     })
     timer = setInterval(() => {
       if (!online.value) return

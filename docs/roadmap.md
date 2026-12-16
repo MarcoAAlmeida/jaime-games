@@ -33,8 +33,8 @@ push to jaime's `main` is a deploy.
 
 ## 3. Later
 
-- **Pet Tag** (next): pet-chase as a square and a circle, online and in
-  real time. Touch the pet to win. `openspec/changes/add-pet-tag/`.
+- **Dots Chase** (next): pet-chase as a square and a circle, online and in
+  real time. Touch the pet to win. `openspec/changes/add-dots-chase/`.
 - **Stratego**: hidden pieces like Naval Battle, with a bigger board and
   richer rules.
 - **Login shared with jaime**: waits on jaime's

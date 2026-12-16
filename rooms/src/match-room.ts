@@ -24,6 +24,11 @@ export abstract class MatchRoom<Game> extends Server {
   /** What the person in this seat may see; null for a watcher. */
   abstract view(game: Game, seat: Seat | null): unknown
 
+  /** For real-time games: true when the message was dealt with here, with nothing to save or sync. */
+  live(_connection: Connection, _seat: Seat, _message: Record<string, unknown>): boolean {
+    return false
+  }
+
   newMatch(): Match<Game> {
     return { game: this.newGame(), seats: [null, null], avatars: [null, null] }
   }
@@ -53,6 +58,7 @@ export abstract class MatchRoom<Game> extends Server {
       return
     }
     if (typeof message !== 'object' || message === null) return
+    if (this.live(connection, seat, message)) return
 
     if (message.type === 'avatar') {
       if (typeof message.seed !== 'string' || !AVATAR_SEED.test(message.seed)) return

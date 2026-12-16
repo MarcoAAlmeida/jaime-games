@@ -1,7 +1,7 @@
 ## Context
 
 The other rooms wait for a message, change the game, save it and send it
-to everyone. Here the game moves by itself, 60 times a second.
+to everyone. Here both players move all the time, in 60 steps a second.
 pet-chase's `sim.js` (boterie) has tested running, jumping and landing
 rules that don't depend on a browser. It also has the net, stamina and an
 exit, which go.
@@ -16,10 +16,13 @@ nobody can cheat on position or on a touch; learn early if it feels bad.
 
 **Server in charge, browser guesses ahead.**
 - The rules are pure and shared: `step(state, inputs)`, fixed 60 Hz.
-- The browser sends only which buttons are down for each step, in small
-  groups about 20 times a second. It never sends positions.
-- The server uses one input per step per player, so sending more doesn't
-  make anyone faster. It sends positions back about 20 times a second.
+- The browser sends only which buttons were down in each step, three steps
+  at a time, 20 times a second. It never sends positions.
+- The server applies them as they arrive and passes the result on at once.
+  It has no movement clock: waiting for one would add delay.
+- Each player earns 60 steps per second, with at most one second saved up.
+  Anything beyond that is dropped, so sending more doesn't make anyone
+  faster, while a short hiccup on mobile data costs nothing.
 - Your own shape moves at once in your browser. When the server's answer
   arrives, the browser goes back to it and replays the inputs since then.
   Small differences are smoothed, not jumped.
@@ -59,14 +62,15 @@ Drawing only reads the state, so PixiJS can replace it if art ever comes.
 they return. The running game stays in memory; only the score, round and
 roles are saved. If the server restarts mid-round, that round starts over.
 
-**Cost.** A room with a running clock can't sleep, so it is charged by
-time: 128 MB for a minute is 7.7 GB-s. Cloudflare's paid plan includes
-400,000 GB-s a month, about 860 hours of play; the free plan includes
-13,000 a day, about 28 hours (docs read 2026-12-15). The clock therefore
-runs only during a round or its countdown.
+**Cost.** A room in play can't sleep. A minute is 7.7 GB-s of time and, at
+20 messages a second from each player, 120 billed requests (20 messages
+count as one). On Cloudflare's free plan requests run out first: 100,000 a
+day is about 14 hours of play, shared with the other games. On the paid
+plan, 1 million a month is about 139 hours, then $0.15 per million (docs
+read 2026-12-15). Nothing is sent unless both players are present.
 
-**Name.** "Pet Tag" is a working name. `pet-chase` is already on the games
-list, and tag is exactly the rule. No "Atari" anywhere: it's a trademark.
+**Name.** Marco's, 2026-12-15. `pet-chase` is already on the games list.
+No "Atari" anywhere: it's a trademark.
 
 ## Risks / Trade-offs
 
