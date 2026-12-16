@@ -41,6 +41,9 @@ push to jaime's `main` is a deploy.
 
 ## 3. Later
 
+- **A deeper Dots Chase** (next), beside the first one: same look, larger
+  level, characters. Controls come first: swipes instead of buttons,
+  `openspec/changes/add-swipe-controls/`.
 - **Stratego**: hidden pieces like Naval Battle, with a bigger board and
   richer rules.
 - **Login shared with jaime**: waits on jaime's
