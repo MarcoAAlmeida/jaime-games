@@ -19,7 +19,7 @@ export const MINE = {
   rise: 330,
   riseLess: 110,
   fall: 200,
-  fallMore: 600,
+  fallMore: 700,
   drift: 0.35, // steering in the air at no gravity; all of it from normal gravity on
   // the tank: seconds of flying at normal gravity; this part of it doesn't depend on the gravity
   tank: 4,
@@ -27,8 +27,8 @@ export const MINE = {
   refill: 4, // seconds of standing to fill an empty tank
   cell: 0.5, // what a yellow square gives
   // landing faster than this...
-  hard: 520, // ...leaves you dazed
-  fatal: 780, // ...costs a life
+  hard: 680, // ...leaves you dazed
+  fatal: 850, // ...costs a life
   daze: 50, // steps without control
   sticks: 3, // dynamite; a lamp fills it up again
   fuse: 90, // steps

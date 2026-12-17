@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test'
-import { expectFits, person, sendRaw, test } from './helpers'
+import { expectFits, person, readQR, sendRaw, test } from './helpers'
 
 const UPRIGHT = { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }
 const SMALL = { ...UPRIGHT, viewport: { width: 375, height: 553 } }
@@ -61,6 +61,7 @@ test('two phones race to the line, bump, blow up a ledge, and play another round
   await expect(a.page.getByTestId('share')).toBeVisible()
   await expectFits(a.page)
   await shot(a.page, 'share')
+  expect(await readQR(a.page)).toBe(a.page.url())
   await b.page.goto(a.page.url())
   await expect(a.page.getByTestId('share')).toBeHidden()
   await expect(a.page.getByTestId('status')).toHaveText('You\'re the square')

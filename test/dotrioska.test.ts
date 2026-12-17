@@ -132,11 +132,11 @@ describe('falling', () => {
     return [m.dazed > 0, m.lost > 0]
   }
   it('is fine from low, dazes from higher, and costs a life from very high', () => {
-    expect([2, 5, 10].map(t => drop(DOLLS.normal, t))).toEqual([[false, false], [true, false], [false, true]])
+    expect([5, 8, 12].map(t => drop(DOLLS.normal, t))).toEqual([[false, false], [true, false], [false, true]])
   })
   it('never hurts when you are light, and hurts sooner when heavy', () => {
     expect(drop(DOLLS.light, 25)).toEqual([false, false])
-    expect([3, 6].map(t => drop(DOLLS.heavy, t))).toEqual([[true, false], [false, true]])
+    expect([5, 8].map(t => drop(DOLLS.heavy, t))).toEqual([[true, false], [false, true]])
   })
 })
 

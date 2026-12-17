@@ -2,11 +2,15 @@
 // Invite someone to a match: QR code, copy link, the phone's share menu. Works for any game.
 import { renderSVG } from 'uqr'
 
-const props = defineProps<{ title: string }>()
+const props = defineProps<{
+  title: string
+  /** draws the code with the dots' shapes, around this picture */
+  art?: keyof typeof QR_PICTURES
+}>()
 const open = defineModel<boolean>('open', { default: false })
 
 const url = ref('') // the match we are in
-const qr = computed(() => url.value ? renderSVG(url.value, { border: 2 }) : '')
+const qr = computed(() => !url.value ? '' : props.art ? artQr(url.value, QR_PICTURES[props.art]) : renderSVG(url.value, { border: 2 }))
 const canShare = ref(false)
 const copied = ref(false)
 onMounted(() => {

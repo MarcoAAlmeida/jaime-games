@@ -320,7 +320,7 @@ const seats = computed(() => (you.value === null ? [0, 1] : [you.value, otherSea
         delay {{ stats.delay }} ms, bumps {{ stats.bumps }}, blasts {{ stats.blasts }}, biggest correction {{ stats.biggest }}
       </p>
     </div>
-    <ShareMatch v-model:open="sharing" title="Play Two Dots Drop with me" />
+    <ShareMatch v-model:open="sharing" title="Play Two Dots Drop with me" art="tnt" />
   </GameScreen>
 </template>
 
