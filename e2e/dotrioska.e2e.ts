@@ -27,6 +27,9 @@ test('walk, fly, see the key, blow up a wall, open a door, and go down', async (
   await expect(p.getByTestId('splash')).toBeVisible()
   await p.waitForTimeout(2200)
   await shot('splash')
+  await p.getByRole('button', { name: 'Tap for full screen' }).tap()
+  await expect(p.getByTestId('splash')).toBeVisible() // the first tap only goes full screen
+  await p.waitForTimeout(700)
   await p.getByRole('button', { name: 'Tap to start' }).tap()
   await p.waitForTimeout(500)
   await shot('opening')

@@ -44,8 +44,17 @@ const leaving = ref(false)
 let opened = 0 // when the start screen came, and when it was tapped
 let tapped = 0
 let calm = false
+/** on phones the first tap is only for full screen (GameScreen asks on the same tap); the second one starts */
+const asked = ref(true)
+let askedAt = 0
 function begin() {
   if (!splash.value || leaving.value) return
+  if (!asked.value) {
+    asked.value = true
+    askedAt = performance.now()
+    return
+  }
+  if (performance.now() - askedAt < 600) return // the click that follows the same tap
   leaving.value = true
   tapped = performance.now()
   play('open')
@@ -154,6 +163,7 @@ onMounted(() => {
   keyboard.value = !matchMedia('(any-pointer: coarse)').matches
   upright = matchMedia('(orientation: portrait) and (pointer: coarse)')
   calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  asked.value = keyboard.value || !document.fullscreenEnabled || !!document.fullscreenElement
   addEventListener('keydown', key)
   opened = last = performance.now()
   frame = requestAnimationFrame(loop)
@@ -213,7 +223,7 @@ onBeforeUnmount(() => {
             Two keys, two doors, and the big shaft to the next doll
           </p>
           <button type="button" class="px-4 py-1 font-bold text-yellow-300" @click="begin">
-            {{ keyboard ? 'Press Enter to start' : 'Tap to start' }}
+            {{ keyboard ? 'Press Enter to start' : asked ? 'Tap to start' : 'Tap for full screen' }}
           </button>
         </div>
       </div>
