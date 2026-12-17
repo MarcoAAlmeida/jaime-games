@@ -24,7 +24,7 @@ export const MINE = {
   // the tank: seconds of flying at normal gravity; this part of it doesn't depend on the gravity
   tank: 4,
   even: 0.6,
-  refill: 1.5, // seconds of standing to fill an empty tank
+  refill: 4, // seconds of standing to fill an empty tank
   cell: 0.5, // what a yellow square gives
   // landing faster than this...
   hard: 520, // ...leaves you dazed
@@ -94,7 +94,7 @@ const ROOMS = [
       '..................##',
       '..................##',
       '..................Y.',
-      '.s...##...........Y.',
+      '.s...##.....h.....Y.',
       '########...#########',
       '########...#########',
       '########...#########',

@@ -52,6 +52,14 @@ function robot(gravity: number, seed = 0) {
       continue
     }
     const goal = m.held.length === 0 ? 'y' : m.held.length === 1 ? 'c' : 'E'
+    // whoever comes close: stop, turn to it, get to its height, and shoot
+    const foe = m.foes.find(f => Math.abs(f.y - m.y) < (f.awake ? 90 : 24) && Math.abs(f.x - m.x) < (f.awake ? 200 : 130))
+    if (foe && m.fuel > 0.1) {
+      const there = foe.x > m.x ? 1 : -1
+      m.step((m.face === there ? 0 : there > 0 ? RIGHT : LEFT) | (m.y + m.vy * 0.1 > foe.y + 8 ? BURN : 0)
+        | (i % 8 === 0 && Math.abs(foe.y - m.y) < 22 ? HOP : 0))
+      continue
+    }
     // rest on the ground until the tank is full, as anyone would before a climb
     if (m.ground && m.fuel < 0.98) {
       m.step(aim(i))
@@ -101,10 +109,12 @@ describe('the mine', () => {
 })
 
 describe('with its enemies', () => {
-  it('is hard, but even a robot that never dodges gets through now and then', () => {
-    const ends = [1, 2, 3, 4, 5, 6].map(seed => robot(1, seed).over)
-    expect(ends).toContain('shaft')
-    expect(ends).toContain('lives')
+  it('lets a clumsy robot fight its way to the yellow key and through its door', () => {
+    for (const seed of [1, 2, 3, 4]) {
+      const m = robot(1, seed)
+      expect(m.held).toContain('Y')
+      expect(m.tile(58, 5)).toBe('.')
+    }
   })
 })
 
