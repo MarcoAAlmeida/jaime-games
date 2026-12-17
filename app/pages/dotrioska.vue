@@ -97,7 +97,7 @@ function tick() {
   if (mine.bombs.length && mine.t % 15 === 0) play('tick')
   blasts.push(...mine.blasts.map(b => ({ ...b, age: 0 })))
   show()
-  if (mine.over) setTimeout(() => (playing.value = false), 900)
+  if (mine.over && mine.events.length) setTimeout(() => (playing.value = false), 900)
 }
 
 let frame = 0
