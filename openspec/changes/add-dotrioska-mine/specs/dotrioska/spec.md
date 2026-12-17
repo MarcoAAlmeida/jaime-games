@@ -20,7 +20,8 @@ the climb and the more fuel it SHALL take.
 
 ### Requirement: Laser and Dynamite
 The system SHALL shoot a short laser when the right thumb lands, and leave
-dynamite on the ground on a swipe down.
+dynamite on the ground on a swipe down. Each shot SHALL use fuel, and an
+empty tank SHALL NOT shoot.
 
 #### Scenario: A bat
 - **WHEN** the laser reaches a bat
@@ -31,7 +32,7 @@ dynamite on the ground on a swipe down.
 - **THEN** the whole wall is gone, and the square loses a life if it stayed near
 
 ### Requirement: Lives, Lamps and the End
-Lava, bats and blasts SHALL cost a life and bring the square back to the
+Lava, enemies and blasts SHALL cost a life and bring the square back to the
 last lamp it touched. A run SHALL end when the big shaft is reached, or
 when the lives run out.
 
@@ -42,6 +43,18 @@ when the lives run out.
 #### Scenario: The big shaft
 - **WHEN** the square drops into the big shaft
 - **THEN** the run ends and offers another one
+
+### Requirement: Enemies
+The system SHALL have enemies that can be told apart by how they move:
+bats, stalkers and jumpers. They SHALL go back home when a life is lost.
+
+#### Scenario: A stalker
+- **WHEN** the square comes near a stalker that can see it
+- **THEN** the stalker wakes and follows it, until it took three shots or the square is far away
+
+#### Scenario: A jumper
+- **WHEN** a jumper has trembled
+- **THEN** it darts in a direction nobody can know, never far from its home
 
 ### Requirement: Keys, Doors and Bars
 The system SHALL keep each door shut until its key was found. Bars SHALL

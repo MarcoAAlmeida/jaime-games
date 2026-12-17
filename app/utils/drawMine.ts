@@ -104,14 +104,39 @@ export function drawMine(c: CanvasRenderingContext2D, { mine, at, view, blasts }
     if (t % 90 < 8) box('#fff', k.x + 10, y - 12, 4, 4)
   }
 
-  for (const b of mine.bats) {
-    const up = t % 20 < 10 ? -8 : 4
-    const y = b.y - TILE / 2
-    box('#ec4899', b.x - 8, y - 8, 16, 16)
-    box('#be185d', b.x - 22, y + up, 14, 6)
-    box('#be185d', b.x + 8, y + up, 14, 6)
-    box('#fff', b.x - 6, y - 4, 4, 4)
-    box('#fff', b.x + 2, y - 4, 4, 4)
+  for (const f of mine.foes) {
+    const y = f.y - TILE / 2
+    const side = Math.sign(mine.x - f.x) || 1
+    if (f.kind === 'bat') {
+      const up = t % 20 < 10 ? -8 : 4
+      box('#ec4899', f.x - 8, y - 8, 16, 16)
+      box('#be185d', f.x - 22, y + up, 14, 6)
+      box('#be185d', f.x + 8, y + up, 14, 6)
+      box('#fff', f.x - 6, y - 4, 4, 4)
+      box('#fff', f.x + 2, y - 4, 4, 4)
+    } else if (f.kind === 'stalker') {
+      // one big eye that follows you, over a mouth full of teeth; shrinks as it is hit
+      const half = 14 + f.hp * 2
+      box(f.awake ? '#b91c1c' : '#450a0a', f.x - half, y - half, half * 2, half * 2)
+      for (const dx of [-half, half - 6]) box(f.awake ? '#b91c1c' : '#450a0a', f.x + dx, y - half - 8, 6, 8) // horns
+      if (f.awake) {
+        box('#fff', f.x - 10, y - 12, 20, 14)
+        box('#000', f.x - 4 + side * 5, y - 9, 8, 8)
+        const open = t % 24 < 12 ? 10 : 4
+        box('#000', f.x - half + 4, y + 6, half * 2 - 8, open)
+        for (let x = f.x - half + 6; x < f.x + half - 8; x += 8) box('#fff', x, y + 6, 4, 4)
+      } else box('#7f1d1d', f.x - 10, y - 4, 20, 4)
+    } else {
+      // all spikes; trembles before it darts
+      const shake = !f.dart && f.wait <= MINE.tremble ? (t % 4 < 2 ? -4 : 4) : 0
+      const x = f.x + shake
+      const color = f.dart || shake ? '#d9f99d' : '#84cc16'
+      if (f.dart) for (const n of [1, 2]) box('#3f6212', f.x - f.vx / 60 * n * 4 - 6, y - f.vy / 60 * n * 4 - 6, 12, 12)
+      box(color, x - 10, y - 10, 20, 20)
+      for (const [dx, dy] of [[-16, -2], [12, -2], [-2, -16], [-2, 12], [-14, -14], [10, -14], [-14, 10], [10, 10]] as const) box(color, x + dx, y + dy, 4, 4)
+      box('#000', x - 6, y - 4, 4, 6)
+      box('#000', x + 2, y - 4, 4, 6)
+    }
   }
   for (const b of mine.bombs) {
     box('#dc2626', b.x - 5, b.y - 24, 10, 24)

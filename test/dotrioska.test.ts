@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DOLLS, MAP, Mine, MINE, TILE } from '../shared/dotrioska'
+import { DOLLS, type Foe, MAP, Mine, MINE, TILE } from '../shared/dotrioska'
 import { LEFT, RIGHT } from '../shared/dots-chase'
 import { BURN } from '../shared/drop'
 import { HOP, LEAVE } from '../shared/leaps'
@@ -32,10 +32,18 @@ function way(m: Mine, to: (c: string, col: number, row: number) => boolean, weak
 const reach = (m: Mine, c: string) => way(m, t => t === c, true) !== null
 
 /** plays the whole mine: both keys, then the shaft */
-function robot(gravity: number) {
-  const m = new Mine(gravity)
+function robot(gravity: number, seed = 0) {
+  const m = new Mine(gravity, seed)
+  if (!seed) m.foes = [] // only the way
   let path: number[][] = []
   let was = ''
+  // shots cost fuel: only at something
+  const aim = (i: number) => {
+    const row = Math.floor((m.y - 4) / TILE)
+    const near = m.foes.some(f => Math.abs(f.y - m.y) < 24 && (f.x - m.x) * m.face > 0 && Math.abs(f.x - m.x) < MINE.laser)
+    const wall = [1, 2, 3].some(d => m.tile(Math.floor(m.x / TILE) + d * m.face, row) === '%')
+    return i % 8 === 0 && (near || wall) ? HOP : 0
+  }
   for (let i = 0; !m.over && m.t < 60 * 400; i++) {
     if (m.lost) {
       m.step(0)
@@ -44,7 +52,7 @@ function robot(gravity: number) {
     const goal = m.held.length === 0 ? 'y' : m.held.length === 1 ? 'c' : 'E'
     // rest on the ground until the tank is full, as anyone would before a climb
     if (m.ground && m.fuel < 0.98) {
-      m.step(i % 10 ? 0 : HOP)
+      m.step(aim(i))
       continue
     }
     const at = [Math.floor(m.x / TILE), Math.floor((m.y - 4) / TILE), goal].join()
@@ -65,7 +73,7 @@ function robot(gravity: number) {
     }
     const dx = x - m.x - m.vx * (m.ground ? 0.05 : gravity < 1 ? 0.15 : 0.06)
     const up = !(m.ground && row === floor && m.y <= (row! + 1) * TILE) && m.y + (m.vy > 0 ? m.vy ** 2 / (2 * (MINE.lift + MINE.catch - MINE.gravity * gravity)) : m.vy * 0.06) > y || m.vy > 400
-    m.step((Math.abs(dx) < 2 ? 0 : dx > 0 ? RIGHT : LEFT) | (up ? BURN : 0) | (i % 10 ? 0 : HOP))
+    m.step((Math.abs(dx) < 2 ? 0 : dx > 0 ? RIGHT : LEFT) | (up ? BURN : 0) | aim(i))
   }
   return m
 }
@@ -88,6 +96,14 @@ describe('the mine', () => {
       expect(m.over).toBe('shaft')
     })
   }
+})
+
+describe('with its enemies', () => {
+  it('is hard, but even a robot that never dodges gets through now and then', () => {
+    const ends = [1, 2, 3, 4, 5, 6].map(seed => robot(1, seed).over)
+    expect(ends).toContain('shaft')
+    expect(ends).toContain('lives')
+  })
 })
 
 describe('the helicopter', () => {
@@ -116,7 +132,7 @@ describe('falling', () => {
   const drop = (gravity: number, tiles: number) => {
     const m = new Mine(gravity)
     m.tile = (_col: number, row: number) => row > 30 ? '#' : '.'
-    m.bats = []
+    m.foes = []
     Object.assign(m, { y: (31 - tiles) * TILE, ground: false })
     run(m, 0, 1)
     while (!m.ground) m.step(0)
@@ -217,13 +233,56 @@ describe('danger', () => {
   it('a bat can be shot, and hurts when touched', () => {
     const m = new Mine()
     m.step(0) // bats are on their way
-    const bat = m.bats[0]!
+    const [bat, other] = m.foes as [Foe, Foe]
     Object.assign(m, { x: bat.x - 100, y: bat.y - 4 })
     m.step(HOP)
-    expect(m.bats).not.toContain(bat)
-    const other = m.bats[0]!
+    expect(m.foes).not.toContain(bat)
     Object.assign(m, { x: other.x, y: other.y })
     m.step(0)
     expect(m.lost).toBeGreaterThan(0)
+  })
+  /** one foe, and you in an empty hall */
+  const hall = (kind: Foe['kind'], x: number, seed = 1) => {
+    const m = new Mine(1, seed)
+    m.tile = (col: number, row: number) => row > 8 || row < 0 || col < 0 || col > 60 ? '#' : '.'
+    m.foes = m.foes.filter(f => f.kind === kind).slice(0, 1)
+    const foe = m.foes[0]!
+    foe.home = { x, y: 360 }
+    Object.assign(foe, foe.home)
+    Object.assign(m, { x: 1000, y: 360 })
+    return { m, foe }
+  }
+  it('a stalker sleeps until you are near, then comes after you; three shots stop it', () => {
+    const far = hall('stalker', 1400)
+    run(far.m, 0, 60)
+    expect(far.foe.x).toBe(1400)
+    const { m, foe } = hall('stalker', 1200)
+    run(m, 0, 60)
+    expect(foe.x).toBeLessThan(1130)
+    for (let i = 0; i < MINE.tough; i++) {
+      expect(m.foes).toHaveLength(1)
+      m.step(HOP)
+    }
+    expect(m.foes).toHaveLength(0)
+  })
+  it('a jumper goes elsewhere each time, but stays near its home', () => {
+    const ends = [1, 2, 3, 4].map(seed => {
+      const { m, foe } = hall('jumper', 1600, seed)
+      for (let i = 0; i < 1200; i++) {
+        m.step(0)
+        expect(Math.hypot(foe.x - 1600, foe.y - 360)).toBeLessThan(MINE.range + 20)
+      }
+      return Math.round(foe.x)
+    })
+    expect(new Set(ends).size).toBe(4)
+  })
+  it('a shot takes fuel, and an empty tank has none', () => {
+    const m = new Mine()
+    m.step(HOP)
+    expect(m.fuel).toBeCloseTo(1 - MINE.shot)
+    m.fuel = 0
+    m.beam.left = 0
+    m.step(HOP)
+    expect(m.beam.left).toBe(0)
   })
 })

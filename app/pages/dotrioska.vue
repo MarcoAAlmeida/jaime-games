@@ -16,6 +16,9 @@ const { muted, play, toggleMute } = useSounds<Event | 'fly' | 'tick'>({
   locked: [{ hz: 140, long: 0.07 }, { hz: 110, at: 0.1, long: 0.1 }],
   zap: [{ hz: 1400, to: 500, long: 0.07 }],
   hit: [{ hz: 500, to: 900, long: 0.06 }, { hz: 300, to: 80, at: 0.06, long: 0.12 }],
+  hurt: [{ hz: 260, to: 140, long: 0.1 }],
+  wake: [{ hz: 70, to: 160, long: 0.35 }, { hz: 110, to: 60, at: 0.36, long: 0.3 }],
+  dart: [{ hz: 500, to: 1500, long: 0.08 }],
   leave: [{ hz: 440, to: 220, long: 0.1 }],
   tick: [{ hz: 1200, long: 0.03 }],
   blast: [{ hz: 160, to: 30, long: 0.6 }, { hz: 90, to: 35, long: 0.5 }],
@@ -63,7 +66,7 @@ const hint = computed(() => {
 // the buttons listen to `pointerup` too: after a quick swipe, phones can swallow the next click
 function start() {
   if (playing.value) return
-  mine = new Mine()
+  mine = new Mine(1, Math.floor(Math.random() * 2 ** 31))
   before = { x: mine.x, y: mine.y }
   blasts = []
   show()

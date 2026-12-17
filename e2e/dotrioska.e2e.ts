@@ -4,8 +4,8 @@ import { expectFits, person, PHONE, SMALL_PHONE, test } from './helpers'
 
 type Game = { __game: { mine: Mine } }
 const see = (p: Page) => p.evaluate(() => {
-  const { x, y, sticks, lives, over, bats, flying } = (globalThis as unknown as Game).__game.mine
-  return { x, y, sticks, lives, over, bats: bats.length, flying }
+  const { x, y, sticks, lives, over, foes, flying } = (globalThis as unknown as Game).__game.mine
+  return { x, y, sticks, lives, over, foes: foes.length, flying }
 })
 const put = (p: Page, col: number, row: number) => p.evaluate(([col, row]) => {
   const m = (globalThis as unknown as Game).__game.mine
@@ -44,6 +44,19 @@ test('walk, fly, see the key, blow up a wall, open a door, and go down', async (
   await expect.poll(async () => (await see(p)).y, { intervals: [30] }).toBeLessThan(220)
   await shot('fly')
   await touch('touchEnd', [])
+
+  // the enemies, then none: the rest shouldn't depend on their luck
+  await put(p, 52, 37)
+  await p.evaluate(() => {
+    const m = (globalThis as unknown as Game).__game.mine
+    const stalker = m.foes.find(f => f.kind === 'stalker')!
+    Object.assign(stalker, { x: 50 * 40, y: 38 * 40, awake: true })
+    stalker.home = { x: 50 * 40, y: 38 * 40 }
+  })
+  await p.waitForTimeout(150)
+  await shot('enemies')
+  await p.evaluate(() => { (globalThis as unknown as Game).__game.mine.foes = [] })
+  await p.waitForTimeout(1200) // in case they got us
 
   // the key can be seen through the bars, long before it can be reached
   await put(p, 27, 7)

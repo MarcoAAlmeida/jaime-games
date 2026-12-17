@@ -2,7 +2,7 @@
 // One mine for now. `gravity` is the one number that changes from doll to doll.
 // y grows downwards; a body's y is its bottom, its x the middle. One call of `step` is 1/60 s.
 import { LEFT, RIGHT, STEP } from './dots-chase'
-import { BURN, clamp } from './drop'
+import { BURN, clamp, randomFrom } from './drop'
 import { HOP, LEAVE } from './leaps'
 
 export const TILE = 40
@@ -36,16 +36,29 @@ export const MINE = {
   deadly: 100, // and to you
   soon: 12, // steps a swipe down waits for a landing
   laser: 170, // how far
+  shot: 0.05, // of the tank
   beam: 7, // steps it shows
   hits: 12, // shots that bring down a weak wall, for whoever is out of dynamite
   lives: 5,
   lost: 50, // steps before you are back at the lamp
-  bob: 50 // how far a bat flies up and down
+  bob: 50, // how far a bat flies up and down
+  // the stalker: wakes when it sees you this near, gives up when you are this far
+  wake: 240,
+  forget: 480,
+  chase: 100,
+  tough: 3, // shots
+  pushed: 26, // back, by each
+  // the jumper: sits for a while, trembles, then darts anywhere
+  sit: [15, 70],
+  tremble: 14,
+  dart: 430,
+  darts: [10, 24],
+  range: 160 // no further from home than this
 }
 export const DOLLS = { light: 0.3, normal: 1, heavy: 1.6 }
 export type Doll = keyof typeof DOLLS
 
-// # rock, % weak wall, = bars, ~ lava, b bat, s lamp, p fuel, @ start, E the big shaft.
+// # rock, % weak wall, = bars, ~ lava, b bat, h stalker, j jumper, s lamp, p fuel, @ start, E the big shaft.
 // y and c are keys, Y and C their doors; g are bars that open when the y key is taken.
 // Four rows of four rooms. The way through: right along the top, down, left, up to the y key
 // (seen from above at the start), back to its door, down the far side, left to the c key, and back.
@@ -92,7 +105,7 @@ const ROOMS = [
       '####################',
       '#####..............#',
       '#####..............#',
-      '..........b........#',
+      '..........j........#',
       '.s.................#',
       '#######............#',
       '#########..........#',
@@ -134,7 +147,7 @@ const ROOMS = [
       '##############...###',
       '##############...###',
       '######...........###',
-      '######.....b.....###',
+      '######.....j.....###',
       '######...###########'
     ],
     [
@@ -146,7 +159,7 @@ const ROOMS = [
       '####...............#',
       '####......b........#',
       '#############......#',
-      '####........s......#',
+      '####.h......s......#',
       '####...#############'
     ]
   ],
@@ -154,7 +167,7 @@ const ROOMS = [
     [
       '##...###############',
       '#..................#',
-      '#..................#',
+      '#..............h...#',
       '#....#########.....#',
       '#....#########.....#',
       '#..................#',
@@ -177,7 +190,7 @@ const ROOMS = [
     ],
     [
       '######...###########',
-      '#..................#',
+      '#............j.....#',
       '..................##',
       '..................==',
       '##########......####',
@@ -191,7 +204,7 @@ const ROOMS = [
       '####...#############',
       '####...............#',
       '####...............#',
-      '=..................#',
+      '=...........h......#',
       '#..................#',
       '#..........b.......#',
       '###~~~~#...........#',
@@ -216,7 +229,7 @@ const ROOMS = [
     [
       '####################',
       '#..................#',
-      '...................#',
+      '..............h....#',
       '...................#',
       '######....#....b...#',
       '######.p..#........#',
@@ -231,7 +244,7 @@ const ROOMS = [
       '####................',
       '####...#############',
       '####...#############',
-      '####......b....#####',
+      '####......j....#####',
       '....................',
       '.................s..',
       '######~~~~##########',
@@ -243,7 +256,7 @@ const ROOMS = [
       '...................#',
       '######==========####',
       '#####..............#',
-      '#####..............#',
+      '#####.......j......#',
       '.C.................#',
       '.C.................#',
       '###########EEE######',
@@ -260,12 +273,24 @@ const SOLID = '#%=gYC'
 const BARS = '=g'
 
 export interface Place { x: number, y: number }
-export interface Bat { x: number, y: number, home: number }
-export type Event = 'zap' | 'hit' | 'leave' | 'blast' | 'lamp' | 'daze' | 'empty' | 'cell' | 'key' | 'door' | 'locked' | 'lost' | 'saved' | 'over'
+/** like everything here, y is the bottom of its tile */
+export interface Foe extends Place {
+  kind: 'bat' | 'stalker' | 'jumper'
+  home: Place
+  hp: number
+  awake: boolean
+  vx: number
+  vy: number
+  /** jumper: steps until it trembles, darts, and stops */
+  wait: number
+  dart: number
+}
+export type Event = 'zap' | 'hit' | 'hurt' | 'wake' | 'dart' | 'leave' | 'blast' | 'lamp' | 'daze' | 'empty' | 'cell' | 'key' | 'door' | 'locked' | 'lost' | 'saved' | 'over'
 
 /** every place with this mark: the middle of its tile, at the bottom */
 const marks = (c: string): Place[] => MAP.flatMap((line, row) =>
   [...line].flatMap((m, col) => m === c ? [{ x: (col + 0.5) * TILE, y: (row + 1) * TILE }] : []))
+const MARKS = { bat: 'b', stalker: 'h', jumper: 'j' }
 const approach = (v: number, to: number, d: number) => v < to ? Math.min(v + d, to) : Math.max(v - d, to)
 
 export class Mine {
@@ -289,7 +314,9 @@ export class Mine {
   bombs: (Place & { at: number })[] = []
   /** blasts of this step */
   blasts: Place[] = []
-  bats: Bat[] = marks('b').map(b => ({ x: b.x, y: b.y, home: b.y }))
+  foes: Foe[] = (['bat', 'stalker', 'jumper'] as const).flatMap(kind => marks(MARKS[kind]).map(home => ({
+    kind, ...home, home, hp: kind === 'stalker' ? MINE.tough : 1, awake: false, vx: 0, vy: 0, wait: 40, dart: 0
+  })))
   lamps = marks('s')
   /** the lamp you touched last: where you come back */
   lamp: Place | null = null
@@ -307,8 +334,11 @@ export class Mine {
   private stale = false // flying since before you were lost: not until you start anew
   private hits = new Map<string, number>()
 
-  constructor(public gravity = 1) {
+  private random: () => number
+
+  constructor(public gravity = 1, seed = 1) {
     ({ x: this.x, y: this.y } = marks('@')[0]!)
+    this.random = randomFrom(seed)
   }
 
   tile(col: number, row: number) {
@@ -331,7 +361,7 @@ export class Mine {
     if (this.over) return
     this.t++
     if (this.beam.left) this.beam.left--
-    for (const b of this.bats) b.y = b.home + MINE.bob * Math.sin(this.t / 35 + b.x)
+    for (const f of this.foes) this.prowl(f)
     this.burst()
     if (this.lost) {
       if (--this.lost === 0) this.back()
@@ -346,6 +376,59 @@ export class Mine {
     if (keys & HOP) this.shoot()
     this.leave(keys)
     this.look()
+  }
+
+  /** is nothing solid between these two, seen from their middles? */
+  private sees(a: Place, b: Place) {
+    const far = Math.hypot(b.x - a.x, b.y - a.y)
+    for (let d = 0; d < far; d += 10) if (this.solid(a.x + (b.x - a.x) * d / far, a.y - 18 + (b.y - a.y) * d / far)) return false
+    return true
+  }
+
+  /** moves a foe as far as the walls let it; says which way it was stopped */
+  private shift(f: Foe, dx: number, dy: number) {
+    const x = !dx || this.stuck(f.x + dx, f.y - 4)
+    if (!x) f.x += dx
+    const y = !dy || this.stuck(f.x, f.y - 4 + dy)
+    if (!y) f.y += dy
+    return { x: x && !!dx, y: y && !!dy }
+  }
+
+  private prowl(f: Foe) {
+    if (f.kind === 'bat') {
+      f.y = f.home.y + MINE.bob * Math.sin(this.t / 35 + f.x)
+      return
+    }
+    const you = { x: this.x - f.x, y: this.y - f.y }
+    const far = Math.hypot(you.x, you.y) || 1
+    if (f.kind === 'stalker') {
+      if (!f.awake) {
+        if (this.lost || far > MINE.wake || !this.sees(f, this)) return
+        f.awake = true
+        this.events.push('wake')
+      }
+      if (far > MINE.forget) f.awake = false
+      else if (!this.lost) this.shift(f, you.x / far * MINE.chase * STEP, you.y / far * MINE.chase * STEP)
+      return
+    }
+    const between = ([low, high]: number[]) => Math.round(low! + (high! - low!) * this.random())
+    if (f.dart) {
+      f.dart--
+      const hit = this.shift(f, f.vx * STEP, f.vy * STEP)
+      if (hit.x) f.vx *= -1
+      if (hit.y) f.vy *= -1
+      const out = { x: f.x - f.home.x, y: f.y - f.home.y }
+      if (Math.hypot(out.x, out.y) > MINE.range && out.x * f.vx + out.y * f.vy > 0) f.dart = 0
+      if (!f.dart) f.wait = between(MINE.sit) + MINE.tremble
+    } else if (--f.wait <= 0) {
+      // mostly anywhere, sometimes at you; home when too far out
+      const back = { x: f.home.x - f.x, y: f.home.y - f.y }
+      const angle = Math.hypot(back.x, back.y) > MINE.range ? Math.atan2(back.y, back.x) : this.random() < 0.3 ? Math.atan2(you.y, you.x) : this.random() * Math.PI * 2
+      f.vx = Math.cos(angle) * MINE.dart
+      f.vy = Math.sin(angle) * MINE.dart
+      f.dart = between(MINE.darts)
+      if (far < 400) this.events.push('dart')
+    }
   }
 
   private move(keys: number) {
@@ -388,16 +471,27 @@ export class Mine {
   }
 
   private shoot() {
+    if (this.fuel < MINE.shot) {
+      this.events.push('empty')
+      return
+    }
+    this.fuel -= MINE.shot
     const y = this.y - SIZE / 2
     const from = this.x + this.face * SIZE / 2
     this.events.push('zap')
     let to = from
     for (let far = 0; far <= MINE.laser; far += 4) {
       to = from + this.face * far
-      const bat = this.bats.find(b => Math.abs(b.x - to) < 16 && Math.abs(b.y - TILE / 2 - y) < 24)
-      if (bat) {
-        this.bats.splice(this.bats.indexOf(bat), 1)
-        this.events.push('hit')
+      const foe = this.foes.find(f => Math.abs(f.x - to) < 16 && Math.abs(f.y - TILE / 2 - y) < 24)
+      if (foe) {
+        if (--foe.hp > 0) {
+          foe.awake = true
+          this.shift(foe, this.face * MINE.pushed, 0)
+          this.events.push('hurt')
+        } else {
+          this.foes.splice(this.foes.indexOf(foe), 1)
+          this.events.push('hit')
+        }
         break
       }
       const col = Math.floor(to / TILE)
@@ -447,7 +541,7 @@ export class Mine {
         const dy = y - clamp(y, row * TILE, (row + 1) * TILE)
         if (Math.hypot(dx, dy) < MINE.breaks) this.open(col, row)
       })
-      this.bats = this.bats.filter(b => Math.hypot(b.x - x, b.y - TILE / 2 - y) > MINE.deadly)
+      this.foes = this.foes.filter(f => Math.hypot(f.x - x, f.y - TILE / 2 - y) > MINE.deadly)
       if (!this.lost && Math.hypot(this.x - x, this.y - SIZE / 2 - y) < MINE.deadly) this.lose()
     }
   }
@@ -477,7 +571,7 @@ export class Mine {
     if (this.tile(Math.floor(this.x / TILE), Math.floor((this.y - 4) / TILE)) === 'E') return this.end('shaft')
     const a = SIZE / 2 - 4
     const burning = [this.x - a, this.x + a].some(x => this.tile(Math.floor(x / TILE), Math.floor((this.y - 8) / TILE)) === '~')
-    if (!this.lost && (burning || this.bats.some(b => near(b, 28)))) this.lose()
+    if (!this.lost && (burning || this.foes.some(f => near(f, 28)))) this.lose()
   }
 
   private each(look: (col: number, row: number) => void) {
@@ -518,6 +612,8 @@ export class Mine {
     this.ground = true
     this.face = 1
     this.bombs = []
+    // whoever was waiting for you goes home
+    for (const f of this.foes) Object.assign(f, f.home, { awake: false, dart: 0, wait: 60 })
     this.sticks = MINE.sticks
   }
 
