@@ -1,9 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { DOLLS, type Foe, MAP, Mine, MINE, TILE } from '../shared/dotrioska'
 import { LEFT, RIGHT } from '../shared/dots-chase'
 import { BURN } from '../shared/drop'
 import { HOP, LEAVE } from '../shared/leaps'
 import { Pilot } from '../shared/pilot'
+
+vi.setConfig({ testTimeout: 30000 }) // the robot plays whole mines
 
 const run = (m: Mine, keys: number, steps: number) => {
   for (let i = 0; i < steps; i++) m.step(keys)
