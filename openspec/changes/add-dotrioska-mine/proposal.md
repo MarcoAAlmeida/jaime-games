@@ -1,0 +1,32 @@
+## Why
+
+Marco's next game: the world is a spinning Matrioska doll. Near the centre
+you weigh little; each shell further out is heavier. You cross a shell on
+foot, find the shaft, and dive to the next, bigger doll. This change builds
+the part on foot first, on its own.
+
+## What Changes
+
+- **Dotrioska** at `/dotrioska`: one mine, one player, phone sideways.
+- The square walks, flies with a pack, shoots a short laser and leaves
+  dynamite that opens weak walls. Lava and bats cost a life. Power runs
+  out, faster while flying. A lost dot waits at the end.
+- **Gravity is one number**, and the player picks it for now: light, normal
+  or heavy.
+
+**Not in scope, next:** the dive in portrait between mines, more mines, the
+circle with its own characteristics, two players, darkness, the games list.
+One Dot Drop and the other games stay as they are.
+
+## Capabilities
+
+### New Capabilities
+- `dotrioska`: the mine, what the square can do there, and how a run ends.
+
+### Modified Capabilities
+(none)
+
+## Impact
+
+- `shared/dotrioska.ts`, `app/pages/dotrioska.vue`, `app/utils/drawMine.ts`.
+- `useSwipes` got an option, `pack`; nothing changes without it.

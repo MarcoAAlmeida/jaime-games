@@ -12,13 +12,13 @@ const HIGH = 6 // steps a jump key must be held to make the jump a high one
  * Play with two thumbs and no buttons; see shared/swipes.ts. `surface` is the element that covers
  * the screen. On a keyboard: tap a jump key for a hop, hold it for a high jump. `thumbs` says where
  * to draw each thumb's trace. With `rocket`, Space brakes and Up or W kicks (BOOST) at once;
- * with `leave`, Down or S is the swipe down.
+ * with `leave`, Down or S is the swipe down. With `pack`, Up or W is the thumb held down, and Space a tap.
  */
-export function useSwipes(surface: Readonly<Ref<HTMLElement | null>>, { rocket = false, leave = false } = {}) {
-  const holds: Record<string, number> = rocket ? { ...SIDES, ...BRAKES } : SIDES
+export function useSwipes(surface: Readonly<Ref<HTMLElement | null>>, { rocket = false, leave = false, pack = false } = {}) {
+  const holds: Record<string, number> = rocket ? { ...SIDES, ...BRAKES } : pack ? { ...SIDES, ArrowUp: BURN, KeyW: BURN } : SIDES
   const leaves = leave ? ['ArrowDown', 'KeyS'] : []
   let leaving = false
-  const jumps = rocket ? ['ArrowUp', 'KeyW'] : JUMPS
+  const jumps = rocket ? ['ArrowUp', 'KeyW'] : pack ? ['Space'] : JUMPS
   const swipes = new Swipes()
   const keyboard = new Set<string>()
   let pressed = 0 // steps since a jump key went down, or 0
@@ -72,7 +72,7 @@ export function useSwipes(surface: Readonly<Ref<HTMLElement | null>>, { rocket =
   }
   const press = (e: KeyboardEvent) => {
     const jump = jumps.includes(e.code)
-    if ((!jump && !(e.code in holds)) || e.ctrlKey || e.metaKey || e.altKey) return
+    if ((!jump && !(e.code in holds) && !leaves.includes(e.code)) || e.ctrlKey || e.metaKey || e.altKey) return
     e.preventDefault()
     if (leaves.includes(e.code)) leaving ||= !e.repeat
     else if (!jump) keyboard.add(e.code)
