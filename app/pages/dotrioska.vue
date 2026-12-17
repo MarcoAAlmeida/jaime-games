@@ -3,7 +3,7 @@
 import { LEFT, RIGHT, STEP } from '#shared/dots-chase'
 import { type Doll, DOLLS, type Event, Mine, MINE, SEEN } from '#shared/dotrioska'
 
-useHead({ title: 'Dotrioska', meta: [{ name: 'robots', content: 'noindex' }] })
+useHead({ title: 'Dotrioska' })
 
 const surface = useTemplateRef('surface')
 const { next, thumbs } = useSwipes(surface, { pack: true, leave: true })
@@ -60,7 +60,9 @@ const hint = computed(() => {
   return ''
 })
 
+// the buttons listen to `pointerup` too: after a quick swipe, phones can swallow the next click
 function start(which: Doll) {
+  if (playing.value) return
   doll.value = CHOICES.findIndex(c => c.doll === which)
   mine = new Mine(DOLLS[which])
   before = { x: mine.x, y: mine.y }
@@ -178,14 +180,14 @@ onBeforeUnmount(() => {
           <p class="text-sm mt-1 mb-3">
             {{ shown.over === 'shaft' ? `${shown.power}% of your power left.${deeper ? ' It leads to the next doll, where you are heavier.' : ' This was the heaviest doll.'}` : shown.over ? 'The big shaft is still down there.' : 'Find the big shaft to the next doll. Two doors are in the way, and their keys are somewhere in the mine.' }}
           </p>
-          <UButton v-if="deeper" size="lg" color="neutral" icon="i-lucide-chevrons-down" @click="start(deeper.doll)">
+          <UButton v-if="deeper" size="lg" color="neutral" icon="i-lucide-chevrons-down" @pointerup="start(deeper.doll)" @click="start(deeper.doll)">
             Down to the next doll
           </UButton>
           <p v-if="!deeper" class="text-xs mb-2 text-zinc-300">
             How heavy are you today?
           </p>
           <div v-if="!deeper" class="flex gap-2 justify-center">
-            <UButton v-for="c in CHOICES" :key="c.doll" size="lg" color="neutral" variant="solid" @click="start(c.doll)">
+            <UButton v-for="c in CHOICES" :key="c.doll" size="lg" color="neutral" variant="solid" @pointerup="start(c.doll)" @click="start(c.doll)">
               {{ c.name }}
             </UButton>
           </div>

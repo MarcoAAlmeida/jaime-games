@@ -14,11 +14,12 @@ the part on foot first, on its own.
   dynamite that opens weak walls. Lava and bats cost a life. Power runs
   out, faster while flying. Two keys open two doors on the way to the big
   shaft, which leads to the next, heavier doll.
+- On the games list, marked "Preview".
 - **Gravity is one number**, and the player picks it for now: light, normal
   or heavy.
 
 **Not in scope, next:** the dive in portrait between mines, more mines (perhaps
-generated), the circle with its own characteristics, two players, darkness, the games list.
+generated), the circle with its own characteristics, two players, darkness.
 One Dot Drop and the other games stay as they are.
 
 ## Capabilities

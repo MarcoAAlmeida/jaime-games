@@ -21,7 +21,10 @@ test('walk, fly, see the key, blow up a wall, open a door, and go down', async (
 
   const p = (await person(browser, PHONE)).page
   const shot = (name: string) => p.screenshot({ path: test.info().outputPath(`${name}.png`) })
-  await p.goto('/dotrioska', { waitUntil: 'networkidle' })
+  await p.goto('/', { waitUntil: 'networkidle' })
+  await shot('list')
+  await p.getByTestId('game').filter({ has: p.getByText('Dotrioska', { exact: true }) }).click()
+  await expect(p.getByTestId('panel')).toBeVisible()
   await shot('panel')
   await p.getByRole('button', { name: 'Normal' }).tap()
   await expect(p.getByTestId('panel')).toBeHidden()

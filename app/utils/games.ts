@@ -8,11 +8,20 @@ export interface Game {
   /** how it is played: players, devices, language */
   how: string
   inProgress?: boolean
+  /** early: to try, and likely to change */
+  preview?: boolean
   /** 16:9 image under public/; games made here draw their own */
   thumbnail?: string
 }
 
 export const GAMES: Game[] = [
+  {
+    title: 'Dotrioska',
+    url: '/dotrioska',
+    about: 'Fly, shoot and blast through a mine inside a spinning doll. Find the keys, then the big shaft.',
+    how: '1 player · phone held sideways, or keyboard',
+    preview: true
+  },
   {
     title: 'Two Dots Drop',
     url: '/two-dots-drop',
