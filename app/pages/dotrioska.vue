@@ -17,6 +17,7 @@ const { muted, play, toggleMute } = useSounds<Event | 'fly' | 'tick'>({
   zap: [{ hz: 1400, to: 500, long: 0.07 }],
   hit: [{ hz: 500, to: 900, long: 0.06 }, { hz: 300, to: 80, at: 0.06, long: 0.12 }],
   hurt: [{ hz: 260, to: 140, long: 0.1 }],
+  clank: [{ hz: 1900, to: 1700, long: 0.04 }, { hz: 1300, at: 0.04, long: 0.05 }],
   wake: [{ hz: 70, to: 160, long: 0.35 }, { hz: 110, to: 60, at: 0.36, long: 0.3 }],
   dart: [{ hz: 500, to: 1500, long: 0.08 }],
   leave: [{ hz: 440, to: 220, long: 0.1 }],

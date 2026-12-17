@@ -46,7 +46,9 @@ export const MINE = {
   wake: 240,
   forget: 480,
   chase: 100,
-  tough: 3, // shots
+  angrier: 32, // faster, after each hit
+  tough: 4, // hits
+  armour: 26, // steps after a hit in which shots bounce off
   pushed: 26, // back, by each
   // the jumper: sits for a while, trembles, then darts anywhere
   sit: [15, 70],
@@ -279,13 +281,15 @@ export interface Foe extends Place {
   home: Place
   hp: number
   awake: boolean
+  /** steps left in which shots bounce off */
+  armour: number
   vx: number
   vy: number
   /** jumper: steps until it trembles, darts, and stops */
   wait: number
   dart: number
 }
-export type Event = 'zap' | 'hit' | 'hurt' | 'wake' | 'dart' | 'leave' | 'blast' | 'lamp' | 'daze' | 'empty' | 'cell' | 'key' | 'door' | 'locked' | 'lost' | 'saved' | 'over'
+export type Event = 'zap' | 'hit' | 'hurt' | 'clank' | 'wake' | 'dart' | 'leave' | 'blast' | 'lamp' | 'daze' | 'empty' | 'cell' | 'key' | 'door' | 'locked' | 'lost' | 'saved' | 'over'
 
 /** every place with this mark: the middle of its tile, at the bottom */
 const marks = (c: string): Place[] => MAP.flatMap((line, row) =>
@@ -315,7 +319,7 @@ export class Mine {
   /** blasts of this step */
   blasts: Place[] = []
   foes: Foe[] = (['bat', 'stalker', 'jumper'] as const).flatMap(kind => marks(MARKS[kind]).map(home => ({
-    kind, ...home, home, hp: kind === 'stalker' ? MINE.tough : 1, awake: false, vx: 0, vy: 0, wait: 40, dart: 0
+    kind, ...home, home, hp: kind === 'stalker' ? MINE.tough : 1, awake: false, armour: 0, vx: 0, vy: 0, wait: 40, dart: 0
   })))
   lamps = marks('s')
   /** the lamp you touched last: where you come back */
@@ -402,13 +406,17 @@ export class Mine {
     const you = { x: this.x - f.x, y: this.y - f.y }
     const far = Math.hypot(you.x, you.y) || 1
     if (f.kind === 'stalker') {
+      if (f.armour) f.armour--
       if (!f.awake) {
         if (this.lost || far > MINE.wake || !this.sees(f, this)) return
         f.awake = true
         this.events.push('wake')
       }
       if (far > MINE.forget) f.awake = false
-      else if (!this.lost) this.shift(f, you.x / far * MINE.chase * STEP, you.y / far * MINE.chase * STEP)
+      else if (!this.lost) {
+        const speed = (MINE.chase + (MINE.tough - f.hp) * MINE.angrier) * STEP
+        this.shift(f, you.x / far * speed, you.y / far * speed)
+      }
       return
     }
     const between = ([low, high]: number[]) => Math.round(low! + (high! - low!) * this.random())
@@ -484,8 +492,10 @@ export class Mine {
       to = from + this.face * far
       const foe = this.foes.find(f => Math.abs(f.x - to) < 16 && Math.abs(f.y - TILE / 2 - y) < 24)
       if (foe) {
-        if (--foe.hp > 0) {
+        if (foe.armour) this.events.push('clank')
+        else if (--foe.hp > 0) {
           foe.awake = true
+          foe.armour = MINE.armour
           this.shift(foe, this.face * MINE.pushed, 0)
           this.events.push('hurt')
         } else {
@@ -613,7 +623,7 @@ export class Mine {
     this.face = 1
     this.bombs = []
     // whoever was waiting for you goes home
-    for (const f of this.foes) Object.assign(f, f.home, { awake: false, dart: 0, wait: 60 })
+    for (const f of this.foes) Object.assign(f, f.home, { awake: false, armour: 0, hp: f.kind === 'stalker' ? MINE.tough : 1, dart: 0, wait: 60 })
     this.sticks = MINE.sticks
   }
 

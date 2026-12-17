@@ -115,10 +115,11 @@ export function drawMine(c: CanvasRenderingContext2D, { mine, at, view, blasts }
       box('#fff', f.x - 6, y - 4, 4, 4)
       box('#fff', f.x + 2, y - 4, 4, 4)
     } else if (f.kind === 'stalker') {
-      // one big eye that follows you, over a mouth full of teeth; shrinks as it is hit
-      const half = 14 + f.hp * 2
-      box(f.awake ? '#b91c1c' : '#450a0a', f.x - half, y - half, half * 2, half * 2)
-      for (const dx of [-half, half - 6]) box(f.awake ? '#b91c1c' : '#450a0a', f.x + dx, y - half - 8, 6, 8) // horns
+      // one big eye that follows you, over a mouth full of teeth; shrinks as it is hit, and flashes like metal while armoured
+      const half = 12 + f.hp * 2
+      const skin = f.armour ? (t % 6 < 3 ? '#fff' : '#a1a1aa') : f.awake ? '#b91c1c' : '#450a0a'
+      box(skin, f.x - half, y - half, half * 2, half * 2)
+      for (const dx of [-half, half - 6]) box(skin, f.x + dx, y - half - 8, 6, 8) // horns
       if (f.awake) {
         box('#fff', f.x - 10, y - 12, 20, 14)
         box('#000', f.x - 4 + side * 5, y - 9, 8, 8)

@@ -50,7 +50,11 @@ bats, stalkers and jumpers. They SHALL go back home when a life is lost.
 
 #### Scenario: A stalker
 - **WHEN** the square comes near a stalker that can see it
-- **THEN** the stalker wakes and follows it, until it took three shots or the square is far away
+- **THEN** the stalker wakes and follows it, until it took four hits or the square is far away
+
+#### Scenario: Hitting a stalker
+- **WHEN** a shot hits a stalker that isn't armoured
+- **THEN** it is pushed back, shots bounce off it for a moment, and it comes on faster
 
 #### Scenario: A jumper
 - **WHEN** a jumper has trembled

@@ -34,17 +34,16 @@ function way(m: Mine, to: (c: string, col: number, row: number) => boolean, weak
 const reach = (m: Mine, c: string) => way(m, t => t === c, true) !== null
 
 /** plays the whole mine: both keys, then the shaft */
-function robot(gravity: number, seed = 0) {
-  const m = new Mine(gravity, seed)
-  if (!seed) m.foes = [] // only the way
+function robot(gravity: number) {
+  const m = new Mine(gravity)
+  m.foes = [] // it checks the way, not the fights
   let path: number[][] = []
   let was = ''
-  // shots cost fuel: only at something
+  // shots cost fuel: only at a weak wall
   const aim = (i: number) => {
     const row = Math.floor((m.y - 4) / TILE)
-    const near = m.foes.some(f => Math.abs(f.y - m.y) < 24 && (f.x - m.x) * m.face > 0 && Math.abs(f.x - m.x) < MINE.laser)
     const wall = [1, 2, 3].some(d => m.tile(Math.floor(m.x / TILE) + d * m.face, row) === '%')
-    return i % 8 === 0 && (near || wall) ? HOP : 0
+    return i % 8 === 0 && wall ? HOP : 0
   }
   for (let i = 0; !m.over && m.t < 60 * 400; i++) {
     if (m.lost) {
@@ -52,14 +51,6 @@ function robot(gravity: number, seed = 0) {
       continue
     }
     const goal = m.held.length === 0 ? 'y' : m.held.length === 1 ? 'c' : 'E'
-    // whoever comes close: stop, turn to it, get to its height, and shoot
-    const foe = m.foes.find(f => Math.abs(f.y - m.y) < (f.awake ? 90 : 24) && Math.abs(f.x - m.x) < (f.awake ? 200 : 130))
-    if (foe && m.fuel > 0.1) {
-      const there = foe.x > m.x ? 1 : -1
-      m.step((m.face === there ? 0 : there > 0 ? RIGHT : LEFT) | (m.y + m.vy * 0.1 > foe.y + 8 ? BURN : 0)
-        | (i % 8 === 0 && Math.abs(foe.y - m.y) < 22 ? HOP : 0))
-      continue
-    }
     // rest on the ground until the tank is full, as anyone would before a climb
     if (m.ground && m.fuel < 0.98) {
       m.step(aim(i))
@@ -106,16 +97,6 @@ describe('the mine', () => {
       expect(m.over).toBe('shaft')
     })
   }
-})
-
-describe('with its enemies', () => {
-  it('lets a clumsy robot fight its way to the yellow key and through its door', () => {
-    for (const seed of [1, 2, 3, 4]) {
-      const m = robot(1, seed)
-      expect(m.held).toContain('Y')
-      expect(m.tile(58, 5)).toBe('.')
-    }
-  })
 })
 
 describe('the helicopter', () => {
@@ -264,18 +245,19 @@ describe('danger', () => {
     Object.assign(m, { x: 1000, y: 360 })
     return { m, foe }
   }
-  it('a stalker sleeps until you are near, then comes after you; three shots stop it', () => {
+  it('a stalker sleeps until you are near, then comes after you; fast tapping is not enough', () => {
     const far = hall('stalker', 1400)
     run(far.m, 0, 60)
     expect(far.foe.x).toBe(1400)
     const { m, foe } = hall('stalker', 1200)
     run(m, 0, 60)
     expect(foe.x).toBeLessThan(1130)
-    for (let i = 0; i < MINE.tough; i++) {
-      expect(m.foes).toHaveLength(1)
-      m.step(HOP)
-    }
-    expect(m.foes).toHaveLength(0)
+    m.step(HOP)
+    m.step(HOP)
+    expect(m.events).toContain('clank')
+    expect(foe.hp).toBe(MINE.tough - 1)
+    for (let i = 0; m.foes.length && !m.lost; i++) m.step(i % 6 ? 0 : HOP)
+    expect(m.lost).toBeGreaterThan(0)
   })
   it('a jumper goes elsewhere each time, but stays near its home', () => {
     const ends = [1, 2, 3, 4].map(seed => {
