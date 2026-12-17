@@ -40,5 +40,8 @@ export const QR_PICTURES = {
   /** a crate of TNT with its fuse lit */
   tnt: '<path fill="#dc2626" d="M.5 2h6v5h-6z"/><path fill="#fff" d="M.5 3.6h6v1.8h-6z"/>'
     + '<path fill="#18181b" d="M1.1 3.9h1.3v.4h-.45v.8h-.4v-.8h-.45zM2.8 3.9h.4l.6.65v-.65h.4v1.2h-.4l-.6-.65v.65h-.4zM4.6 3.9h1.3v.4h-.45v.8h-.4v-.8h-.45zM3.3.9h.4V2h-.4z"/>'
-    + '<path fill="#f97316" d="M3 0h1v1H3z"/>'
+    + '<path fill="#f97316" d="M3 0h1v1H3z"/>',
+  /** a nesting doll, a smaller one painted on its belly */
+  doll: '<circle cx="3.5" cy="1.9" r="1.6" fill="#9a3412"/><ellipse cx="3.5" cy="4.9" rx="2.6" ry="2.1" fill="#9a3412"/>'
+    + '<circle cx="3.5" cy="1.9" r="1" fill="#fde68a"/><circle cx="3.5" cy="5" r="1.2" fill="#581c87"/><circle cx="3.5" cy="5" r=".5" fill="#fde68a"/>'
 }

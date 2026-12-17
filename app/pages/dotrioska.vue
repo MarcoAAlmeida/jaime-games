@@ -47,8 +47,9 @@ let calm = false
 /** on phones the first tap is only for full screen (GameScreen asks on the same tap); the second one starts */
 const asked = ref(true)
 let askedAt = 0
+const sharing = ref(false)
 function begin() {
-  if (!splash.value || leaving.value) return
+  if (!splash.value || leaving.value || sharing.value) return
   if (!asked.value) {
     asked.value = true
     askedAt = performance.now()
@@ -58,6 +59,9 @@ function begin() {
   leaving.value = true
   tapped = performance.now()
   play('open')
+}
+const full = () => {
+  if (document.fullscreenElement && !asked.value) asked.value = true
 }
 const key = (e: KeyboardEvent) => {
   if (['Enter', 'Space', 'ArrowUp', 'KeyW'].includes(e.code) && !e.repeat) begin()
@@ -164,6 +168,7 @@ onMounted(() => {
   upright = matchMedia('(orientation: portrait) and (pointer: coarse)')
   calm = matchMedia('(prefers-reduced-motion: reduce)').matches
   asked.value = keyboard.value || !document.fullscreenEnabled || !!document.fullscreenElement
+  document.addEventListener('fullscreenchange', full) // a tap on the share button goes full screen too
   addEventListener('keydown', key)
   opened = last = performance.now()
   frame = requestAnimationFrame(loop)
@@ -172,6 +177,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
   removeEventListener('keydown', key)
+  document.removeEventListener('fullscreenchange', full)
   clearTimeout(told)
 })
 </script>
@@ -242,8 +248,12 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <UButton class="mute" color="neutral" variant="ghost" size="lg" :icon="muted ? 'i-lucide-volume-x' : 'i-lucide-volume-2'" :aria-label="muted ? 'Turn sound on' : 'Mute'" @click="toggleMute" />
+      <div class="mute flex gap-1">
+        <UButton v-if="!playing" color="neutral" variant="ghost" size="lg" icon="i-lucide-qr-code" aria-label="Share this game" class="text-white" data-testid="share-game" @click="sharing = true" />
+        <UButton color="neutral" variant="ghost" size="lg" :icon="muted ? 'i-lucide-volume-x' : 'i-lucide-volume-2'" :aria-label="muted ? 'Turn sound on' : 'Mute'" class="text-white" @click="toggleMute" />
+      </div>
     </div>
+    <ShareMatch v-model:open="sharing" title="Play Dotrioska" art="doll" solo />
   </GameScreen>
 </template>
 

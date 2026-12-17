@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test'
 import type { Mine } from '../shared/dotrioska'
-import { expectFits, person, PHONE, SMALL_PHONE, test } from './helpers'
+import { expectFits, person, PHONE, readQR, SMALL_PHONE, test } from './helpers'
 
 type Game = { __game: { mine: Mine } }
 const see = (p: Page) => p.evaluate(() => {
@@ -18,6 +18,11 @@ test('walk, fly, see the key, blow up a wall, open a door, and go down', async (
   const small = (await person(browser, SMALL_PHONE)).page
   await small.goto('/dotrioska', { waitUntil: 'networkidle' })
   await expectFits(small)
+  await small.getByRole('button', { name: 'Tap for full screen' }).tap()
+  await expect(small.getByTestId('splash')).toBeVisible() // the first tap only goes full screen
+  await small.waitForTimeout(700)
+  await small.getByRole('button', { name: 'Tap to start' }).tap()
+  await expect(small.getByTestId('status')).toBeVisible()
 
   const p = (await person(browser, PHONE)).page
   const shot = (name: string) => p.screenshot({ path: test.info().outputPath(`${name}.png`) })
@@ -27,9 +32,19 @@ test('walk, fly, see the key, blow up a wall, open a door, and go down', async (
   await expect(p.getByTestId('splash')).toBeVisible()
   await p.waitForTimeout(2200)
   await shot('splash')
-  await p.getByRole('button', { name: 'Tap for full screen' }).tap()
-  await expect(p.getByTestId('splash')).toBeVisible() // the first tap only goes full screen
-  await p.waitForTimeout(700)
+  await p.getByTestId('share-game').click()
+  await expect(p.getByTestId('share')).toBeVisible()
+  await p.waitForTimeout(500) // the window's animation
+  expect(await readQR(p)).toBe(new URL('/dotrioska', p.url()).href)
+  await shot('share')
+  await p.getByRole('button', { name: 'Close' }).click()
+  await expect(p.getByTestId('splash')).toBeVisible()
+  // the first tap only goes full screen, unless the share button's tap already did
+  if (await p.getByRole('button', { name: 'Tap for full screen' }).isVisible()) {
+    await p.getByRole('button', { name: 'Tap for full screen' }).tap()
+    await expect(p.getByTestId('splash')).toBeVisible()
+    await p.waitForTimeout(700)
+  }
   await p.getByRole('button', { name: 'Tap to start' }).tap()
   await p.waitForTimeout(500)
   await shot('opening')

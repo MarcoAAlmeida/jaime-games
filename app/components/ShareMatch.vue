@@ -1,11 +1,13 @@
 <script setup lang="ts">
-// Invite someone to a match: QR code, copy link, the phone's share menu. Works for any game.
+// Invite someone to a match, or (solo) pass a one-player game on: QR code, copy link, the phone's share menu.
 import { renderSVG } from 'uqr'
 
 const props = defineProps<{
   title: string
   /** draws the code with the dots' shapes, around this picture */
   art?: keyof typeof QR_PICTURES
+  /** a one-player game: the link is the game, not a match */
+  solo?: boolean
 }>()
 const open = defineModel<boolean>('open', { default: false })
 
@@ -40,7 +42,7 @@ async function share() {
 <template>
   <UModal
     v-model:open="open"
-    title="Invite a player"
+    :title="solo ? 'Share this game' : 'Invite a player'"
     description="Scan the code or send the link"
     :ui="{ content: 'w-auto max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-1.5rem)] sm:max-h-[calc(100dvh-1.5rem)]' }"
   >
@@ -50,12 +52,12 @@ async function share() {
         <div
           class="size-[min(18rem,calc(100dvh-4.5rem))] portrait:size-[min(18rem,calc(100vw-4.5rem),calc(100dvh-18rem))] shrink-0 bg-white rounded-lg overflow-hidden"
           role="img"
-          aria-label="QR code of the match link"
+          :aria-label="solo ? 'QR code of the game link' : 'QR code of the match link'"
           v-html="qr"
         />
         <div class="flex flex-col gap-3 w-56">
           <p class="text-lg font-semibold text-highlighted">
-            Scan to join
+            {{ solo ? 'Scan to play' : 'Scan to join' }}
           </p>
           <p class="text-xs text-muted break-all select-text" data-testid="link">
             {{ url }}

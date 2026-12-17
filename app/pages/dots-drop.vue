@@ -69,8 +69,9 @@ function start() {
   depth.value = 0
 }
 /** any tap or jump key, once there has been time to see what happened */
+const sharing = ref(false)
 function again() {
-  if (over.value && performance.now() - ended > 600) start()
+  if (over.value && !sharing.value && performance.now() - ended > 600) start()
 }
 function end() {
   ended = performance.now()
@@ -210,16 +211,20 @@ onBeforeUnmount(() => {
         </template>
       </div>
 
-      <UButton
-        class="mute"
-        color="neutral"
-        variant="ghost"
-        size="xl"
-        :icon="muted ? 'i-lucide-volume-x' : 'i-lucide-volume-2'"
-        :aria-label="muted ? 'Turn sound on' : 'Mute'"
-        @click="toggleMute"
-      />
+      <div class="mute flex gap-1">
+        <UButton v-if="over" color="neutral" variant="ghost" size="xl" icon="i-lucide-qr-code" aria-label="Share this game" class="text-white" data-testid="share-game" @click="sharing = true" />
+        <UButton
+          color="neutral"
+          variant="ghost"
+          size="xl"
+          class="text-white"
+          :icon="muted ? 'i-lucide-volume-x' : 'i-lucide-volume-2'"
+          :aria-label="muted ? 'Turn sound on' : 'Mute'"
+          @click="toggleMute"
+        />
+      </div>
     </div>
+    <ShareMatch v-model:open="sharing" title="Play One Dot Drop" art="tnt" solo />
   </GameScreen>
 </template>
 
