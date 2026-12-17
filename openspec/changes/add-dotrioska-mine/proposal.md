@@ -14,6 +14,7 @@ the part on foot first, on its own.
   dynamite that opens weak walls. Shots cost fuel. Lava, enemies and very long
   falls cost a life. Fuel runs out fast and fills up while standing. Two keys open two doors on the way to the big
   shaft, where the next doll will follow.
+- A start screen: dolls inside dolls, spinning, that open onto the mine.
 - On the games list, marked "Preview".
 - **Three enemies:** bats that bob up and down, stalkers that wake and come
   after you, and jumpers that dart anywhere.

@@ -7,13 +7,14 @@ useHead({ title: 'Dotrioska' })
 
 const surface = useTemplateRef('surface')
 const { next, thumbs } = useSwipes(surface, { pack: true, leave: true })
-const { muted, play, toggleMute } = useSounds<Event | 'fly' | 'tick'>({
+const { muted, play, toggleMute } = useSounds<Event | 'fly' | 'tick' | 'open'>({
   daze: [{ hz: 200, to: 70, long: 0.15 }, { hz: 900, to: 700, at: 0.18, long: 0.08 }, { hz: 900, to: 700, at: 0.3, long: 0.08 }],
   empty: [{ hz: 120, long: 0.05 }, { hz: 90, at: 0.08, long: 0.08 }],
   cell: [{ hz: 660, long: 0.06 }, { hz: 990, at: 0.06, long: 0.1 }],
   key: [{ hz: 784, long: 0.08 }, { hz: 988, at: 0.09, long: 0.08 }, { hz: 1319, at: 0.18, long: 0.2 }],
   door: [{ hz: 130, to: 260, long: 0.25 }, { hz: 523, at: 0.26, long: 0.12 }],
   locked: [{ hz: 140, long: 0.07 }, { hz: 110, at: 0.1, long: 0.1 }],
+  open: [{ hz: 98, to: 392, long: 0.5 }, { hz: 523, at: 0.5, long: 0.1 }, { hz: 784, at: 0.62, long: 0.2 }],
   zap: [{ hz: 1400, to: 500, long: 0.07 }],
   hit: [{ hz: 500, to: 900, long: 0.06 }, { hz: 300, to: 80, at: 0.06, long: 0.12 }],
   hurt: [{ hz: 260, to: 140, long: 0.1 }],
@@ -37,6 +38,21 @@ let mine = new Mine()
 let before: Place = { x: mine.x, y: mine.y }
 let blasts: { x: number, y: number, age: number }[] = []
 const playing = ref(false)
+/** the start screen, until the first run */
+const splash = ref(true)
+const leaving = ref(false)
+let opened = 0 // when the start screen came, and when it was tapped
+let tapped = 0
+let calm = false
+function begin() {
+  if (!splash.value || leaving.value) return
+  leaving.value = true
+  tapped = performance.now()
+  play('open')
+}
+const key = (e: KeyboardEvent) => {
+  if (['Enter', 'Space', 'ArrowUp', 'KeyW'].includes(e.code) && !e.repeat) begin()
+}
 /** a few words in the middle */
 const message = ref('')
 let told: ReturnType<typeof setTimeout> | undefined
@@ -126,17 +142,26 @@ function loop(now: number) {
   const at = { x: before.x + (mine.x - before.x) * part, y: before.y + (mine.y - before.y) * part }
   const c = canvas.value?.getContext('2d')
   if (c) drawMine(c, { mine, at, view: viewOf(at), blasts })
+  if (!splash.value) return
+  const gone = leaving.value ? (now - tapped) / 1000 : null
+  if (gone !== null && gone >= (calm ? 0 : OPENING)) {
+    splash.value = false
+    start()
+  } else if (c) drawSplash(c, (now - opened) / 1000, gone, calm)
 }
 
 onMounted(() => {
   keyboard.value = !matchMedia('(any-pointer: coarse)').matches
   upright = matchMedia('(orientation: portrait) and (pointer: coarse)')
-  last = performance.now()
+  calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+  addEventListener('keydown', key)
+  opened = last = performance.now()
   frame = requestAnimationFrame(loop)
   ;(globalThis as unknown as { __game: unknown }).__game = { get mine() { return mine } } // for tests
 })
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
+  removeEventListener('keydown', key)
   clearTimeout(told)
 })
 </script>
@@ -167,7 +192,7 @@ onBeforeUnmount(() => {
         </template>
       </div>
 
-      <div class="status" data-testid="status">
+      <div v-if="!splash" class="status" data-testid="status">
         <span class="flex items-center gap-1.5" :aria-label="`Fuel ${shown.fuel}%`">
           <UIcon name="i-lucide-fuel" class="text-yellow-300" />
           <span class="block w-28 h-3 border-2 border-white">
@@ -179,16 +204,30 @@ onBeforeUnmount(() => {
         <UIcon v-for="k in shown.held" :key="k" name="i-lucide-key-round" :style="{ color: KEYS[k] }" :aria-label="k === 'Y' ? 'Yellow key' : 'Blue key'" />
       </div>
 
-      <div v-if="!playing" class="absolute inset-0 flex items-center justify-center bg-black/60">
+      <div v-if="splash && !leaving" class="absolute inset-0 flex flex-col items-center justify-end pb-[5dvh] text-center" data-testid="splash" @pointerup="begin">
+        <div class="bg-black/80 px-5 py-2">
+          <h1 class="text-3xl font-bold tracking-widest">
+            DOTRIOSKA
+          </h1>
+          <p class="text-xs text-zinc-300 my-1">
+            Two keys, two doors, and the big shaft to the next doll
+          </p>
+          <button type="button" class="px-4 py-1 font-bold text-yellow-300" @click="begin">
+            {{ keyboard ? 'Press Enter to start' : 'Tap to start' }}
+          </button>
+        </div>
+      </div>
+
+      <div v-if="!playing && !splash" class="absolute inset-0 flex items-center justify-center bg-black/60">
         <div class="bg-black border-2 border-white px-6 py-4 text-center max-w-[26rem]" role="status" data-testid="panel">
           <p class="text-xl font-bold">
-            {{ shown.over ? ENDS[shown.over] : 'Dotrioska' }}
+            {{ ENDS[shown.over] }}
           </p>
           <p class="text-sm mt-1 mb-3">
-            {{ shown.over === 'shaft' ? 'It leads to the next doll. That part is still being built.' : shown.over ? 'The big shaft is still down there.' : 'Find the big shaft to the next doll. Two doors are in the way. Fuel runs out fast: land to fill up, but not too hard.' }}
+            {{ shown.over === 'shaft' ? 'It leads to the next doll. That part is still being built.' : 'The big shaft is still down there.' }}
           </p>
           <UButton size="lg" color="neutral" @pointerup="start" @click="start">
-            {{ shown.over ? 'Play again' : 'Start' }}
+            Play again
           </UButton>
         </div>
       </div>
