@@ -10,9 +10,9 @@ the part on foot first, on its own.
 - **Dotrioska** at `/dotrioska`: one big mine of 16 connected rooms, one
   player, phone sideways. Small shafts and paths back, with the key in sight
   behind bars long before it can be reached (think Prince of Persia).
-- The square walks, flies with a pack, shoots a short laser and leaves
-  dynamite that opens weak walls. Lava and bats cost a life. Power runs
-  out, faster while flying. Two keys open two doors on the way to the big
+- The square walks, flies a helicopter, shoots a short laser and leaves
+  dynamite that opens weak walls. Lava, bats and very long falls cost a
+  life. Fuel runs out fast and fills up while standing. Two keys open two doors on the way to the big
   shaft, which leads to the next, heavier doll.
 - On the games list, marked "Preview".
 - **Gravity is one number**, and the player picks it for now: light, normal

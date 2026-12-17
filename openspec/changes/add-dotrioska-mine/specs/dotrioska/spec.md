@@ -1,17 +1,22 @@
 ## ADDED Requirements
 
 ### Requirement: Moving in the Mine
-The system SHALL let the player walk with the left thumb and fly while the
-right one is held. The heavier the doll, the slower the climb and the more
-power flying SHALL take.
+The system SHALL let the left thumb walk with a swipe, and fly by resting
+where it landed or pushing up, until it slides down or lifts. Flying SHALL
+use fuel, which fills up while standing. The heavier the doll, the slower
+the climb and the more fuel it SHALL take.
 
 #### Scenario: Holding
-- **WHEN** the right thumb stays down
-- **THEN** the square rises until the thumb lifts, then falls
+- **WHEN** the left thumb lands and rests
+- **THEN** the square rises until the thumb slides down or lifts, or the fuel is gone
+
+#### Scenario: A hard landing
+- **WHEN** the square lands too fast
+- **THEN** it can't move for a moment, or loses a life if it was much too fast
 
 #### Scenario: Heavier
 - **WHEN** the same climb is made at heavy instead of light gravity
-- **THEN** it takes longer and leaves less power
+- **THEN** it takes longer and leaves less fuel
 
 ### Requirement: Laser and Dynamite
 The system SHALL shoot a short laser when the right thumb lands, and leave
@@ -28,7 +33,7 @@ dynamite on the ground on a swipe down.
 ### Requirement: Lives, Lamps and the End
 Lava, bats and blasts SHALL cost a life and bring the square back to the
 last lamp it touched. A run SHALL end when the big shaft is reached, or
-when lives or power run out.
+when the lives run out.
 
 #### Scenario: Touching lava
 - **WHEN** the square touches lava with lives left
@@ -36,7 +41,7 @@ when lives or power run out.
 
 #### Scenario: The big shaft
 - **WHEN** the square drops into the big shaft
-- **THEN** the run ends, shows how much power was left, and offers the next, heavier doll
+- **THEN** the run ends and offers the next, heavier doll
 
 ### Requirement: Keys, Doors and Bars
 The system SHALL keep each door shut until its key was found. Bars SHALL

@@ -34,11 +34,13 @@ test('walk, fly, see the key, blow up a wall, open a door, and go down', async (
   type Finger = { x: number, y: number, id: number }
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: Finger[]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
   const left = (x: number) => ({ x, y: 220, id: 1 })
+  const left2 = (x: number, y: number) => ({ x, y, id: 1 })
   const right = (y: number) => ({ x: 520, y, id: 2 })
   await touch('touchStart', [left(80)])
   await touch('touchMove', [left(110)])
   await expect.poll(async () => (await see(p)).x).toBeGreaterThan(200)
-  await touch('touchStart', [left(110), right(200)])
+  // push up: the helicopter; the right thumb only shoots
+  await touch('touchMove', [left2(110, 190)])
   await expect.poll(async () => (await see(p)).y, { intervals: [30] }).toBeLessThan(220)
   await shot('fly')
   await touch('touchEnd', [])

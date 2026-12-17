@@ -4,9 +4,15 @@
 portrait and fast, mines are landscape. A phone with rotation locked can't
 play, and nothing is built for that.
 
-**One thumb shoots and flies.** Pressing shoots at once, holding flies, a
-swipe down leaves dynamite. On the ground the pack needs 5 steps to lift
-you, so a tap only shoots.
+**One thumb moves, the other acts** (Marco, 2026-12-16, after trying both
+on the right thumb). Left: swipe to walk; press and hold, or push up, for
+the helicopter; slide down to stop it. Right: tap to shoot, swipe down for
+dynamite. Pressing only flies when the thumb rests where it landed, or you
+could never walk.
+
+**Fuel instead of a time limit.** Fuel fills up on any floor, so you can
+explore without hurry. Falls hurt by landing speed, not height: light
+dolls never hurt you, heavy ones soon.
 
 **You can't get stuck.** Touching a lamp fills the dynamite up, and 12
 shots bring down a weak wall.
@@ -21,5 +27,4 @@ fall at heavy gravity took three screens.
 
 ## Risks
 
-- Keeping a height means pressing again and again, which also shoots. If
-  that annoys, shoot only on a short tap.
+- Left thumb: walking by swiping and flying by resting may get mixed up.

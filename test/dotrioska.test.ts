@@ -3,6 +3,7 @@ import { DOLLS, MAP, Mine, MINE, TILE } from '../shared/dotrioska'
 import { LEFT, RIGHT } from '../shared/dots-chase'
 import { BURN } from '../shared/drop'
 import { HOP, LEAVE } from '../shared/leaps'
+import { Pilot } from '../shared/pilot'
 
 const run = (m: Mine, keys: number, steps: number) => {
   for (let i = 0; i < steps; i++) m.step(keys)
@@ -41,6 +42,11 @@ function robot(gravity: number) {
       continue
     }
     const goal = m.held.length === 0 ? 'y' : m.held.length === 1 ? 'c' : 'E'
+    // rest on the ground until the tank is full, as anyone would before a climb
+    if (m.ground && m.fuel < 0.98) {
+      m.step(i % 10 ? 0 : HOP)
+      continue
+    }
     const at = [Math.floor(m.x / TILE), Math.floor((m.y - 4) / TILE), goal].join()
     if (at !== was || i % 20 === 0) path = way(m, t => t === goal, true)!
     was = at
@@ -58,7 +64,7 @@ function robot(gravity: number) {
       continue
     }
     const dx = x - m.x - m.vx * (m.ground ? 0.05 : gravity < 1 ? 0.15 : 0.06)
-    const up = !(m.ground && row === floor && m.y <= (row! + 1) * TILE) && m.y + (m.vy > 0 ? m.vy ** 2 / (2 * (MINE.lift + MINE.catch - MINE.gravity * gravity)) : m.vy * 0.06) > y
+    const up = !(m.ground && row === floor && m.y <= (row! + 1) * TILE) && m.y + (m.vy > 0 ? m.vy ** 2 / (2 * (MINE.lift + MINE.catch - MINE.gravity * gravity)) : m.vy * 0.06) > y || m.vy > 400
     m.step((Math.abs(dx) < 2 ? 0 : dx > 0 ? RIGHT : LEFT) | (up ? BURN : 0) | (i % 10 ? 0 : HOP))
   }
   return m
@@ -84,25 +90,77 @@ describe('the mine', () => {
   }
 })
 
-describe('the pack', () => {
-  it('lifts you while held; a tap only shoots', () => {
-    const m = new Mine()
-    const y = m.y
-    m.step(BURN | HOP)
-    run(m, BURN, 3)
-    expect(m.y).toBe(y)
-    expect(m.beam.left).toBeGreaterThan(0)
-    run(m, BURN, 40)
-    expect(m.y).toBeLessThan(y - 60)
-  })
-  it('climbs slower and costs more where you are heavier', () => {
+describe('the helicopter', () => {
+  it('climbs slower and burns more where you are heavier', () => {
     const [light, heavy] = [DOLLS.light, DOLLS.heavy].map(g => {
       const m = new Mine(g)
       run(m, BURN, 40)
       return m
     }) as [Mine, Mine]
     expect(heavy.y).toBeGreaterThan(light.y + 40)
-    expect(heavy.power).toBeLessThan(light.power)
+    expect(heavy.fuel).toBeLessThan(light.fuel)
+  })
+  it('stops when the tank is empty, and fills up on the ground', () => {
+    const m = new Mine()
+    run(m, BURN, MINE.tank * 60 + 3)
+    expect(m.fuel).toBe(0)
+    expect(m.flying).toBe(false)
+    m.lamp = null
+    run(m, 0, 300)
+    expect(m.fuel).toBe(1)
+  })
+})
+
+describe('falling', () => {
+  /** from this many tiles above the floor of the far shaft */
+  const drop = (gravity: number, tiles: number) => {
+    const m = new Mine(gravity)
+    m.tile = (_col: number, row: number) => row > 30 ? '#' : '.'
+    m.bats = []
+    Object.assign(m, { y: (31 - tiles) * TILE, ground: false })
+    run(m, 0, 1)
+    while (!m.ground) m.step(0)
+    return [m.dazed > 0, m.lost > 0]
+  }
+  it('is fine from low, dazes from higher, and costs a life from very high', () => {
+    expect([2, 5, 10].map(t => drop(DOLLS.normal, t))).toEqual([[false, false], [true, false], [false, true]])
+  })
+  it('never hurts when you are light, and hurts sooner when heavy', () => {
+    expect(drop(DOLLS.light, 25)).toEqual([false, false])
+    expect([3, 6].map(t => drop(DOLLS.heavy, t))).toEqual([[true, false], [false, true]])
+  })
+})
+
+describe('two thumbs', () => {
+  const steps = (p: Pilot, n: number) => {
+    let all = 0
+    for (let i = 0; i < n; i++) all = p.next()
+    return all
+  }
+  it('left: a swipe walks, resting or pushing up flies, sliding down stops that', () => {
+    const p = new Pilot()
+    p.down(1, 100, 200, 0, 800)
+    p.move(1, 115, 202, 20)
+    expect(steps(p, 30)).toBe(RIGHT)
+    p.move(1, 120, 175, 60)
+    expect(steps(p, 1)).toBe(RIGHT | BURN)
+    p.move(1, 85, 178, 90)
+    expect(steps(p, 1)).toBe(LEFT | BURN)
+    p.move(1, 85, 200, 120)
+    expect(steps(p, 1)).toBe(LEFT)
+    p.up(1)
+    expect(steps(p, 30)).toBe(0)
+    p.down(1, 100, 200, 0, 800)
+    expect(steps(p, 5)).toBe(0)
+    expect(steps(p, 10)).toBe(BURN)
+  })
+  it('right: a tap shoots, a swipe down leaves dynamite, and nothing flies', () => {
+    const p = new Pilot()
+    p.down(2, 600, 100, 0, 800)
+    expect(p.next()).toBe(HOP)
+    p.move(2, 600, 125, 50)
+    expect(p.next()).toBe(LEAVE)
+    expect(steps(p, 60)).toBe(0)
   })
 })
 
@@ -167,10 +225,5 @@ describe('danger', () => {
     Object.assign(m, { x: other.x, y: other.y })
     m.step(0)
     expect(m.lost).toBeGreaterThan(0)
-  })
-  it('power runs out', () => {
-    const m = new Mine()
-    run(m, 0, (MINE.power + 1) * 60)
-    expect(m.over).toBe('power')
   })
 })

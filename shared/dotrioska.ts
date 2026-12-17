@@ -18,13 +18,18 @@ export const MINE = {
   // no faster up than the first, nor down than the second; each changes with the doll's gravity
   rise: 330,
   riseLess: 110,
-  fall: 90,
-  fallMore: 400,
+  fall: 200,
+  fallMore: 600,
   drift: 0.35, // steering in the air at no gravity; all of it from normal gravity on
-  spin: 5, // steps of holding before the pack lifts you off the ground: a tap only shoots
-  power: 360, // one a second...
-  cell: 90, // what a yellow square gives
-  flying: 1.1, // ...and this many more while flying, times the gravity
+  // the tank: seconds of flying at normal gravity; this part of it doesn't depend on the gravity
+  tank: 4,
+  even: 0.6,
+  refill: 1.5, // seconds of standing to fill an empty tank
+  cell: 0.5, // what a yellow square gives
+  // landing faster than this...
+  hard: 520, // ...leaves you dazed
+  fatal: 780, // ...costs a life
+  daze: 50, // steps without control
   sticks: 3, // dynamite; a lamp fills it up again
   fuse: 90, // steps
   breaks: 90, // how near the blast must be to a weak wall
@@ -40,7 +45,7 @@ export const MINE = {
 export const DOLLS = { light: 0.3, normal: 1, heavy: 1.6 }
 export type Doll = keyof typeof DOLLS
 
-// # rock, % weak wall, = bars, ~ lava, b bat, s lamp, p power, @ start, E the big shaft.
+// # rock, % weak wall, = bars, ~ lava, b bat, s lamp, p fuel, @ start, E the big shaft.
 // y and c are keys, Y and C their doors; g are bars that open when the y key is taken.
 // Four rows of four rooms. The way through: right along the top, down, left, up to the y key
 // (seen from above at the start), back to its door, down the far side, left to the c key, and back.
@@ -256,7 +261,7 @@ const BARS = '=g'
 
 export interface Place { x: number, y: number }
 export interface Bat { x: number, y: number, home: number }
-export type Event = 'zap' | 'hit' | 'leave' | 'blast' | 'lamp' | 'cell' | 'key' | 'door' | 'locked' | 'lost' | 'saved' | 'over'
+export type Event = 'zap' | 'hit' | 'leave' | 'blast' | 'lamp' | 'daze' | 'empty' | 'cell' | 'key' | 'door' | 'locked' | 'lost' | 'saved' | 'over'
 
 /** every place with this mark: the middle of its tile, at the bottom */
 const marks = (c: string): Place[] => MAP.flatMap((line, row) =>
@@ -272,12 +277,15 @@ export class Mine {
   face: -1 | 1 = 1
   ground = true
   flying = false
-  power = MINE.power
+  /** 0 to 1 */
+  fuel = 1
+  /** steps left of being dazed by a hard landing */
+  dazed = 0
   sticks = MINE.sticks
   lives = MINE.lives
   /** steps until you are back at the lamp */
   lost = 0
-  over: '' | 'shaft' | 'power' | 'lives' = ''
+  over: '' | 'shaft' | 'lives' = ''
   bombs: (Place & { at: number })[] = []
   /** blasts of this step */
   blasts: Place[] = []
@@ -295,9 +303,8 @@ export class Mine {
   beam = { x: 0, y: 0, to: 0, left: 0 }
   events: Event[] = []
   tiles = MAP.map(line => [...line])
-  private thumb = 0
   private leaving = 0
-  private used = false // this hold was a swipe down: it doesn't fly
+  private stale = false // flying since before you were lost: not until you start anew
   private hits = new Map<string, number>()
 
   constructor(public gravity = 1) {
@@ -330,12 +337,15 @@ export class Mine {
       if (--this.lost === 0) this.back()
       return
     }
+    if (this.dazed) {
+      this.dazed--
+      keys = 0
+    }
     this.move(keys)
+    if (this.lost || this.over) return
     if (keys & HOP) this.shoot()
     this.leave(keys)
     this.look()
-    this.power = Math.max(0, this.power - STEP * (1 + (this.flying ? MINE.flying * this.gravity : 0)))
-    if (!this.power && !this.over) this.end('power')
   }
 
   private move(keys: number) {
@@ -343,13 +353,13 @@ export class Mine {
     if (dir) this.face = dir as -1 | 1
     this.vx = approach(this.vx, dir * MINE.speed, MINE.accel * (this.ground ? 1 : Math.min(1, MINE.drift + (1 - MINE.drift) * this.gravity ** 2)) * STEP)
 
-    if (keys & LEAVE) this.used = true
-    if (keys & BURN) this.thumb++
-    else {
-      this.thumb = 0
-      this.used = false
-    }
-    this.flying = !this.used && this.thumb > (this.ground ? MINE.spin : 0)
+    if (!(keys & BURN)) this.stale = false
+    const had = this.fuel
+    this.flying = !!(keys & BURN) && !this.stale && had > 0
+    if (this.flying) {
+      this.fuel = Math.max(0, had - STEP / MINE.tank * (MINE.even + (1 - MINE.even) * this.gravity))
+      if (!this.fuel) this.events.push('empty')
+    } else if (this.ground) this.fuel = Math.min(1, had + STEP / MINE.refill)
     const pull = MINE.gravity * this.gravity
     this.vy = clamp(this.vy + (pull - (this.flying ? MINE.lift + (this.vy > 0 ? MINE.catch : 0) : 0)) * STEP, -(MINE.rise - MINE.riseLess * this.gravity), MINE.fall + MINE.fallMore * this.gravity)
 
@@ -365,8 +375,15 @@ export class Mine {
     if (!this.stuck(this.x, y)) this.y = y
     else {
       this.ground = this.vy > 0
+      const hit = this.vy
       this.y = this.vy > 0 ? Math.floor(y / TILE) * TILE : Math.ceil((y - SIZE) / TILE) * TILE + SIZE
       this.vy = 0
+      if (hit > MINE.fatal) this.lose()
+      else if (hit > MINE.hard) {
+        this.dazed = MINE.daze
+        this.vx = 0
+        this.events.push('daze')
+      }
     }
   }
 
@@ -445,9 +462,9 @@ export class Mine {
       this.events.push('lamp')
     }
     const cell = this.cells.findIndex(p => near(p, 34))
-    if (cell >= 0 && this.power < MINE.power - 5) {
+    if (cell >= 0 && this.fuel < 0.9) {
       this.cells.splice(cell, 1)
-      this.power = Math.min(MINE.power, this.power + MINE.cell)
+      this.fuel = Math.min(1, this.fuel + MINE.cell)
       this.events.push('cell')
     }
     const key = this.keys.findIndex(k => near(k, 34))
@@ -495,15 +512,16 @@ export class Mine {
 
   private back() {
     ({ x: this.x, y: this.y } = this.lamp ?? marks('@')[0]!)
-    this.vx = this.vy = this.thumb = this.leaving = 0
-    this.used = true // a thumb still down from before doesn't fly
+    this.vx = this.vy = this.dazed = this.leaving = 0
+    this.fuel = 1
+    this.stale = true
     this.ground = true
     this.face = 1
     this.bombs = []
     this.sticks = MINE.sticks
   }
 
-  private end(how: 'shaft' | 'power' | 'lives') {
+  private end(how: 'shaft' | 'lives') {
     this.over = how
     this.flying = false
     this.events.push(how === 'shaft' ? 'saved' : 'over')

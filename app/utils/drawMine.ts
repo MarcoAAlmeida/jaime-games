@@ -132,10 +132,15 @@ export function drawMine(c: CanvasRenderingContext2D, { mine, at, view, blasts }
     const blade = mine.flying ? [44, 28, 12, 28][t >> 1 & 3]! : 36
     box('#a1a1aa', x - 2, y - SIZE - 8, 4, 8)
     box('#e4e4e7', x - blade / 2, y - SIZE - 12, blade, 4)
-    box('#f97316', x - SIZE / 2, y - SIZE, SIZE, SIZE)
+    // blinks while falling fast enough to get hurt
+    const fast = mine.vy > MINE.hard && t % 8 < 4
+    box(fast ? (mine.vy > MINE.fatal ? '#ef4444' : '#fff') : '#f97316', x - SIZE / 2, y - SIZE, SIZE, SIZE)
     box('#431407', x - SIZE / 2, y - SIZE + 6, SIZE, 4) // helmet
     box('#fde047', x + mine.face * 12 - 4, y - SIZE + 4, 8, 8) // lamp
     box('#fff', x + mine.face * 6 - 3, y - 18, 6, 8) // eye
+    if (mine.dazed) {
+      for (let i = 0; i < 3; i++) box('#fde047', x + Math.cos(t / 8 + i * 2.1) * 22 - 3, y - SIZE - 16 + Math.sin(t / 8 + i * 2.1) * 6, 6, 6)
+    }
     if (mine.ground && Math.abs(mine.vx) > 20) box('#000', x - 4 + (t >> 2 & 1) * 8 - 4, y - 4, 8, 4) // steps
   } else {
     const age = mine.lost ? 1 - mine.lost / MINE.lost : 1

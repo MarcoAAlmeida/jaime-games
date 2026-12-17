@@ -8,6 +8,8 @@ useHead({ title: 'Dotrioska' })
 const surface = useTemplateRef('surface')
 const { next, thumbs } = useSwipes(surface, { pack: true, leave: true })
 const { muted, play, toggleMute } = useSounds<Event | 'fly' | 'tick'>({
+  daze: [{ hz: 200, to: 70, long: 0.15 }, { hz: 900, to: 700, at: 0.18, long: 0.08 }, { hz: 900, to: 700, at: 0.3, long: 0.08 }],
+  empty: [{ hz: 120, long: 0.05 }, { hz: 90, at: 0.08, long: 0.08 }],
   cell: [{ hz: 660, long: 0.06 }, { hz: 990, at: 0.06, long: 0.1 }],
   key: [{ hz: 784, long: 0.08 }, { hz: 988, at: 0.09, long: 0.08 }, { hz: 1319, at: 0.18, long: 0.2 }],
   door: [{ hz: 130, to: 260, long: 0.25 }, { hz: 523, at: 0.26, long: 0.12 }],
@@ -29,7 +31,7 @@ const CHOICES: { doll: Doll, name: string }[] = [
   { doll: 'normal', name: 'Normal' },
   { doll: 'heavy', name: 'Heavy' }
 ]
-const ENDS = { '': '', 'shaft': 'You found the big shaft!', 'power': 'Out of power', 'lives': 'Out of lives' }
+const ENDS = { '': '', 'shaft': 'You found the big shaft!', 'lives': 'Out of lives' }
 
 const canvas = useTemplateRef('canvas')
 let mine = new Mine()
@@ -47,15 +49,21 @@ function tell(text: string) {
   clearTimeout(told)
   told = setTimeout(() => (message.value = ''), 3000)
 }
-const shown = reactive({ power: 100, sticks: MINE.sticks, lives: MINE.lives, over: '' as Mine['over'], held: '' })
-const learned = reactive({ walk: false, fly: false, shoot: false, leave: false })
+const shown = reactive({ fuel: 100, sticks: MINE.sticks, lives: MINE.lives, over: '' as Mine['over'], held: '' })
+const learned = reactive({ walk: false, fly: false, stop: false, shoot: false, leave: false })
 /** near a weak wall: time to say how dynamite works */
 const wall = ref(false)
 const keyboard = ref(false)
+const moving = computed(() => {
+  const k = keyboard.value
+  if (!learned.walk) return k ? '← → to walk' : 'Swipe to walk'
+  if (!learned.fly) return k ? 'Hold ↑ to fly' : 'Press and hold to fly'
+  if (!learned.stop && !k) return 'Slide down to stop flying'
+  return ''
+})
 const hint = computed(() => {
   const k = keyboard.value
   if (wall.value && !learned.leave) return k ? 'Press ↓ to leave dynamite, then run!' : 'Swipe down to leave dynamite, then run!'
-  if (!learned.fly) return k ? 'Hold ↑ to fly' : 'Hold to fly'
   if (!learned.shoot) return k ? 'Space to shoot' : 'Tap to shoot'
   return ''
 })
@@ -71,7 +79,7 @@ function start(which: Doll) {
   playing.value = true
 }
 function show() {
-  shown.power = Math.ceil(mine.power / MINE.power * 100)
+  shown.fuel = Math.ceil(mine.fuel * 100)
   shown.sticks = mine.sticks
   shown.lives = mine.lives
   shown.over = mine.over
@@ -87,7 +95,10 @@ function tick() {
   if (Math.abs(mine.x - before.x) + Math.abs(mine.y - before.y) > 60) before = { x: mine.x, y: mine.y } // back at the lamp: no sliding there
   if (keys & (LEFT | RIGHT)) learned.walk = true
   if (mine.flying && mine.vy < -100) learned.fly = true
-  if (learned.fly && mine.events.includes('zap') && ++taps > 2) learned.shoot = true
+  if (mine.events.includes('zap') && ++taps > 1) learned.shoot = true
+  if (learned.fly && !mine.flying && thumbs.value.steer) learned.stop = true
+  if (mine.events.includes('daze')) tell('Ouch! Fly a little before you land.')
+  if (mine.events.includes('empty')) tell('Out of fuel. Stand still to fill up.')
   if (mine.events.includes('leave')) learned.leave = true
   const col = Math.floor(mine.x / 40)
   const row = Math.floor((mine.y - 4) / 40)
@@ -144,12 +155,13 @@ onBeforeUnmount(() => {
 
       <div ref="surface" class="absolute inset-0 touch-none" data-testid="surface" @contextmenu.prevent>
         <span v-if="thumbs.steer" class="thumb" :style="{ left: `${thumbs.steer.x}px`, top: `${thumbs.steer.y}px` }">
+          <UIcon v-if="thumbs.fly" name="i-lucide-fan" class="absolute -top-8 text-2xl animate-spin" />
           <UIcon v-if="thumbs.dir" :name="thumbs.dir < 0 ? 'i-lucide-chevron-left' : 'i-lucide-chevron-right'" />
         </span>
         <span v-if="thumbs.jump" class="thumb" :style="{ left: `${thumbs.jump.x}px`, top: `${thumbs.jump.y}px` }" />
         <template v-if="playing && !shown.over">
-          <p v-if="!learned.walk" class="hint left-[25%]" data-testid="hint-walk">
-            {{ keyboard ? '← → to walk' : 'Swipe to walk' }}
+          <p v-if="moving" class="hint left-[25%]" data-testid="hint-walk">
+            {{ moving }}
           </p>
           <p v-if="message" class="hint left-1/2 top-[70%]! text-yellow-300" role="status" data-testid="message">
             {{ message }}
@@ -161,10 +173,10 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="status" data-testid="status">
-        <span class="flex items-center gap-1.5" :aria-label="`Power ${shown.power}%`">
-          <UIcon name="i-lucide-zap" class="text-yellow-300" />
+        <span class="flex items-center gap-1.5" :aria-label="`Fuel ${shown.fuel}%`">
+          <UIcon name="i-lucide-fuel" class="text-yellow-300" />
           <span class="block w-28 h-3 border-2 border-white">
-            <span class="block h-full" :class="shown.power < 25 ? 'bg-red-500' : 'bg-yellow-300'" :style="{ width: `${shown.power}%` }" />
+            <span class="block h-full" :class="shown.fuel < 30 ? 'bg-red-500' : 'bg-yellow-300'" :style="{ width: `${shown.fuel}%` }" />
           </span>
         </span>
         <span class="flex items-center gap-1"><UIcon name="i-lucide-bomb" class="text-red-400" aria-label="Dynamite" />{{ shown.sticks }}</span>
@@ -178,7 +190,7 @@ onBeforeUnmount(() => {
             {{ shown.over ? ENDS[shown.over] : 'Dotrioska' }}
           </p>
           <p class="text-sm mt-1 mb-3">
-            {{ shown.over === 'shaft' ? `${shown.power}% of your power left.${deeper ? ' It leads to the next doll, where you are heavier.' : ' This was the heaviest doll.'}` : shown.over ? 'The big shaft is still down there.' : 'Find the big shaft to the next doll. Two doors are in the way, and their keys are somewhere in the mine.' }}
+            {{ shown.over === 'shaft' ? deeper ? 'It leads to the next doll, where you are heavier.' : 'This was the heaviest doll. Well done!' : shown.over ? 'The big shaft is still down there.' : 'Find the big shaft to the next doll. Two doors are in the way. Fuel runs out fast: land to fill up, but not too hard.' }}
           </p>
           <UButton v-if="deeper" size="lg" color="neutral" icon="i-lucide-chevrons-down" @pointerup="start(deeper.doll)" @click="start(deeper.doll)">
             Down to the next doll

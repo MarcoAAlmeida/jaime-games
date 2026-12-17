@@ -1,6 +1,7 @@
 import { LEFT, RIGHT } from '#shared/dots-chase'
 import { BURN } from '#shared/drop'
 import { BOOST, HOP, LEAVE } from '#shared/leaps'
+import { Pilot } from '#shared/pilot'
 import { Swipes } from '#shared/swipes'
 
 const SIDES: Record<string, number> = { ArrowLeft: LEFT, KeyA: LEFT, ArrowRight: RIGHT, KeyD: RIGHT }
@@ -12,28 +13,30 @@ const HIGH = 6 // steps a jump key must be held to make the jump a high one
  * Play with two thumbs and no buttons; see shared/swipes.ts. `surface` is the element that covers
  * the screen. On a keyboard: tap a jump key for a hop, hold it for a high jump. `thumbs` says where
  * to draw each thumb's trace. With `rocket`, Space brakes and Up or W kicks (BOOST) at once;
- * with `leave`, Down or S is the swipe down. With `pack`, Up or W is the thumb held down, and Space a tap.
+ * with `leave`, Down or S is the swipe down. With `pack`, the left thumb flies too: see
+ * shared/pilot.ts; Up or W flies, and Space is a tap.
  */
 export function useSwipes(surface: Readonly<Ref<HTMLElement | null>>, { rocket = false, leave = false, pack = false } = {}) {
   const holds: Record<string, number> = rocket ? { ...SIDES, ...BRAKES } : pack ? { ...SIDES, ArrowUp: BURN, KeyW: BURN } : SIDES
   const leaves = leave ? ['ArrowDown', 'KeyS'] : []
   let leaving = false
   const jumps = rocket ? ['ArrowUp', 'KeyW'] : pack ? ['Space'] : JUMPS
-  const swipes = new Swipes()
+  const swipes = pack ? new Pilot() : new Swipes()
   const keyboard = new Set<string>()
   let pressed = 0 // steps since a jump key went down, or 0
-  const thumbs = shallowRef<{ steer: { x: number, y: number } | null, jump: { x: number, y: number, on: boolean } | null, dir: number }>({ steer: null, jump: null, dir: 0 })
+  const thumbs = shallowRef<{ steer: { x: number, y: number } | null, jump: { x: number, y: number, on: boolean } | null, dir: number, fly: boolean }>({ steer: null, jump: null, dir: 0, fly: false })
 
   const show = () => {
     const { steer, jump, dir } = swipes
-    thumbs.value = { steer: steer && { x: steer.x, y: steer.y }, jump: jump && { x: jump.x, y: jump.y, on: jump.on }, dir }
+    thumbs.value = { steer: steer && { x: steer.x, y: steer.y }, jump: jump && { x: jump.x, y: jump.y, on: jump.on }, dir, fly: swipes instanceof Pilot && swipes.fly }
   }
 
   /** the signals for the next step; call once per step */
   const next = () => {
     let all = swipes.next()
+    if (pack && !!(all & BURN) !== thumbs.value.fly) show()
     for (const code of keyboard) all |= holds[code]!
-    if (swipes.jump) all |= BURN
+    if (swipes.jump && !pack) all |= BURN
     if (leaving) all |= LEAVE
     leaving = false
     if (pressed) {
