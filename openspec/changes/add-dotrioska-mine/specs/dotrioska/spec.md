@@ -27,13 +27,25 @@ dynamite on the ground on a swipe down.
 
 ### Requirement: Lives, Lamps and the End
 Lava, bats and blasts SHALL cost a life and bring the square back to the
-last lamp it passed. A run SHALL end when the dot is found, or when lives
-or power run out.
+last lamp it touched. A run SHALL end when the big shaft is reached, or
+when lives or power run out.
 
 #### Scenario: Touching lava
 - **WHEN** the square touches lava with lives left
 - **THEN** it is back at the last lamp with full dynamite
 
-#### Scenario: Finding the dot
-- **WHEN** the square reaches the lost dot
-- **THEN** the run ends and shows how much power was left
+#### Scenario: The big shaft
+- **WHEN** the square drops into the big shaft
+- **THEN** the run ends, shows how much power was left, and offers the next, heavier doll
+
+### Requirement: Keys, Doors and Bars
+The system SHALL keep each door shut until its key was found. Bars SHALL
+show what is behind them without letting the square through.
+
+#### Scenario: A locked door
+- **WHEN** the square stands at a door without its key
+- **THEN** the door stays shut and the game says which key it needs
+
+#### Scenario: The yellow key
+- **WHEN** the square takes the yellow key
+- **THEN** the yellow bars open, a short way back to the yellow door

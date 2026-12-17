@@ -7,15 +7,18 @@ the part on foot first, on its own.
 
 ## What Changes
 
-- **Dotrioska** at `/dotrioska`: one mine, one player, phone sideways.
+- **Dotrioska** at `/dotrioska`: one big mine of 16 connected rooms, one
+  player, phone sideways. Small shafts and paths back, with the key in sight
+  behind bars long before it can be reached (think Prince of Persia).
 - The square walks, flies with a pack, shoots a short laser and leaves
   dynamite that opens weak walls. Lava and bats cost a life. Power runs
-  out, faster while flying. A lost dot waits at the end.
+  out, faster while flying. Two keys open two doors on the way to the big
+  shaft, which leads to the next, heavier doll.
 - **Gravity is one number**, and the player picks it for now: light, normal
   or heavy.
 
-**Not in scope, next:** the dive in portrait between mines, more mines, the
-circle with its own characteristics, two players, darkness, the games list.
+**Not in scope, next:** the dive in portrait between mines, more mines (perhaps
+generated), the circle with its own characteristics, two players, darkness, the games list.
 One Dot Drop and the other games stay as they are.
 
 ## Capabilities

@@ -1,32 +1,38 @@
 // Draws Dotrioska's mine on a small canvas that is then enlarged, like the other dot games.
 // Only reads; never changes the game.
-import { LENGTH, type Mine, MINE, SEEN, SIZE, TILE } from '#shared/dotrioska'
+import { HEIGHT, LENGTH, type Mine, MINE, SEEN, SIZE, TILE } from '#shared/dotrioska'
 
 export interface MineScene {
   mine: Mine
   /** where the square is between two steps */
   at: Place
-  /** left edge of the view */
-  left: number
+  /** top left corner of the view */
+  view: Place
   /** recent blasts; age from 0 to 1 */
   blasts: { x: number, y: number, age: number }[]
 }
 const even = (n: number) => Math.round(n / 2) * 2
-/** the view keeps you in the middle, and stops at both ends */
-export const viewFrom = (x: number) => Math.min(LENGTH - SEEN.width, Math.max(0, x - SEEN.width / 2))
+/** a key and its door have the same colour */
+export const KEYS: Record<string, string> = { Y: '#fde047', C: '#22d3ee' }
+/** the view keeps you in the middle, and stops at the edges of the mine */
+export const viewOf = ({ x, y }: Place): Place => ({
+  x: Math.min(LENGTH - SEEN.width, Math.max(0, x - SEEN.width / 2)),
+  y: Math.min(HEIGHT - SEEN.height, Math.max(0, y - SIZE / 2 - SEEN.height / 2))
+})
 
-export function drawMine(c: CanvasRenderingContext2D, { mine, at, left: from, blasts }: MineScene) {
+export function drawMine(c: CanvasRenderingContext2D, { mine, at, view, blasts }: MineScene) {
   c.setTransform(0.5, 0, 0, 0.5, 0, 0)
   c.fillStyle = '#000'
   c.fillRect(0, 0, SEEN.width, SEEN.height)
-  const left = even(from)
+  const left = even(view.x)
+  const top = even(view.y)
   const t = mine.t
   const box = (color: string, x: number, y: number, w: number, h: number) => {
     c.fillStyle = color
-    c.fillRect(even(x) - left, even(y), even(w), even(h))
+    c.fillRect(even(x) - left, even(y) - top, even(w), even(h))
   }
 
-  for (let row = 0; row < mine.tiles.length; row++) {
+  for (let row = Math.floor(top / TILE); row * TILE < top + SEEN.height; row++) {
     for (let col = Math.floor(left / TILE); col * TILE < left + SEEN.width; col++) {
       const x = col * TILE
       const y = row * TILE
@@ -40,7 +46,7 @@ export function drawMine(c: CanvasRenderingContext2D, { mine, at, left: from, bl
           box('#a855f7', x, y, TILE, 8)
           for (const dx of [4, 24]) box('#fde047', x + dx, y + 2, 8, 4)
         }
-        if (row < 9 && open(0, 1)) box('#6d28d9', x, y + TILE - 6, TILE, 6)
+        if (open(0, 1)) box('#6d28d9', x, y + TILE - 6, TILE, 6)
         if (open(-1, 0) && col > 0) box('#6d28d9', x, y, 6, TILE)
         if (open(1, 0)) box('#6d28d9', x + TILE - 6, y, 6, TILE)
       } else if (kind === '%') {
@@ -49,6 +55,30 @@ export function drawMine(c: CanvasRenderingContext2D, { mine, at, left: from, bl
           box('#d4d4d8', x + (i % 2 ? 0 : 2), y + i * 10 + 1, i % 2 ? 16 : 24, 8)
           box('#a1a1aa', x + (i % 2 ? 20 : 30), y + i * 10 + 1, i % 2 ? 18 : 8, 8)
         }
+      } else if (kind === '=' || kind === 'g') {
+        // bars: you see what is behind them
+        const color = kind === 'g' ? '#ca8a04' : '#52525b'
+        const flat = '=g'.includes(mine.tile(col - 1, row)) && '=g'.includes(mine.tile(col + 1, row))
+        for (const d of [4, 18, 32]) box(color, x + d, y, 4, TILE)
+        if (flat || kind === 'g') box(color, x, y + 18, TILE, 4)
+      } else if (kind === 'Y' || kind === 'C') {
+        box(KEYS[kind]!, x + 4, y, 32, TILE)
+        box('#000', x + 8, y + 4, 24, TILE - 8)
+        box(KEYS[kind]!, x + 16, y + 12, 8, 8)
+        box(KEYS[kind]!, x + 18, y + 20, 4, 8)
+      } else if (kind === 'E') {
+        // the big shaft: arrows falling away
+        const fall = (t * 1.2 + row * TILE) % TILE
+        c.save()
+        c.beginPath()
+        c.rect(x - left, y - top, TILE, TILE)
+        c.clip()
+        for (const d of [fall - TILE, fall]) {
+          box('#22c55e', x + 8, y + d + 8, 8, 6)
+          box('#22c55e', x + 16, y + d + 14, 8, 6)
+          box('#22c55e', x + 24, y + d + 8, 8, 6)
+        }
+        c.restore()
       } else if (kind === '~') {
         box('#dc2626', x, y + 12, TILE, TILE - 12)
         for (let i = 0; i < TILE; i += 10) {
@@ -60,19 +90,18 @@ export function drawMine(c: CanvasRenderingContext2D, { mine, at, left: from, bl
     }
   }
 
-  mine.lamps.forEach((s, i) => {
-    const on = i < mine.lit
+  for (const s of mine.lamps) {
+    const on = s === mine.lamp
     box('#71717a', s.x - 2, s.y - 36, 4, 36)
     box(on ? '#fde047' : '#3f3f46', s.x - 8, s.y - 48, 16, 14)
     if (on) box('#fff', s.x - 4, s.y - 44, 8, 6)
-  })
+  }
 
-  // the lost dot, waving until you come
-  if (mine.over !== 'saved') {
-    const y = mine.dot.y - 4 - Math.abs(Math.sin(t / 14)) * 10
-    disc(c, mine.dot.x - left, y - 12, 12, '#22d3ee')
-    box('#000', mine.dot.x - 6, y - 16, 4, 6)
-    box('#000', mine.dot.x + 2, y - 16, 4, 6)
+  for (const p of mine.cells) drawCell(c, p.x - left, p.y - 18 - top, t)
+  for (const k of mine.keys) {
+    const y = k.y - 20 + Math.sin(t / 16) * 4
+    key(box, KEYS[k.opens]!, k.x, y)
+    if (t % 90 < 8) box('#fff', k.x + 10, y - 12, 4, 4)
   }
 
   for (const b of mine.bats) {
@@ -125,11 +154,11 @@ export function drawMine(c: CanvasRenderingContext2D, { mine, at, left: from, bl
   }
 }
 
-/** a circle of big pixels */
-function disc(c: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
-  c.fillStyle = color
-  for (let dy = -r; dy < r; dy += 2) {
-    const half = even(Math.sqrt(r * r - (dy + 1) ** 2))
-    c.fillRect(even(x) - half, even(y) + dy, half * 2, 2)
-  }
+type Box = (color: string, x: number, y: number, w: number, h: number) => void
+function key(box: Box, color: string, x: number, y: number) {
+  box(color, x - 14, y - 8, 16, 16)
+  box('#000', x - 10, y - 4, 8, 8)
+  box(color, x + 2, y - 2, 14, 4)
+  box(color, x + 6, y + 2, 4, 6)
+  box(color, x + 12, y + 2, 4, 6)
 }

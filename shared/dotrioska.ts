@@ -1,4 +1,4 @@
-// Dotrioska, the mine: walk, hover, shoot and blow up walls on the way to a lost dot.
+// Dotrioska, the mine: walk, hover, shoot, blow up walls and find keys on the way to the big shaft.
 // One mine for now. `gravity` is the one number that changes from doll to doll.
 // y grows downwards; a body's y is its bottom, its x the middle. One call of `step` is 1/60 s.
 import { LEFT, RIGHT, STEP } from './dots-chase'
@@ -13,7 +13,8 @@ export const MINE = {
   speed: 210,
   accel: 1800,
   gravity: 900, // times the doll's own
-  lift: 1650, // the pack, against it
+  lift: 1650, // the pack, against it...
+  catch: 1500, // ...and this much more while you are falling
   // no faster up than the first, nor down than the second; each changes with the doll's gravity
   rise: 330,
   riseLess: 110,
@@ -21,7 +22,8 @@ export const MINE = {
   fallMore: 400,
   drift: 0.35, // steering in the air at no gravity; all of it from normal gravity on
   spin: 5, // steps of holding before the pack lifts you off the ground: a tap only shoots
-  power: 100, // one a second...
+  power: 360, // one a second...
+  cell: 90, // what a yellow square gives
   flying: 1.1, // ...and this many more while flying, times the gravity
   sticks: 3, // dynamite; a lamp fills it up again
   fuse: 90, // steps
@@ -31,76 +33,230 @@ export const MINE = {
   laser: 170, // how far
   beam: 7, // steps it shows
   hits: 12, // shots that bring down a weak wall, for whoever is out of dynamite
-  lives: 4,
+  lives: 5,
   lost: 50, // steps before you are back at the lamp
   bob: 50 // how far a bat flies up and down
 }
 export const DOLLS = { light: 0.3, normal: 1, heavy: 1.6 }
 export type Doll = keyof typeof DOLLS
 
-// # rock, % weak wall, ~ lava, b bat, s lamp, @ start, D the lost dot. Five screens side by side.
-const SCREENS = [[
-  '####################',
-  '#...................',
-  '#...................',
-  '#...................',
-  '#.........##........',
-  '#.........##........',
-  '#.........##......##',
-  '#.@.......##......##',
-  '####################',
-  '####################'
-], [
-  '####################',
-  '####################',
-  '.........##.........',
-  '.........##.........',
-  '..............b.....',
-  '.s..................',
-  '####.............###',
-  '####~~~~~###~~~~~###',
-  '####################',
-  '####################'
-], [
-  '####################',
-  '####################',
-  '........%%........##',
-  '........%%........##',
-  '........%%........##',
-  '.s......%%........##',
-  '#############%%%####',
-  '############........',
-  '############........',
-  '####################'
-], [
-  '####################',
-  '#####...............',
-  '#####...............',
-  '#####......b........',
-  '#####...........####',
-  '#####....##...b.####',
-  '#####....##.....####',
-  '.........##.....####',
-  '.s.......##.....####',
-  '#######~~##~~~~~####'
-], [
-  '####################',
-  '.............%%....#',
-  '.............%%....#',
-  '.s...........%%....#',
-  '#####........%%....#',
-  '#####....b...%%....#',
-  '#####........%%....#',
-  '#####........%%....#',
-  '#####..#.....%%..D.#',
-  '#####~~#############'
-]]
-export const MAP = SCREENS[0]!.map((_, row) => SCREENS.map(s => s[row]).join(''))
+// # rock, % weak wall, = bars, ~ lava, b bat, s lamp, p power, @ start, E the big shaft.
+// y and c are keys, Y and C their doors; g are bars that open when the y key is taken.
+// Four rows of four rooms. The way through: right along the top, down, left, up to the y key
+// (seen from above at the start), back to its door, down the far side, left to the c key, and back.
+const ROOMS = [
+  [
+    [
+      '####################',
+      '#...................',
+      '#...................',
+      '#...................',
+      '#.........##........',
+      '#.........##........',
+      '#.........##......##',
+      '#.@.......##......##',
+      '####################',
+      '####################'
+    ],
+    [
+      '####################',
+      '......##............',
+      '......##............',
+      '......##......b.....',
+      '......##............',
+      '.s..................',
+      '###............#####',
+      '####~~~......#######',
+      '#######======#######',
+      '#######======#######'
+    ],
+    [
+      '####################',
+      '..................##',
+      '..................##',
+      '..................##',
+      '..................Y.',
+      '.s...##...........Y.',
+      '########...#########',
+      '########...#########',
+      '########...#########',
+      '########...#########'
+    ],
+    [
+      '####################',
+      '####################',
+      '#####..............#',
+      '#####..............#',
+      '..........b........#',
+      '.s.................#',
+      '#######............#',
+      '#########..........#',
+      '#########~~~~#...###',
+      '##############...###'
+    ]
+  ],
+  [
+    [
+      '####################',
+      '#..................#',
+      '#....b.............#',
+      '#...................',
+      '#.p.................',
+      '######...###########',
+      '######...###########',
+      '##.......###########',
+      '##.......###########',
+      '##...###############'
+    ],
+    [
+      '#######......#######',
+      '#........y.........#',
+      '#......#####.......#',
+      '....................',
+      '....................',
+      '######~~~~~~########',
+      '####################',
+      '####################',
+      '####################',
+      '####################'
+    ],
+    [
+      '########...#########',
+      '###..............###',
+      '###..............###',
+      'gg...............###',
+      'gg..s............###',
+      '##############...###',
+      '##############...###',
+      '######...........###',
+      '######.....b.....###',
+      '######...###########'
+    ],
+    [
+      '##############...###',
+      '####...............#',
+      '####.p.............#',
+      '####...#############',
+      '####...#############',
+      '####...............#',
+      '####......b........#',
+      '#############......#',
+      '####........s......#',
+      '####...#############'
+    ]
+  ],
+  [
+    [
+      '##...###############',
+      '#..................#',
+      '#..................#',
+      '#....#########.....#',
+      '#....#########.....#',
+      '#..................#',
+      '#...................',
+      '#.s.................',
+      '#####~~~~~~~########',
+      '####################'
+    ],
+    [
+      '####################',
+      '#.......%%.........#',
+      '#.......%%..........',
+      '#.......%%.......s..',
+      '#.......%%....######',
+      '#.......%%..b.######',
+      '........%%....######',
+      '........%%....######',
+      '############~~######',
+      '####################'
+    ],
+    [
+      '######...###########',
+      '#..................#',
+      '..................##',
+      '..................==',
+      '##########......####',
+      '##########......####',
+      '##########.b....####',
+      '##########....p.####',
+      '####################',
+      '####################'
+    ],
+    [
+      '####...#############',
+      '####...............#',
+      '####...............#',
+      '=..................#',
+      '#..................#',
+      '#..........b.......#',
+      '###~~~~#...........#',
+      '############.......#',
+      '############......s#',
+      '############%%%#####'
+    ]
+  ],
+  [
+    [
+      '####################',
+      '#..................#',
+      '#...................',
+      '#................s..',
+      '#...################',
+      '#...################',
+      '#......%%..........#',
+      '#......%%...b......#',
+      '#......%%........c.#',
+      '####~~##############'
+    ],
+    [
+      '####################',
+      '#..................#',
+      '...................#',
+      '...................#',
+      '######....#....b...#',
+      '######.p..#........#',
+      '##########..........',
+      '##########..........',
+      '##########~~~~~~####',
+      '####################'
+    ],
+    [
+      '####################',
+      '####................',
+      '####................',
+      '####...#############',
+      '####...#############',
+      '####......b....#####',
+      '....................',
+      '.................s..',
+      '######~~~~##########',
+      '####################'
+    ],
+    [
+      '############%%%#####',
+      '...................#',
+      '...................#',
+      '######==========####',
+      '#####..............#',
+      '#####..............#',
+      '.C.................#',
+      '.C.................#',
+      '###########EEE######',
+      '###########EEE######'
+    ]
+  ]
+]
+export const MAP = ROOMS.flatMap(line => line[0]!.map((_, row) => line.map(room => room[row]).join('')))
 export const LENGTH = MAP[0]!.length * TILE
+export const HEIGHT = MAP.length * TILE
+
+const SOLID = '#%=gYC'
+/** what a shot goes through, though you can't */
+const BARS = '=g'
 
 export interface Place { x: number, y: number }
 export interface Bat { x: number, y: number, home: number }
-export type Event = 'zap' | 'hit' | 'leave' | 'blast' | 'lamp' | 'lost' | 'saved' | 'over'
+export type Event = 'zap' | 'hit' | 'leave' | 'blast' | 'lamp' | 'cell' | 'key' | 'door' | 'locked' | 'lost' | 'saved' | 'over'
 
 /** every place with this mark: the middle of its tile, at the bottom */
 const marks = (c: string): Place[] => MAP.flatMap((line, row) =>
@@ -121,20 +277,25 @@ export class Mine {
   lives = MINE.lives
   /** steps until you are back at the lamp */
   lost = 0
-  over: '' | 'saved' | 'power' | 'lives' = ''
+  over: '' | 'shaft' | 'power' | 'lives' = ''
   bombs: (Place & { at: number })[] = []
   /** blasts of this step */
   blasts: Place[] = []
   bats: Bat[] = marks('b').map(b => ({ x: b.x, y: b.y, home: b.y }))
-  lamps = marks('s').sort((a, b) => a.x - b.x)
-  /** lamps reached, the last one is where you come back */
-  lit = 0
-  dot = marks('D')[0]!
+  lamps = marks('s')
+  /** the lamp you touched last: where you come back */
+  lamp: Place | null = null
+  cells = marks('p')
+  keys = [...marks('y').map(k => ({ ...k, opens: 'Y' })), ...marks('c').map(k => ({ ...k, opens: 'C' }))]
+  /** doors you can open */
+  held: string[] = []
+  /** the door you are at and can't open */
+  locked = ''
   /** the last shot: where it started and ended, and steps it still shows */
   beam = { x: 0, y: 0, to: 0, left: 0 }
   events: Event[] = []
   tiles = MAP.map(line => [...line])
-  private held = 0
+  private thumb = 0
   private leaving = 0
   private used = false // this hold was a swipe down: it doesn't fly
   private hits = new Map<string, number>()
@@ -148,7 +309,7 @@ export class Mine {
   }
 
   private solid(x: number, y: number) {
-    return '#%'.includes(this.tile(Math.floor(x / TILE), Math.floor(y / TILE)))
+    return SOLID.includes(this.tile(Math.floor(x / TILE), Math.floor(y / TILE)))
   }
 
   /** would the square, standing here, be inside a wall? */
@@ -183,14 +344,14 @@ export class Mine {
     this.vx = approach(this.vx, dir * MINE.speed, MINE.accel * (this.ground ? 1 : Math.min(1, MINE.drift + (1 - MINE.drift) * this.gravity ** 2)) * STEP)
 
     if (keys & LEAVE) this.used = true
-    if (keys & BURN) this.held++
+    if (keys & BURN) this.thumb++
     else {
-      this.held = 0
+      this.thumb = 0
       this.used = false
     }
-    this.flying = !this.used && this.held > (this.ground ? MINE.spin : 0)
+    this.flying = !this.used && this.thumb > (this.ground ? MINE.spin : 0)
     const pull = MINE.gravity * this.gravity
-    this.vy = clamp(this.vy + (pull - (this.flying ? MINE.lift : 0)) * STEP, -(MINE.rise - MINE.riseLess * this.gravity), MINE.fall + MINE.fallMore * this.gravity)
+    this.vy = clamp(this.vy + (pull - (this.flying ? MINE.lift + (this.vy > 0 ? MINE.catch : 0) : 0)) * STEP, -(MINE.rise - MINE.riseLess * this.gravity), MINE.fall + MINE.fallMore * this.gravity)
 
     const x = this.x + this.vx * STEP
     if (!this.stuck(x, this.y)) this.x = x
@@ -233,7 +394,7 @@ export class Mine {
         }
         break
       }
-      if (this.solid(to, y)) break
+      if (this.solid(to, y) && !BARS.includes(this.tile(col, row))) break
     }
     this.beam = { x: from, y, to, left: MINE.beam }
   }
@@ -248,11 +409,11 @@ export class Mine {
     this.events.push('leave')
   }
 
-  /** a weak wall goes as a whole */
-  private open(col: number, row: number) {
-    if (this.tile(col, row) !== '%') return
+  /** a weak wall, a door or a gate goes as a whole */
+  private open(col: number, row: number, kind = '%') {
+    if (this.tile(col, row) !== kind) return
     this.tiles[row]![col] = '.'
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) this.open(col + dx, row + dy)
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) this.open(col + dx, row + dy, kind)
   }
 
   private burst() {
@@ -264,11 +425,11 @@ export class Mine {
       this.blasts.push({ x, y })
       this.events.push('blast')
       // measured to the nearest point of each tile
-      this.tiles.forEach((line, row) => line.forEach((_, col) => {
+      this.each((col, row) => {
         const dx = x - clamp(x, col * TILE, (col + 1) * TILE)
         const dy = y - clamp(y, row * TILE, (row + 1) * TILE)
         if (Math.hypot(dx, dy) < MINE.breaks) this.open(col, row)
-      }))
+      })
       this.bats = this.bats.filter(b => Math.hypot(b.x - x, b.y - TILE / 2 - y) > MINE.deadly)
       if (!this.lost && Math.hypot(this.x - x, this.y - SIZE / 2 - y) < MINE.deadly) this.lose()
     }
@@ -277,16 +438,51 @@ export class Mine {
   /** what you touch */
   private look() {
     const near = (p: Place, d: number) => Math.hypot(p.x - this.x, p.y - TILE / 2 - this.y + SIZE / 2) < d
-    const next = this.lamps[this.lit]
-    if (next && this.x >= next.x) {
-      this.lit++
+    const lamp = this.lamps.find(s => near(s, 34))
+    if (lamp && (lamp !== this.lamp || this.sticks < MINE.sticks)) {
+      this.lamp = lamp
       this.sticks = MINE.sticks
       this.events.push('lamp')
     }
-    if (near(this.dot, 34)) return this.end('saved')
+    const cell = this.cells.findIndex(p => near(p, 34))
+    if (cell >= 0 && this.power < MINE.power - 5) {
+      this.cells.splice(cell, 1)
+      this.power = Math.min(MINE.power, this.power + MINE.cell)
+      this.events.push('cell')
+    }
+    const key = this.keys.findIndex(k => near(k, 34))
+    if (key >= 0) {
+      this.held.push(this.keys.splice(key, 1)[0]!.opens)
+      this.events.push('key')
+      if (this.held.includes('Y')) this.each((col, row) => this.open(col, row, 'g'))
+    }
+    this.doors()
+    if (this.tile(Math.floor(this.x / TILE), Math.floor((this.y - 4) / TILE)) === 'E') return this.end('shaft')
     const a = SIZE / 2 - 4
     const burning = [this.x - a, this.x + a].some(x => this.tile(Math.floor(x / TILE), Math.floor((this.y - 8) / TILE)) === '~')
     if (!this.lost && (burning || this.bats.some(b => near(b, 28)))) this.lose()
+  }
+
+  private each(look: (col: number, row: number) => void) {
+    this.tiles.forEach((line, row) => line.forEach((_, col) => look(col, row)))
+  }
+
+  /** a door opens when you stand against it with its key */
+  private doors() {
+    const row = Math.floor((this.y - SIZE / 2) / TILE)
+    const at = [-1, 1].map(side => Math.floor((this.x + side * (SIZE / 2 + 3)) / TILE)).find(col => 'YC'.includes(this.tile(col, row)))
+    if (at === undefined) {
+      this.locked = ''
+      return
+    }
+    const door = this.tile(at, row)
+    if (this.held.includes(door)) {
+      this.open(at, row, door)
+      this.events.push('door')
+    } else if (!this.locked) {
+      this.locked = door
+      this.events.push('locked')
+    }
   }
 
   private lose() {
@@ -298,8 +494,8 @@ export class Mine {
   }
 
   private back() {
-    ({ x: this.x, y: this.y } = this.lamps[this.lit - 1] ?? marks('@')[0]!)
-    this.vx = this.vy = this.held = this.leaving = 0
+    ({ x: this.x, y: this.y } = this.lamp ?? marks('@')[0]!)
+    this.vx = this.vy = this.thumb = this.leaving = 0
     this.used = true // a thumb still down from before doesn't fly
     this.ground = true
     this.face = 1
@@ -307,9 +503,9 @@ export class Mine {
     this.sticks = MINE.sticks
   }
 
-  private end(how: 'saved' | 'power' | 'lives') {
+  private end(how: 'shaft' | 'power' | 'lives') {
     this.over = how
     this.flying = false
-    this.events.push(how === 'saved' ? 'saved' : 'over')
+    this.events.push(how === 'shaft' ? 'saved' : 'over')
   }
 }

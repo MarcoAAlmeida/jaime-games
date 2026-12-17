@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Dotrioska: one mine, one player, on this device only. The rules are in shared/dotrioska.ts.
+// Dotrioska: one big mine, one player, on this device only. The rules are in shared/dotrioska.ts.
 import { LEFT, RIGHT, STEP } from '#shared/dots-chase'
 import { type Doll, DOLLS, type Event, Mine, MINE, SEEN } from '#shared/dotrioska'
 
@@ -8,6 +8,10 @@ useHead({ title: 'Dotrioska', meta: [{ name: 'robots', content: 'noindex' }] })
 const surface = useTemplateRef('surface')
 const { next, thumbs } = useSwipes(surface, { pack: true, leave: true })
 const { muted, play, toggleMute } = useSounds<Event | 'fly' | 'tick'>({
+  cell: [{ hz: 660, long: 0.06 }, { hz: 990, at: 0.06, long: 0.1 }],
+  key: [{ hz: 784, long: 0.08 }, { hz: 988, at: 0.09, long: 0.08 }, { hz: 1319, at: 0.18, long: 0.2 }],
+  door: [{ hz: 130, to: 260, long: 0.25 }, { hz: 523, at: 0.26, long: 0.12 }],
+  locked: [{ hz: 140, long: 0.07 }, { hz: 110, at: 0.1, long: 0.1 }],
   zap: [{ hz: 1400, to: 500, long: 0.07 }],
   hit: [{ hz: 500, to: 900, long: 0.06 }, { hz: 300, to: 80, at: 0.06, long: 0.12 }],
   leave: [{ hz: 440, to: 220, long: 0.1 }],
@@ -25,14 +29,25 @@ const CHOICES: { doll: Doll, name: string }[] = [
   { doll: 'normal', name: 'Normal' },
   { doll: 'heavy', name: 'Heavy' }
 ]
-const ENDS = { '': '', 'saved': 'You found the lost dot!', 'power': 'Out of power', 'lives': 'Out of lives' }
+const ENDS = { '': '', 'shaft': 'You found the big shaft!', 'power': 'Out of power', 'lives': 'Out of lives' }
 
 const canvas = useTemplateRef('canvas')
 let mine = new Mine()
 let before: Place = { x: mine.x, y: mine.y }
 let blasts: { x: number, y: number, age: number }[] = []
 const playing = ref(false)
-const shown = reactive({ power: 100, sticks: MINE.sticks, lives: MINE.lives, over: '' as Mine['over'] })
+/** which doll this is, and the one a shaft leads to: heavier, until the last */
+const doll = ref(0)
+const deeper = computed(() => shown.over === 'shaft' ? CHOICES[doll.value + 1] : undefined)
+/** a few words in the middle */
+const message = ref('')
+let told: ReturnType<typeof setTimeout> | undefined
+function tell(text: string) {
+  message.value = text
+  clearTimeout(told)
+  told = setTimeout(() => (message.value = ''), 3000)
+}
+const shown = reactive({ power: 100, sticks: MINE.sticks, lives: MINE.lives, over: '' as Mine['over'], held: '' })
 const learned = reactive({ walk: false, fly: false, shoot: false, leave: false })
 /** near a weak wall: time to say how dynamite works */
 const wall = ref(false)
@@ -45,8 +60,9 @@ const hint = computed(() => {
   return ''
 })
 
-function start(doll: Doll) {
-  mine = new Mine(DOLLS[doll])
+function start(which: Doll) {
+  doll.value = CHOICES.findIndex(c => c.doll === which)
+  mine = new Mine(DOLLS[which])
   before = { x: mine.x, y: mine.y }
   blasts = []
   show()
@@ -57,6 +73,7 @@ function show() {
   shown.sticks = mine.sticks
   shown.lives = mine.lives
   shown.over = mine.over
+  shown.held = mine.held.join('')
 }
 
 let taps = 0
@@ -65,15 +82,17 @@ function tick() {
   if (!playing.value) return
   before = { x: mine.x, y: mine.y }
   mine.step(keys)
-  if (Math.abs(mine.x - before.x) > 60) before = { x: mine.x, y: mine.y } // back at the lamp: no sliding there
+  if (Math.abs(mine.x - before.x) + Math.abs(mine.y - before.y) > 60) before = { x: mine.x, y: mine.y } // back at the lamp: no sliding there
   if (keys & (LEFT | RIGHT)) learned.walk = true
-  if (mine.flying && mine.y < 250) learned.fly = true
+  if (mine.flying && mine.vy < -100) learned.fly = true
   if (learned.fly && mine.events.includes('zap') && ++taps > 2) learned.shoot = true
   if (mine.events.includes('leave')) learned.leave = true
   const col = Math.floor(mine.x / 40)
   const row = Math.floor((mine.y - 4) / 40)
-  wall.value = [1, 2, 3].some(d => mine.tile(col + d, row) === '%')
+  wall.value = mine.tile(col, row + 1) === '%' || [-3, -2, -1, 1, 2, 3].some(d => mine.tile(col + d, row) === '%')
   for (const e of mine.events) play(e)
+  if (mine.events.includes('locked')) tell(`Locked. It needs the ${mine.locked === 'Y' ? 'yellow' : 'blue'} key.`)
+  if (mine.events.includes('key')) tell(mine.held.length === 1 ? 'The yellow key! Some bars opened.' : 'The blue key!')
   if (mine.flying && mine.t % 5 === 0) play('fly')
   if (mine.bombs.length && mine.t % 15 === 0) play('tick')
   blasts.push(...mine.blasts.map(b => ({ ...b, age: 0 })))
@@ -98,7 +117,7 @@ function loop(now: number) {
   const part = mine.over || mine.lost ? 1 : owed / STEP
   const at = { x: before.x + (mine.x - before.x) * part, y: before.y + (mine.y - before.y) * part }
   const c = canvas.value?.getContext('2d')
-  if (c) drawMine(c, { mine, at, left: viewFrom(at.x), blasts })
+  if (c) drawMine(c, { mine, at, view: viewOf(at), blasts })
 }
 
 onMounted(() => {
@@ -108,7 +127,10 @@ onMounted(() => {
   frame = requestAnimationFrame(loop)
   ;(globalThis as unknown as { __game: unknown }).__game = { get mine() { return mine } } // for tests
 })
-onBeforeUnmount(() => cancelAnimationFrame(frame))
+onBeforeUnmount(() => {
+  cancelAnimationFrame(frame)
+  clearTimeout(told)
+})
 </script>
 
 <template>
@@ -127,6 +149,9 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
           <p v-if="!learned.walk" class="hint left-[25%]" data-testid="hint-walk">
             {{ keyboard ? '← → to walk' : 'Swipe to walk' }}
           </p>
+          <p v-if="message" class="hint left-1/2 top-[70%]! text-yellow-300" role="status" data-testid="message">
+            {{ message }}
+          </p>
           <p v-if="hint" class="hint left-[72%]" data-testid="hint">
             {{ hint }}
           </p>
@@ -142,6 +167,7 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
         </span>
         <span class="flex items-center gap-1"><UIcon name="i-lucide-bomb" class="text-red-400" aria-label="Dynamite" />{{ shown.sticks }}</span>
         <span class="flex items-center gap-1"><UIcon name="i-lucide-heart" class="text-orange-400" aria-label="Lives" />{{ shown.lives }}</span>
+        <UIcon v-for="k in shown.held" :key="k" name="i-lucide-key-round" :style="{ color: KEYS[k] }" :aria-label="k === 'Y' ? 'Yellow key' : 'Blue key'" />
       </div>
 
       <div v-if="!playing" class="absolute inset-0 flex items-center justify-center bg-black/60">
@@ -150,14 +176,17 @@ onBeforeUnmount(() => cancelAnimationFrame(frame))
             {{ shown.over ? ENDS[shown.over] : 'Dotrioska' }}
           </p>
           <p class="text-sm mt-1 mb-3">
-            {{ shown.over === 'saved' ? `${shown.power}% of your power left.` : shown.over ? 'The lost dot is still waiting.' : 'A dot is lost at the end of the mine. Get there before your power runs out.' }}
+            {{ shown.over === 'shaft' ? `${shown.power}% of your power left.${deeper ? ' It leads to the next doll, where you are heavier.' : ' This was the heaviest doll.'}` : shown.over ? 'The big shaft is still down there.' : 'Find the big shaft to the next doll. Two doors are in the way, and their keys are somewhere in the mine.' }}
           </p>
-          <p class="text-xs mb-2 text-zinc-300">
+          <UButton v-if="deeper" size="lg" color="neutral" icon="i-lucide-chevrons-down" @click="start(deeper.doll)">
+            Down to the next doll
+          </UButton>
+          <p v-if="!deeper" class="text-xs mb-2 text-zinc-300">
             How heavy are you today?
           </p>
-          <div class="flex gap-2 justify-center">
-            <UButton v-for="{ doll, name } in CHOICES" :key="doll" size="lg" color="neutral" variant="solid" @click="start(doll)">
-              {{ name }}
+          <div v-if="!deeper" class="flex gap-2 justify-center">
+            <UButton v-for="c in CHOICES" :key="c.doll" size="lg" color="neutral" variant="solid" @click="start(c.doll)">
+              {{ c.name }}
             </UButton>
           </div>
         </div>
