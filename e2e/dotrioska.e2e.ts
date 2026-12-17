@@ -26,7 +26,7 @@ test('walk, fly, see the key, blow up a wall, open a door, and go down', async (
   await p.getByTestId('game').filter({ has: p.getByText('Dotrioska', { exact: true }) }).click()
   await expect(p.getByTestId('panel')).toBeVisible()
   await shot('panel')
-  await p.getByRole('button', { name: 'Normal' }).tap()
+  await p.getByRole('button', { name: 'Start' }).tap()
   await expect(p.getByTestId('panel')).toBeHidden()
   await expect(p.getByTestId('hint-walk')).toBeVisible()
 
@@ -84,7 +84,7 @@ test('walk, fly, see the key, blow up a wall, open a door, and go down', async (
   await expect(p.getByTestId('panel')).toContainText('You found the big shaft!')
   await expectFits(p)
   await shot('panel2')
-  await p.getByRole('button', { name: 'Down to the next doll' }).tap()
+  await p.getByRole('button', { name: 'Play again' }).tap()
   await expect(p.getByTestId('panel')).toBeHidden()
-  await expect.poll(() => p.evaluate(() => (globalThis as unknown as Game).__game.mine.gravity)).toBe(1.6)
+  await expect.poll(async () => (await see(p)).over).toBe('')
 })

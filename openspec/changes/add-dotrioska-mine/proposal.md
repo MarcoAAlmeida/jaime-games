@@ -13,10 +13,10 @@ the part on foot first, on its own.
 - The square walks, flies a helicopter, shoots a short laser and leaves
   dynamite that opens weak walls. Lava, bats and very long falls cost a
   life. Fuel runs out fast and fills up while standing. Two keys open two doors on the way to the big
-  shaft, which leads to the next, heavier doll.
+  shaft, where the next doll will follow.
 - On the games list, marked "Preview".
-- **Gravity is one number**, and the player picks it for now: light, normal
-  or heavy.
+- **Gravity is one number** in the rules. Every run is at normal gravity for
+  now; light and heavy are only in the tests (Marco, 2026-12-16).
 
 **Not in scope, next:** the dive in portrait between mines, more mines (perhaps
 generated), the circle with its own characteristics, two players, darkness.

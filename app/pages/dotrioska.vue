@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Dotrioska: one big mine, one player, on this device only. The rules are in shared/dotrioska.ts.
 import { LEFT, RIGHT, STEP } from '#shared/dots-chase'
-import { type Doll, DOLLS, type Event, Mine, MINE, SEEN } from '#shared/dotrioska'
+import { type Event, Mine, MINE, SEEN } from '#shared/dotrioska'
 
 useHead({ title: 'Dotrioska' })
 
@@ -26,11 +26,6 @@ const { muted, play, toggleMute } = useSounds<Event | 'fly' | 'tick'>({
   saved: [{ hz: 523, long: 0.1 }, { hz: 659, at: 0.11, long: 0.1 }, { hz: 784, at: 0.22, long: 0.1 }, { hz: 1047, at: 0.33, long: 0.3 }]
 })
 
-const CHOICES: { doll: Doll, name: string }[] = [
-  { doll: 'light', name: 'Light' },
-  { doll: 'normal', name: 'Normal' },
-  { doll: 'heavy', name: 'Heavy' }
-]
 const ENDS = { '': '', 'shaft': 'You found the big shaft!', 'lives': 'Out of lives' }
 
 const canvas = useTemplateRef('canvas')
@@ -38,9 +33,6 @@ let mine = new Mine()
 let before: Place = { x: mine.x, y: mine.y }
 let blasts: { x: number, y: number, age: number }[] = []
 const playing = ref(false)
-/** which doll this is, and the one a shaft leads to: heavier, until the last */
-const doll = ref(0)
-const deeper = computed(() => shown.over === 'shaft' ? CHOICES[doll.value + 1] : undefined)
 /** a few words in the middle */
 const message = ref('')
 let told: ReturnType<typeof setTimeout> | undefined
@@ -69,10 +61,9 @@ const hint = computed(() => {
 })
 
 // the buttons listen to `pointerup` too: after a quick swipe, phones can swallow the next click
-function start(which: Doll) {
+function start() {
   if (playing.value) return
-  doll.value = CHOICES.findIndex(c => c.doll === which)
-  mine = new Mine(DOLLS[which])
+  mine = new Mine()
   before = { x: mine.x, y: mine.y }
   blasts = []
   show()
@@ -190,19 +181,11 @@ onBeforeUnmount(() => {
             {{ shown.over ? ENDS[shown.over] : 'Dotrioska' }}
           </p>
           <p class="text-sm mt-1 mb-3">
-            {{ shown.over === 'shaft' ? deeper ? 'It leads to the next doll, where you are heavier.' : 'This was the heaviest doll. Well done!' : shown.over ? 'The big shaft is still down there.' : 'Find the big shaft to the next doll. Two doors are in the way. Fuel runs out fast: land to fill up, but not too hard.' }}
+            {{ shown.over === 'shaft' ? 'It leads to the next doll. That part is still being built.' : shown.over ? 'The big shaft is still down there.' : 'Find the big shaft to the next doll. Two doors are in the way. Fuel runs out fast: land to fill up, but not too hard.' }}
           </p>
-          <UButton v-if="deeper" size="lg" color="neutral" icon="i-lucide-chevrons-down" @pointerup="start(deeper.doll)" @click="start(deeper.doll)">
-            Down to the next doll
+          <UButton size="lg" color="neutral" @pointerup="start" @click="start">
+            {{ shown.over ? 'Play again' : 'Start' }}
           </UButton>
-          <p v-if="!deeper" class="text-xs mb-2 text-zinc-300">
-            How heavy are you today?
-          </p>
-          <div v-if="!deeper" class="flex gap-2 justify-center">
-            <UButton v-for="c in CHOICES" :key="c.doll" size="lg" color="neutral" variant="solid" @pointerup="start(c.doll)" @click="start(c.doll)">
-              {{ c.name }}
-            </UButton>
-          </div>
         </div>
       </div>
 

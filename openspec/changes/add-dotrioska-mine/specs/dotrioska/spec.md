@@ -41,7 +41,7 @@ when the lives run out.
 
 #### Scenario: The big shaft
 - **WHEN** the square drops into the big shaft
-- **THEN** the run ends and offers the next, heavier doll
+- **THEN** the run ends and offers another one
 
 ### Requirement: Keys, Doors and Bars
 The system SHALL keep each door shut until its key was found. Bars SHALL
