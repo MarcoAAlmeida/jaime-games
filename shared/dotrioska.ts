@@ -14,12 +14,15 @@ export const MINE = {
   accel: 1800,
   gravity: 900, // times the doll's own
   lift: 1650, // the pack, against it
-  rise: 230, // no faster up than this
-  fall: 300, // nor down than this, plus...
-  fallMore: 220, // ...this times the doll's gravity
+  // no faster up than the first, nor down than the second; each changes with the doll's gravity
+  rise: 330,
+  riseLess: 110,
+  fall: 90,
+  fallMore: 400,
+  drift: 0.35, // steering in the air at no gravity; all of it from normal gravity on
   spin: 5, // steps of holding before the pack lifts you off the ground: a tap only shoots
   power: 100, // one a second...
-  flying: 1.5, // ...and this many more while flying, times the gravity
+  flying: 1.1, // ...and this many more while flying, times the gravity
   sticks: 3, // dynamite; a lamp fills it up again
   fuse: 90, // steps
   breaks: 90, // how near the blast must be to a weak wall
@@ -32,7 +35,7 @@ export const MINE = {
   lost: 50, // steps before you are back at the lamp
   bob: 50 // how far a bat flies up and down
 }
-export const DOLLS = { light: 0.4, normal: 1, heavy: 1.5 }
+export const DOLLS = { light: 0.3, normal: 1, heavy: 1.6 }
 export type Doll = keyof typeof DOLLS
 
 // # rock, % weak wall, ~ lava, b bat, s lamp, @ start, D the lost dot. Five screens side by side.
@@ -177,7 +180,7 @@ export class Mine {
   private move(keys: number) {
     const dir = (keys & RIGHT ? 1 : 0) - (keys & LEFT ? 1 : 0)
     if (dir) this.face = dir as -1 | 1
-    this.vx = approach(this.vx, dir * MINE.speed, MINE.accel * STEP)
+    this.vx = approach(this.vx, dir * MINE.speed, MINE.accel * (this.ground ? 1 : Math.min(1, MINE.drift + (1 - MINE.drift) * this.gravity ** 2)) * STEP)
 
     if (keys & LEAVE) this.used = true
     if (keys & BURN) this.held++
@@ -187,7 +190,7 @@ export class Mine {
     }
     this.flying = !this.used && this.held > (this.ground ? MINE.spin : 0)
     const pull = MINE.gravity * this.gravity
-    this.vy = clamp(this.vy + (pull - (this.flying ? MINE.lift : 0)) * STEP, -MINE.rise, MINE.fall + MINE.fallMore * this.gravity)
+    this.vy = clamp(this.vy + (pull - (this.flying ? MINE.lift : 0)) * STEP, -(MINE.rise - MINE.riseLess * this.gravity), MINE.fall + MINE.fallMore * this.gravity)
 
     const x = this.x + this.vx * STEP
     if (!this.stuck(x, this.y)) this.x = x
