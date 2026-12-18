@@ -1,0 +1,9 @@
+[submodule "refers_to/jaime"]
+	path = refers_to/jaime
+	url = https://github.com/MarcoAAlmeida/jaime.git
+	update = none
+
+[submodule "refers_to/boterie"]
+	path = refers_to/boterie
+	url = https://github.com/MarcoAAlmeida/boterie.git
+	update = none

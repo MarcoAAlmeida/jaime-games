@@ -4,20 +4,55 @@ New games for jaime, multiplayer first, on Cloudflare Workers + Durable
 Objects. `games.jaime.stream` is the entry point for every available
 game. A sibling project to [jaime](https://jaime.stream) (separate repo,
 separate Worker, same zone) — not a feature of jaime, and not a monorepo
-with it. Games that started in `../boterie` stay there; it is also the
+with it. Games that started in boterie stay there; it is also the
 art studio.
 
-Read `docs/roadmap.md` before planning work, and `docs/pixijs-lessons.md`
-before writing a PixiJS game. Free art, icons and sounds with their
-licences are listed in `docs/assets.md`: look there first, and add what
+Read the roadmap (jaime's `docs/04-roadmap/index.md`, see "jaime
+universe" below) before planning work, `docs/02-architecture/index.md`
+before building a game, and `docs/03-knowledge/pixijs-lessons.md` before
+writing a PixiJS game. Free art, icons and sounds with their licences are
+listed in `docs/03-knowledge/assets.md`: look there first, and add what
 you find.
+
+## jaime universe
+
+Three repos, one project: jaime.stream, a personal studio and showcase for
+AI used for creative work. This section is the same in all three
+AGENTS.md files; change it in all three at once.
+
+| Repo | What it is | Real clone (Marco's machine) |
+| --- | --- | --- |
+| `jaime` | The site, jaime.stream: Nuxt 4 on a Cloudflare Worker; `@jah` chat, Strudel composition rooms, Pattern Library | `/c/Users/marco/pub/jaime` |
+| `jaime-games` | The games, games.jaime.stream: Nuxt + PartyServer on Cloudflare Workers | `/c/Users/marco/pub/jaime-games` |
+| `boterie` | The art studio: character art, LoRAs, image, video and audio experiments on rented GPUs | `/c/Users/marco/pub/boterie` |
+
+- **One roadmap** for all three: `jaime/docs/04-roadmap/index.md` (from
+  another repo: `refers_to/jaime/docs/04-roadmap/index.md`). Earlier
+  roadmaps and plans are archived and no longer apply.
+- **Same docs layout** in every repo: `docs/index.md`, `01-overview/`,
+  `02-architecture/`, `03-knowledge/` (lessons, research, references),
+  `04-roadmap/` (the roadmap in jaime; a pointer elsewhere), `99-archive/`.
+- **Ignore every archive folder** (`docs/99-archive/`,
+  `openspec/changes/archive/`): frozen history, not current scope. Do not
+  read, search, cite or act on it, and do not edit it, unless asked.
+- **`refers_to/`** holds the other two repos, plus any outside code this
+  repo reads (jaime: Strudel, Hydra, airton), as git submodules with
+  `update = none`, so a plain clone, `git submodule update`, CI and deploys
+  never fetch them. Read code there; never edit or commit inside it.
+  Change a sibling in its real clone: the table above locally, or the
+  repo attached to the session in a cloud session (`/home/user/<repo>`).
+  Not recursive: a submodule's own `refers_to/` stays empty.
+  To read the latest of one:
+  `git submodule update --init --checkout --remote --depth 1 refers_to/<repo>`,
+  and `git submodule deinit -f refers_to/<repo>` when done. Build and test
+  tools exclude `refers_to/`.
 
 ## Screens
 
 Games run full screen in landscape, as in boterie. On phones: fullscreen
 and landscape lock on the first finger lift, a "Turn your phone sideways"
 overlay when held upright, and a manifest so iPhone gets fullscreen from
-the home screen. See "Phones" in `docs/pixijs-lessons.md`; it applies to
+the home screen. See "Phones" in `docs/03-knowledge/pixijs-lessons.md`; it applies to
 DOM games too.
 
 ## Shared with jaime, on purpose
@@ -37,7 +72,8 @@ DOM games too.
 Everything else: no Composition Room / Yjs code, no `PATTERNS_DB`
 schema, no shared npm package. The multiplayer transport is PartyServer
 (`partyserver`), one Durable Object per room, in its own Worker under
-`rooms/`; see `docs/roadmap.md` for why, and for dev and deploy notes.
+`rooms/`; see `docs/02-architecture/index.md` for why, and for dev and
+deploy notes.
 
 ## Avatars
 

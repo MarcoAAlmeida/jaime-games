@@ -12,9 +12,10 @@ Tic-Tac-Toe is live at `/tic-tac-toe`, Naval Battle at `/naval-battle` and Dots 
 are self-hosted via `@dicebear/core` (`server/api/avatar/critters/[seed]`), no
 third-party API call.
 
-The plan is in `docs/roadmap.md`; what
-we learned from boterie's games is in `docs/pixijs-lessons.md`; free art
-and sounds are in `docs/assets.md`.
+Docs start at `docs/index.md`. The roadmap for all three jaime repos is in
+jaime (`docs/04-roadmap/index.md`); what we learned from boterie's games is
+in `docs/03-knowledge/pixijs-lessons.md`; free art and sounds are in
+`docs/03-knowledge/assets.md`.
 
 ## Source of truth
 
