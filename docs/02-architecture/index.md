@@ -46,10 +46,24 @@ Proven live on 2026-12-15: the rooms Worker (`rooms/`) takes `games.jaime.stream
 by route, and the Nuxt Worker keeps the custom domain for everything else.
 
 - Local dev needs both: `npm run dev:rooms` (port 8787) and `npm run dev`.
-- `npm run deploy` stops if the type check or tests fail, ships the rooms
-  first, then the app, and waits until the live site serves the new build
-  id. Test the live site only after that: for a while some requests still
-  get the old version, and a 200 alone proves nothing.
+- A push to `main` deploys. Cloudflare Workers Builds is connected to
+  this repo once per Worker, with these settings:
+
+  | Worker | Build command | Deploy command | Build watch paths |
+  | --- | --- | --- | --- |
+  | `jaime-games` (the app) | `npm run typecheck && npm test` | `npm run build && npx wrangler deploy` | everything |
+  | `jaime-games-rooms` | `npm run typecheck && npm test` | `npx wrangler deploy -c rooms/wrangler.jsonc` | `rooms/*`, `shared/*`, `package.json`, `package-lock.json` |
+
+  A failing type check or test stops that Worker's deploy. The two
+  builds run independently, so their order is not guaranteed: a change
+  the app needs from the rooms Worker (a new room class, a protocol
+  change) ships in two pushes, rooms first.
+- `npm run deploy` does the same by hand: it stops if the type check or
+  tests fail, ships the rooms first, then the app, and waits until the
+  live site serves the new build id.
+- After any deploy, test the live site only once it serves the new
+  build: for a while some requests still get the old version, and a 200
+  alone proves nothing.
 - `npm run test:e2e` plays the games in real browsers, locally. With
   `E2E_URL=https://games.jaime.stream` it tests the live site.
 - A locked phone's connection can look open while dead: reconnect when the

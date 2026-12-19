@@ -24,11 +24,15 @@ background docs. Tasks are on the Trello board shared with jaime.
 
 ## Deploy
 
+A push to `main` deploys: Cloudflare Workers Builds tests and deploys
+both Workers (the rooms Worker in `rooms/` and the app). See
+`docs/02-architecture/index.md` for the settings. By hand, from a
+machine logged in to Cloudflare:
+
 ```
 npm run deploy
 ```
 
-Deploys the rooms Worker (`rooms/`), then builds and deploys the app.
 Matches live in Durable Objects; there is no D1 database yet. For local
 dev run both `npm run dev:rooms` and `npm run dev`; `npm test` covers the
 rules.

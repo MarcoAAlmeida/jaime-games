@@ -80,7 +80,8 @@ Everything else: no Composition Room / Yjs code, no `PATTERNS_DB`
 schema, no shared npm package. The multiplayer transport is PartyServer
 (`partyserver`), one Durable Object per room, in its own Worker under
 `rooms/`; see `docs/02-architecture/index.md` for why, and for dev and
-deploy notes.
+deploy notes. **A push to `main` deploys** both Workers (Workers Builds),
+so commit locally and push only work that is tested.
 
 ## Avatars
 
