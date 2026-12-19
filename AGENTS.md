@@ -60,10 +60,14 @@ DOM games too.
 
 ## Shared with jaime, on purpose
 
-- **Visual identity, for now** — the scaffold copied jaime's palette
-  (`design/tokens/`), `app/components/Logo.vue`, favicons and fonts. It
-  is only a starting point: the look here is open to change, palette
-  included, and doesn't need to follow jaime's.
+- **Visual identity** — jaime's design system, copied by hand:
+  `design/tokens/` (role colors, fonts, the "sticker" look),
+  `design/assets/` (jah logo disc and poses), `app/assets/css/main.css`
+  (the Nuxt UI mapping, `mane` primary and `bark` neutral in
+  `app.config.ts`), the jah logo (`public/jah/logo-disc.png`,
+  `app/components/Logo.vue`) and the favicons. Dark is the default, light
+  is supported. jaime is the source: change it there first, then copy
+  the same files here.
 - **Auth cookie domain** — the session cookie, once wired, is scoped to
   the parent `.jaime.stream` domain so a jaime login carries over.
   Session *validation* (reading jaime's `sessions` table) is not wired

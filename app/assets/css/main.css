@@ -1,49 +1,142 @@
-/* Font files for jaime's type stack. CSS requires @import before all
-   other rules, so these lead the file. Same fonts as jaime — shared
-   visual identity. */
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap");
+/* jaime's design system, copied from the jaime repo (app/assets/css/main.css
+   and design/tokens/). Keep the two in step by hand: change jaime first,
+   then copy here. */
+/* jaime.stream's type: Bricolage Grotesque for display, Atkinson
+   Hyperlegible Next for body text, JetBrains Mono for code. CSS requires
+   @import before all other rules, so these lead the file. */
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,700;1,400&family=JetBrains+Mono:wght@400;600&display=swap");
 
 @import "tailwindcss";
 @import "@nuxt/ui";
 
-/* jaime's design tokens, copied verbatim — see design/tokens/*.css. */
-@import "~~/design/tokens/palette.css";
-@import "~~/design/tokens/colors.css";
+/* The design system's role tokens (design/tokens/tokens.css, generated
+   from tokens.json): --bg, --surface, --ink, --brand… That file keys
+   its themes on data-theme; Nuxt UI's color mode toggles `.dark` on
+   <html> instead, so the role values that differ are repeated below:
+   light on :root, dark on .dark. Keep them in step with tokens.json. */
+@import "~~/design/tokens/tokens.css";
 
-/* Register jaime's brand ramps under @nuxt/ui v4 color names. app.config.ts
-   points `primary` at pine and `neutral` at graphite; @nuxt/ui then
-   derives every --ui-* role (buttons, focus rings, badges, accents) from
-   these. Values are verbatim from design/tokens/palette.css. */
+/* Brand ramps under Nuxt UI color names (app.config.ts: primary = mane,
+   neutral = bark). The 500 of mane is jah's mane (#d6313b); bark runs
+   from the light page (#faf4ea) to the dark page (#16110f). */
 @theme static {
-  --color-pine-50: rgb(238, 244, 239);
-  --color-pine-100: rgb(214, 231, 220);
-  --color-pine-200: rgb(174, 207, 186);
-  --color-pine-300: rgb(125, 179, 147);
-  --color-pine-400: rgb(71, 151, 112);
-  --color-pine-500: rgb(30, 122, 80);
-  --color-pine-600: rgb(1, 102, 48);
-  --color-pine-700: rgb(12, 83, 48);
-  --color-pine-800: rgb(14, 66, 40);
-  --color-pine-900: rgb(13, 55, 35);
-  --color-pine-950: rgb(5, 32, 26);
+  --font-sans: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --color-graphite-50: rgb(250, 250, 249);
-  --color-graphite-100: rgb(245, 244, 242);
-  --color-graphite-200: rgb(232, 231, 227);
-  --color-graphite-300: rgb(213, 211, 206);
-  --color-graphite-400: rgb(162, 160, 154);
-  --color-graphite-500: rgb(115, 113, 108);
-  --color-graphite-600: rgb(87, 85, 81);
-  --color-graphite-700: rgb(64, 62, 59);
-  --color-graphite-800: rgb(40, 39, 37);
-  --color-graphite-900: rgb(25, 24, 23);
-  --color-graphite-950: rgb(14, 14, 13);
+  --color-mane-50: #fdecec;
+  --color-mane-100: #fad2d3;
+  --color-mane-200: #f5a7aa;
+  --color-mane-300: #ff8a8a;
+  --color-mane-400: #e85a61;
+  --color-mane-500: #d6313b;
+  --color-mane-600: #b3222c;
+  --color-mane-700: #8e1b23;
+  --color-mane-800: #6b151b;
+  --color-mane-900: #4a0f13;
+  --color-mane-950: #2c080b;
+
+  --color-bark-50: #faf4ea;
+  --color-bark-100: #f3e9db;
+  --color-bark-200: #e3d6c5;
+  --color-bark-300: #cbb9a6;
+  --color-bark-400: #a89383;
+  --color-bark-500: #8a7768;
+  --color-bark-600: #5e5047;
+  --color-bark-700: #3d322c;
+  --color-bark-800: #2b221d;
+  --color-bark-900: #201915;
+  --color-bark-950: #16110f;
+
+  --color-cream: #fff4c5;
+  --color-fur: #feb168;
+  --color-mint: #4ed8af;
+  --color-denim: #80adc7;
+  --color-outline: #030000;
+}
+
+/* Nuxt UI's roles, set from the design system so every component
+   (buttons, cards, menus, focus rings) follows it. */
+:root {
+  --bg: #faf4ea;
+  --surface: #fffaf2;
+  --surface-raised: #ffffff;
+  --line: #e3d6c5;
+  --line-strong: #8a7768;
+  --ink: #1d1613;
+  --ink-muted: #5e5047;
+  --brand-text: #b3222c;
+  --accent-text: #9a4a00;
+  --mint-text: #0c7457;
+  --denim-text: #2b6384;
+  --danger: #b3261e;
+  --focus: #b3222c;
+
+  --ui-primary: #b3222c;
+  --ui-bg: #faf4ea;
+  --ui-bg-muted: #fffaf2;
+  --ui-bg-elevated: #fffaf2;
+  --ui-bg-accented: #f3e9db;
+  --ui-bg-inverted: #1d1613;
+  --ui-border: #e3d6c5;
+  --ui-border-muted: #efe4d5;
+  --ui-border-accented: #cbb9a6;
+  --ui-border-inverted: #1d1613;
+  --ui-text-dimmed: #8a7768;
+  --ui-text-muted: #5e5047;
+  --ui-text-toned: #4a3e37;
+  --ui-text: #2e2520;
+  --ui-text-highlighted: #1d1613;
+  --ui-text-inverted: #faf4ea;
+}
+
+.dark {
+  --bg: #16110f;
+  --surface: #201915;
+  --surface-raised: #2b221d;
+  --line: #3d322c;
+  --line-strong: #8c7a6c;
+  --ink: #f7efe5;
+  --ink-muted: #c2b3a3;
+  --brand-text: #ff8a8a;
+  --accent-text: #feb168;
+  --mint-text: #4ed8af;
+  --denim-text: #9cc3d9;
+  --danger: #ff7066;
+  --focus: #fff4c5;
+
+  --ui-primary: #d6313b;
+  --ui-bg: #16110f;
+  --ui-bg-muted: #201915;
+  --ui-bg-elevated: #201915;
+  --ui-bg-accented: #2b221d;
+  --ui-bg-inverted: #f7efe5;
+  --ui-border: #3d322c;
+  --ui-border-muted: #2b221d;
+  --ui-border-accented: #5a4a40;
+  --ui-border-inverted: #f7efe5;
+  --ui-text-dimmed: #8c7a6c;
+  --ui-text-muted: #c2b3a3;
+  --ui-text-toned: #d8cbbd;
+  --ui-text: #ebe0d3;
+  --ui-text-highlighted: #f7efe5;
+  --ui-text-inverted: #16110f;
 }
 
 @layer base {
-  body {
-    font-family: "DM Sans", "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
   }
+}
+
+/* The design system's "sticker" look: a 2px outline and a hard offset
+   shadow, for cards and buttons that should feel hand-placed. */
+@utility sticker {
+  border: 2px solid var(--color-outline);
+  box-shadow: 4px 4px 0 0 var(--color-outline);
+}
+@utility sticker-lg {
+  border: 2px solid var(--color-outline);
+  box-shadow: 6px 6px 0 0 var(--color-outline);
 }

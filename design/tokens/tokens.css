@@ -1,0 +1,92 @@
+/* jaime.stream design system — generated from tokens.json */
+:root, [data-theme="dark"] {
+  --jah-mane: #d6313b;
+  --jah-fur: #feb168;
+  --jah-snout: #fff4c5;
+  --jah-ear: #4ed8af;
+  --jah-denim: #80adc7;
+  --jah-jeans: #344762;
+  --jah-outline: #030000;
+  --bg: #16110f;
+  --surface: #201915;
+  --surface-raised: #2b221d;
+  --line: #3d322c;
+  --line-strong: #8c7a6c;
+  --ink: #f7efe5;
+  --ink-muted: #c2b3a3;
+  --brand: var(--jah-mane);
+  --on-brand: #ffffff;
+  --brand-text: #ff8a8a;
+  --accent: var(--jah-fur);
+  --on-accent: #1d1410;
+  --accent-text: #feb168;
+  --cream: var(--jah-snout);
+  --mint: var(--jah-ear);
+  --mint-text: #4ed8af;
+  --denim: var(--jah-denim);
+  --denim-text: #9cc3d9;
+  --danger: #ff7066;
+  --focus: #fff4c5;
+  --sticker-sm: 3px 3px 0 0 #000000;
+  --sticker-md: 6px 6px 0 0 #000000;
+}
+[data-theme="light"] {
+  --jah-mane: #d6313b;
+  --jah-fur: #feb168;
+  --jah-snout: #fff4c5;
+  --jah-ear: #4ed8af;
+  --jah-denim: #80adc7;
+  --jah-jeans: #344762;
+  --jah-outline: #030000;
+  --bg: #faf4ea;
+  --surface: #fffaf2;
+  --surface-raised: #ffffff;
+  --line: #e3d6c5;
+  --line-strong: #8a7768;
+  --ink: #1d1613;
+  --ink-muted: #5e5047;
+  --brand: var(--jah-mane);
+  --on-brand: #ffffff;
+  --brand-text: #b3222c;
+  --accent: var(--jah-fur);
+  --on-accent: #1d1410;
+  --accent-text: #9a4a00;
+  --cream: var(--jah-snout);
+  --mint: var(--jah-ear);
+  --mint-text: #0c7457;
+  --denim: var(--jah-denim);
+  --denim-text: #2b6384;
+  --danger: #b3261e;
+  --focus: #b3222c;
+  --sticker-sm: 3px 3px 0 0 #1d1613;
+  --sticker-md: 6px 6px 0 0 #1d1613;
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-pill: 999px;
+  --stroke-1: 1px;
+  --stroke-2: 2px;
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.display { font-family: var(--font-display); font-size: 56px; line-height: 60px; font-weight: 800; letter-spacing: -1px; }
+.h1 { font-family: var(--font-display); font-size: 40px; line-height: 46px; font-weight: 800; letter-spacing: -0.5px; }
+.h2 { font-family: var(--font-display); font-size: 28px; line-height: 34px; font-weight: 700; }
+.h3 { font-family: var(--font-display); font-size: 20px; line-height: 26px; font-weight: 700; }
+.body-lg { font-family: var(--font-body); font-size: 18px; line-height: 28px; font-weight: 400; }
+.body { font-family: var(--font-body); font-size: 16px; line-height: 26px; font-weight: 400; }
+.body-sm { font-family: var(--font-body); font-size: 14px; line-height: 22px; font-weight: 400; }
+.label { font-family: var(--font-body); font-size: 14px; line-height: 20px; font-weight: 700; }
+.code { font-family: var(--font-mono); font-size: 14px; line-height: 22px; font-weight: 400; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 1px; }

@@ -8,23 +8,22 @@ export default defineNuxtConfig({
         { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },
         { rel: 'icon', type: 'image/png', sizes: '16x16', href: '/favicon-16x16.png' },
         { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/favicon-32x32.png' },
-        { rel: 'icon', type: 'image/png', sizes: '96x96', href: '/favicon-96x96.png' },
-        { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/android-icon-192x192.png' },
-        { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-icon-180x180.png' },
+        { rel: 'icon', type: 'image/png', sizes: '192x192', href: '/icon-192.png' },
+        { rel: 'apple-touch-icon', sizes: '180x180', href: '/apple-touch-icon.png' },
         { rel: 'manifest', href: '/manifest.json' }
       ],
       meta: [
-        { name: 'msapplication-TileColor', content: '#f1f4ec' },
-        { name: 'msapplication-TileImage', content: '/ms-icon-144x144.png' },
-        // Match jaime's app surface (green-tinted paper light / graphite
-        // dark) so a PWA launch doesn't flash white — shared identity.
-        { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#f1f4ec' },
-        { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#191817' }
+        // jaime's page colors (design/tokens), so a PWA launch doesn't
+        // flash white.
+        { name: 'theme-color', media: '(prefers-color-scheme: light)', content: '#faf4ea' },
+        { name: 'theme-color', media: '(prefers-color-scheme: dark)', content: '#16110f' }
       ]
     }
   },
   modules: ['@nuxt/ui'],
   css: ['~/assets/css/main.css'],
+  // Dark first, like jaime; light is supported.
+  colorMode: { preference: 'dark', fallback: 'dark' },
   nitro: {
     preset: 'cloudflare-durable',
     experimental: {

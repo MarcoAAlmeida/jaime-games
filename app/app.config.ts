@@ -1,12 +1,13 @@
 export default defineAppConfig({
   ui: {
-    // pine / graphite are registered in app/assets/css/main.css's @theme
-    // block from design/tokens/palette.css — copied verbatim from jaime
-    // to keep the two apps visually one family. See jaime's
-    // app/app.config.ts for the canonical source.
+    // mane / bark are registered in app/assets/css/main.css, copied from
+    // jaime (its app.config.ts is the canonical source).
     colors: {
-      primary: 'pine',
-      neutral: 'graphite'
+      primary: 'mane',
+      neutral: 'bark'
+    },
+    button: {
+      compoundVariants: [{ color: 'primary', variant: 'solid', class: 'text-white' }]
     }
   }
 })
