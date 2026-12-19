@@ -14,5 +14,5 @@ The same layout is used in `jaime`, `jaime-games` and `boterie`:
 | [`04-roadmap/`](./04-roadmap/index.md) | Points to the one roadmap, in jaime |
 | `99-archive/` | Frozen history: earlier roadmaps and plans. Ignore it unless asked. |
 
-Docs are background. Current behaviour is in `openspec/specs/`; when
-the two disagree, the spec wins.
+Docs are background. Current behaviour is in the code and its tests; when
+the two disagree, the code wins.

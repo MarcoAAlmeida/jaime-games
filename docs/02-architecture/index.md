@@ -1,7 +1,7 @@
 # Architecture
 
-How jaime-games is built. Current behaviour is in `openspec/specs/`; when
-this page and a spec disagree, the spec wins.
+How jaime-games is built. Current behaviour is in the code and its tests;
+when this page and the code disagree, the code wins.
 
 ## Where things live
 
@@ -20,8 +20,8 @@ The home page lists every available game from `app/utils/games.ts`
 their own view (`viewFor`, as in Naval Battle). For a real-time game,
 start from `shared/dots-chase-net.ts` (guessing ahead, smoothing),
 `rooms/src/dots-chase.ts` and `rooms/src/live-room.ts`; `?stats` in a
-match's address shows delay and corrections. Swipe controls:
-`openspec/specs/swipe-controls/`, jumps in `shared/leaps.ts`.
+match's address shows delay and corrections. Swipe controls: jumps in
+`shared/leaps.ts`.
 
 ## Multiplayer transport: PartyServer
 

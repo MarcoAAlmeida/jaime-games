@@ -19,10 +19,8 @@ in `docs/03-knowledge/pixijs-lessons.md`; free art and sounds are in
 
 ## Source of truth
 
-Same OpenSpec convention as jaime:
-
-- `openspec/specs/` — current behavior contracts, by capability
-- `openspec/changes/` — in-flight and archived work
+The code and its tests are current behavior; `docs/index.md` maps the
+background docs. Tasks are on the Trello board shared with jaime.
 
 ## Deploy
 

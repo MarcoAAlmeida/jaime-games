@@ -32,9 +32,12 @@ AGENTS.md files; change it in all three at once.
 - **Same docs layout** in every repo: `docs/index.md`, `01-overview/`,
   `02-architecture/`, `03-knowledge/` (lessons, research, references),
   `04-roadmap/` (the roadmap in jaime; a pointer elsewhere), `99-archive/`.
-- **Ignore every archive folder** (`docs/99-archive/`,
-  `openspec/changes/archive/`): frozen history, not current scope. Do not
-  read, search, cite or act on it, and do not edit it, unless asked.
+- **Tasks** live on the Trello board "jaime.stream" (private), one card
+  per workstream or task, labelled by repo. The roadmap keeps goals and
+  decisions.
+- **Ignore every archive folder** (`docs/99-archive/`): frozen history,
+  not current scope. Do not read, search, cite or act on it, and do not
+  edit it, unless asked.
 - **`refers_to/`** holds the other two repos, plus any outside code this
   repo reads (jaime: Strudel, Hydra, airton), as git submodules with
   `update = none`, so a plain clone, `git submodule update`, CI and deploys
@@ -80,12 +83,10 @@ deploy notes.
 DiceBear Critters (CC0), drawn by our own server at
 `/api/avatar/critters/<seed>` and cached forever: a new style needs a new
 address. The seed is random and public, kept in the browser beside the
-player id. Never derive it from the player id, which owns the seat. See
-`openspec/specs/player-avatars/`.
+player id. Never derive it from the player id, which owns the seat.
 
 ## Commits
 
-Same convention as jaime — past tense, typed by SDD lifecycle stage:
-`spec:` (planning artifacts landed, no code), `impl:` (implementation
-done and tested locally), `fix:` (correction only testable after
-deploy), `chore:` (anything outside the spec→impl→fix arc).
+Same convention as jaime — past tense, one of three types: `feat:` (new
+or changed behavior, tested locally), `fix:` (a correction to behavior),
+`chore:` (anything else).
