@@ -4,8 +4,9 @@
   "about": "Tia runs on her own. Tap to jump and collect the buttons.",
   "how": "1 player · phone or keyboard",
   "status": "playable",
+  "version": "0.1.0",
   "started": "2026-12-06",
-  "kind": "link",
-  "entry": "https://jaime.stream/atelier/",
+  "kind": "static",
+  "entry": "/atelier/",
   "thumbnail": "thumb.webp"
 }

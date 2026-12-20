@@ -2,6 +2,9 @@
   "name": "jaime-games",
   "type": "module",
   "private": true,
+  "workspaces": [
+    "games/*"
+  ],
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev",

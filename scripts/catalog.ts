@@ -28,6 +28,8 @@ export function readGames(root: string): GameManifest[] {
     const found = manifestProblems(m, folder)
     const g = m as GameManifest
     if (!found.length && !existsSync(join(dir, folder, g.thumbnail))) found.push(`${folder}: thumbnail ${g.thumbnail} is missing`)
+    // a static game is built from its own workspace (scripts/games.ts)
+    if (!found.length && g.kind === 'static' && !existsSync(join(dir, folder, 'package.json'))) found.push(`${folder}: a static game needs its own package.json`)
     problems.push(...found)
     if (!found.length) games.push(g)
   }

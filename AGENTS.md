@@ -77,6 +77,25 @@ listed anywhere.
   so a bad one stops the deploy.
 - `featured: true` puts a game first on jaime.stream's homepage.
 
+### Games with their own build (`kind: static`)
+
+A game that isn't a page of this app is its own Vite project in
+`games/<id>/`: `package.json` (an npm workspace, so its dependencies sit
+in the root lock file), `index.html`, `src/`, `public/`, and optionally
+`vite.config.js`. Don't add `vite` to it: the root one is used.
+
+- `scripts/games.ts` builds every workspace with base `/<id>/` into
+  `.games/<id>/` (gitignored) before every dev start and build;
+  `nuxt.config.ts` serves that folder at `/<id>/`.
+- The manifest says `"kind": "static"` and `"entry": "/<id>/"`; the
+  catalog test fails if the folder has no `package.json`.
+- Load the game's own files with relative paths (`fetch('tia/anims.json')`),
+  so they resolve under `/<id>/`.
+- `npm run dev -w games/<id>` serves the game alone while working on it.
+- Each one gets a smoke test in `e2e/<id>.e2e.ts`: it opens from the
+  landing page, every file it asks for is there, and it draws without
+  errors.
+
 ## Shared with jaime, on purpose
 
 - **Visual identity** — jaime's design system, copied by hand:

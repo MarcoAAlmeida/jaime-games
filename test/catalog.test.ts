@@ -59,6 +59,14 @@ describe('readGames', () => {
     writeFileSync(join(root, 'games', 'demo', 'game.json'), JSON.stringify(good))
     expect(() => readGames(root)).toThrow(/demo: thumbnail thumb.png is missing[\s\S]*empty: no game.json/)
   })
+
+  it('fails on a static game without its own package.json', () => {
+    const root = mkdtempSync(join(tmpdir(), 'catalog-'))
+    mkdirSync(join(root, 'games', 'demo'), { recursive: true })
+    writeFileSync(join(root, 'games', 'demo', 'game.json'), JSON.stringify({ ...good, kind: 'static', entry: '/demo/' }))
+    writeFileSync(join(root, 'games', 'demo', 'thumb.png'), '')
+    expect(() => readGames(root)).toThrow(/demo: a static game needs its own package.json/)
+  })
 })
 
 describe('toCatalogGame', () => {

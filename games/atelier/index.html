@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Tiny Atelier</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #2b2233; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+      #game { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+      #game canvas { image-rendering: pixelated; } /* size set by screen.js fit() */
+      /* phones held upright: ask to rotate (the game pauses meanwhile) */
+      #rotate { display: none; position: fixed; inset: 0; z-index: 10; background: #2b2233; color: #f7e3d4;
+        font: 600 20px system-ui, sans-serif; text-align: center; align-items: center; justify-content: center;
+        flex-direction: column; gap: 18px; }
+      #rotate .phone { width: 46px; height: 80px; border: 4px solid #f7e3d4; border-radius: 9px; animation: turn 2s ease-in-out infinite; }
+      @keyframes turn { 0%, 30% { transform: rotate(0) } 60%, 100% { transform: rotate(90deg) } }
+      @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+    </style>
+  </head>
+  <body>
+    <div id="game"></div>
+    <div id="rotate"><div class="phone"></div><div>Turn your phone sideways</div></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

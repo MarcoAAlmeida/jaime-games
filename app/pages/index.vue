@@ -31,6 +31,7 @@ const STATUS_LABEL = { 'preview': 'Preview', 'in-progress': 'In progress' } as c
         <li v-for="game in GAMES" :key="game.id">
           <NuxtLink
             :to="game.entry"
+            :external="game.kind !== 'page'"
             class="bg-elevated sticker group flex h-full flex-col overflow-hidden rounded-2xl focus-visible:outline-3 outline-(--focus)"
             data-testid="game"
           >

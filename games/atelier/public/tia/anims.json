@@ -1,0 +1,32 @@
+{
+ "idle": {
+  "frames": 21,
+  "fps": 16,
+  "loop": true
+ },
+ "run": {
+  "frames": 29,
+  "fps": 20,
+  "loop": true
+ },
+ "walk": {
+  "frames": 30,
+  "fps": 16,
+  "loop": true
+ },
+ "jump": {
+  "frames": 7,
+  "fps": 16,
+  "loop": false
+ },
+ "fall": {
+  "frames": 5,
+  "fps": 16,
+  "loop": false
+ },
+ "land": {
+  "frames": 6,
+  "fps": 24,
+  "loop": false
+ }
+}

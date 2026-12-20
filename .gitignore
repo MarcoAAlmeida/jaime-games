@@ -13,3 +13,6 @@ playwright-report/
 # Generated from games/*/ by scripts/catalog.ts
 public/catalog.json
 public/thumbs/
+
+# Built from games/<id>/ by scripts/games.ts
+.games/

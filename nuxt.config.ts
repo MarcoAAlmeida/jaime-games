@@ -1,5 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 import { writeCatalog } from './scripts/catalog'
+import { buildGames, OUT, workspaceGames } from './scripts/games'
 
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
@@ -29,10 +30,16 @@ export default defineNuxtConfig({
   hooks: {
     // games/*/game.json -> public/catalog.json and public/thumbs/, before
     // every dev start and build. A bad manifest stops the build.
-    'build:before': () => { writeCatalog(import.meta.dirname) }
+    'build:before': async () => {
+      writeCatalog(import.meta.dirname)
+      // Games with their own build (games/<id>/package.json) -> .games/<id>/
+      await buildGames(import.meta.dirname)
+    }
   },
   nitro: {
     preset: 'cloudflare-durable',
+    // Each built game is served at /<id>/ (see scripts/games.ts).
+    publicAssets: workspaceGames(import.meta.dirname).map(id => ({ dir: `../${OUT}/${id}`, baseURL: `/${id}` })),
     experimental: {
       websocket: true
     },
