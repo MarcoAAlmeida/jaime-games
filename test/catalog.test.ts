@@ -21,12 +21,12 @@ const good = {
 
 describe('the game manifests in games/', () => {
   it('are all valid, with their thumbnails present', () => {
-    const games = readGames(ROOT)
+    const games = readGames(ROOT, { uploaded: true })
     expect(games.length).toBeGreaterThan(0)
   })
 
   it('are listed newest first', () => {
-    const started = readGames(ROOT).map(g => g.started)
+    const started = readGames(ROOT, { uploaded: true }).map(g => g.started)
     expect(started).toEqual([...started].sort().reverse())
   })
 })
@@ -57,7 +57,7 @@ describe('readGames', () => {
     mkdirSync(join(root, 'games', 'demo'), { recursive: true })
     mkdirSync(join(root, 'games', 'empty'))
     writeFileSync(join(root, 'games', 'demo', 'game.json'), JSON.stringify(good))
-    expect(() => readGames(root)).toThrow(/demo: thumbnail thumb.png is missing[\s\S]*empty: no game.json/)
+    expect(() => readGames(root, { uploaded: true })).toThrow(/demo: thumbnail thumb.png is missing[\s\S]*empty: no game.json/)
   })
 
   it('fails on a static game without its own package.json', () => {
@@ -65,7 +65,7 @@ describe('readGames', () => {
     mkdirSync(join(root, 'games', 'demo'), { recursive: true })
     writeFileSync(join(root, 'games', 'demo', 'game.json'), JSON.stringify({ ...good, kind: 'static', entry: '/demo/' }))
     writeFileSync(join(root, 'games', 'demo', 'thumb.png'), '')
-    expect(() => readGames(root)).toThrow(/demo: a static game needs its own package.json/)
+    expect(() => readGames(root, { uploaded: true })).toThrow(/demo: a static game needs its own package.json/)
   })
 })
 

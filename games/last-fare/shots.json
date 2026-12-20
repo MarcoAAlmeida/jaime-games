@@ -1,0 +1,175 @@
+{
+  "recipe": {
+    "checkpoint": "sd_xl_base_1.0.safetensors",
+    "lora": "Pulp_Cover_Art.safetensors",
+    "lora_strength": 0.8,
+    "sampler": "dpmpp_2m karras",
+    "cfg": 7,
+    "steps": 30,
+    "size": [
+      1216,
+      832
+    ],
+    "prefix": "a tasteful, fully clothed, family-friendly illustration, pulp cover art, 1950s pulp magazine cover painting, gouache and oil paint, visible brushstrokes, realistic proportions, dramatic chiaroscuro lighting, saturated warm colors against deep shadows, film noir, foggy night in an American-style harbor city,",
+    "negative": "nsfw, nudity, naked, cleavage, large breasts, lingerie, suggestive, gore, blood, anime, manga, cartoon, cel shading, chibi, 3d render, photograph, text, watermark, signature, logo, blurry, deformed, bad hands, border, frame, canvas edge",
+    "dalva": "a 40-year-old woman taxi driver wearing a yellow flat-topped peaked cap with a stiff structured crown, a short glossy black visor and a thin black leather strap fastened with a brass button, middle-aged face with fine lines around the eyes, arched dark eyebrows, a sharp sideways glance, jet-black hair in 1950s waves under the cap, red lipstick, small gold earrings, a fitted yellow uniform jacket with brass buttons, white collar, dark trousers, driving gloves",
+    "aurelio": "a handsome man in his forties with slicked-back black hair, a thin curled moustache, pale blue eyes, wearing a grey-green suit, white shirt and dark red tie",
+    "references": {
+      "dalva": "studio/characters/nina/ref-face-01.png",
+      "aurelio": "studio/characters/aurelio/ref-face-01.png"
+    }
+  },
+  "shots": {
+    "rank": {
+      "framing": "wide, cover image",
+      "prompt": "{dalva} leaning against a yellow 1950s taxi cab at an empty taxi rank at night, thick fog, a single street lamp, wet cobblestones",
+      "negative_extra": "police, badge",
+      "image": "art/shots/rank.jpg"
+    },
+    "cab-back": {
+      "framing": "interior, camera on the dashboard looking back into the car",
+      "prompt": "seen from the dashboard of a 1950s left-hand-drive taxi at night, looking back into the car: {dalva} in the foreground at the wheel, in profile, glancing over her shoulder; behind her on the rear bench seat {aurelio} hugs a brown leather suitcase to his chest, frightened; city lights through the rear window; only these two people in the car",
+      "negative_extra": "microphone",
+      "image": "art/shots/cab-back.jpg"
+    },
+    "cab-front": {
+      "framing": "interior, the passenger's view from the back seat looking forward",
+      "prompt": "view from the back seat of a 1950s left-hand-drive taxi cab at night, looking forward through the windshield; {dalva} drives, seen from behind: the back of her yellow cap and her shoulders; her eyes look back at us in the rear-view mirror; the passenger's brown leather suitcase on the back seat in the lower foreground; fog and city lights ahead",
+      "negative_extra": "police, badge",
+      "image": "art/shots/cab-front.jpg"
+    },
+    "pier": {
+      "framing": "wide, silhouettes",
+      "prompt": "a foggy harbor pier at night with warehouses, a black 1950s sedan with its headlights on, two men in fedoras inside with glowing cigarette tips, {aurelio} talking at the car window, seen from a distance",
+      "negative_extra": "",
+      "image": "art/shots/pier.jpg"
+    },
+    "roadblock": {
+      "framing": "medium, at the driver's window",
+      "prompt": "a police sergeant in a 1950s uniform and cap shining a flashlight into the window of a yellow taxi at a night roadblock with wooden barriers, {dalva} squinting at the wheel, hard light and fog",
+      "negative_extra": "",
+      "image": "art/shots/roadblock.jpg"
+    },
+    "hotel": {
+      "framing": "wide",
+      "prompt": "the entrance of a cheap 1950s hotel at night, a flickering neon sign with burnt-out letters, fog on the street, a yellow taxi waiting at the curb, nobody at the door",
+      "negative_extra": "people, crowd, readable text",
+      "image": "art/shots/hotel.jpg"
+    },
+    "bridge": {
+      "framing": "wide, cold dawn light",
+      "prompt": "{dalva} standing at the railing of a steel bridge at grey dawn holding a leather suitcase, a misty river below, cold blue light with a warm glow on the horizon",
+      "negative_extra": "police, badge",
+      "image": "art/shots/bridge.jpg"
+    },
+    "glow": {
+      "framing": "close-up, the ending",
+      "prompt": "close-up of {dalva} sitting in the back seat of a dark taxi, looking down into an open suitcase on her lap, her face lit from below by a warm golden glow coming from inside the suitcase, the contents not visible, awe and fear in her eyes",
+      "negative_extra": "police, badge, visible contents",
+      "image": "art/shots/glow.jpg"
+    },
+    "headlights": {
+      "type": "clip",
+      "framing": "MiniMax first and last frame, about 5 s",
+      "first_frame": "an empty steel bridge at grey dawn in thick fog, seen from the middle of the road, {dalva} small at the railing on the right",
+      "last_frame": "the same bridge, two car headlights close and bright cutting through the fog, {dalva} at the railing on the right shielding her eyes",
+      "motion": "headlights slowly emerge from the fog and approach",
+      "image": "art/shots/headlights.jpg"
+    },
+    "pier-leave": {
+      "framing": "wide, night fog",
+      "prompt": "the brown leather suitcase alone on the back seat of a dark 1950s taxi parked on a foggy pier at night, through the open rear door a man's back in a good suit walking away into thick fog between warehouses",
+      "todo": true
+    },
+    "moura": {
+      "framing": "close-up, hard flashlight light",
+      "prompt": "close-up of a tired 1950s police sergeant with a moustache leaning on a taxi's open window at night, narrowed eyes, a flashlight in his hand, recognising someone",
+      "todo": true
+    },
+    "notebook": {
+      "framing": "insert, close-up",
+      "prompt": "close-up of a police sergeant's hands writing a car licence plate number in a small worn notebook with a pencil, at night, lit by a flashlight",
+      "image": "art/shots/notebook.jpg"
+    },
+    "reveal-police": {
+      "framing": "wide, grey dawn fog, far off",
+      "prompt": "a 1950s police car far off on a steel bridge in thick grey dawn fog, slow, its headlights on, a roof light off, seen from the middle of the bridge",
+      "todo": true
+    },
+    "reveal-blackcar": {
+      "framing": "wide, grey dawn fog, far off",
+      "prompt": "a black 1950s sedan far off on a steel bridge in thick grey dawn fog, headlights on, menacing, seen from the middle of the bridge",
+      "todo": true
+    },
+    "reveal-milk": {
+      "framing": "wide, grey dawn fog, far off",
+      "prompt": "a small boxy 1950s milk delivery truck far off on a steel bridge in thick grey dawn fog, headlights on, harmless, seen from the middle of the bridge",
+      "todo": true
+    },
+    "getaway": {
+      "framing": "interior, from the back seat",
+      "prompt": "inside a 1950s taxi seen from the back seat past {dalva}'s shoulder at the wheel, through the windscreen the city's outline at dawn through thinning fog; in the rear-view mirror two small headlight halos falling far behind",
+      "image": "art/shots/getaway.jpg"
+    },
+    "garage-out": {
+      "framing": "exterior, first light",
+      "prompt": "outside a 1950s taxi company garage at 6 a.m., wet street, a roll-up metal door half open, a yellow taxi pulling in, first grey light",
+      "image": "art/shots/garage-out.jpg"
+    },
+    "garage-in": {
+      "framing": "interior, dim",
+      "prompt": "inside a dark garage, the back seat of a yellow 1950s taxi, a brown leather suitcase on {dalva}'s lap, a screwdriver at the latch, the garage door closed behind",
+      "image": "art/shots/garage-in.jpg"
+    },
+    "garage-door": {
+      "framing": "wide, dark garage, the hook",
+      "prompt": "wide shot of a dark taxi garage, a yellow 1950s taxi with a warm golden light leaking from its windows, {dalva} small inside; under the gap of the closed roll-up door, two bright headlights waiting outside",
+      "image": "art/shots/garage-door.jpg"
+    },
+    "pier-men": {
+      "framing": "wide, from cover, night fog",
+      "prompt": "seen from behind a warehouse corner on a foggy 1950s pier at night: a black sedan with headlights on, two men in fedoras inside, two cigarette embers glowing, a man in a good suit talking to them at the window",
+      "image": "art/shots/pier-men.jpg"
+    },
+    "pier-touch": {
+      "framing": "insert, close-up",
+      "prompt": "close-up of a woman's hand in a yellow uniform sleeve resting on a worn brown leather suitcase on the back seat of a dark taxi, the brass latch locked, a faint warm glow at the seam",
+      "todo": true
+    },
+    "arrival": {
+      "framing": "wide, night fog",
+      "prompt": "a tired man in a good 1950s suit walking out of thick night fog toward a taxi rank, a brown leather suitcase clutched to his chest with both arms, a streetlamp behind him",
+      "image": "art/shots/arrival.jpg"
+    },
+    "banknote": {
+      "framing": "insert, close-up",
+      "prompt": "close-up of a man's hand dropping a folded banknote on the dashboard of a 1950s taxi at night, the taximeter beside it, dim green dashboard light",
+      "image": "art/shots/banknote.jpg"
+    },
+    "handoff": {
+      "framing": "interior, from the driver's seat",
+      "prompt": "inside a 1950s taxi at night outside a hotel with a buzzing neon sign with two dead letters, a man in a good suit leaning in through the passenger door, setting a brown leather suitcase on the front seat",
+      "image": "art/shots/handoff.jpg"
+    },
+    "hotel-car": {
+      "framing": "wide, night, across the street",
+      "prompt": "seen through a taxi windscreen at night: across a wet street, a black 1950s sedan parked with its headlights off, two shapes in fedoras inside, a dark hotel facade with a half-dead neon sign",
+      "todo": true
+    },
+    "lobby": {
+      "framing": "interior, empty, dim",
+      "prompt": "an empty 1950s hotel lobby at night, the reception desk unattended, a black telephone receiver hanging off the hook swinging on its cord, a back door ajar",
+      "image": "art/shots/lobby.jpg"
+    },
+    "red-light": {
+      "framing": "wide, night, motion",
+      "prompt": "a yellow 1950s taxi speeding through a red traffic light on a wet night street, a parked police car at the corner, neon reflections",
+      "image": "art/shots/red-light.jpg"
+    },
+    "throw": {
+      "framing": "medium, grey dawn, low angle",
+      "prompt": "{dalva} at a steel bridge railing at grey dawn in fog, both arms raised holding a brown leather suitcase over the river, arms trembling, her face strained",
+      "image": "art/shots/throw.jpg"
+    }
+  }
+}

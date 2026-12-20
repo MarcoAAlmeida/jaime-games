@@ -92,6 +92,10 @@ in the root lock file), `index.html`, `src/`, `public/`, and optionally
 - Load the game's own files with relative paths (`fetch('tia/anims.json')`),
   so they resolve under `/<id>/`.
 - `npm run dev -w games/<id>` serves the game alone while working on it.
+- A `check` script in the game's `package.json` runs with `npm test`
+  (`test/games.test.ts`), so a failing one stops the deploy. Steps the
+  build needs (The Last Fare compiles its ink story) go in the game's
+  `vite.config.js` as a plugin, so they also run in dev.
 - `e2e/static-games.e2e.ts` smoke-tests every one of them on its own:
   it opens from the landing page, every file it asks for is there, and it
   draws without errors.
@@ -113,6 +117,9 @@ requests (`server/routes/media/[...path].get.ts`, `shared/media.ts`).
   `media` and upload again. The old version stays for anyone mid-game.
 - The catalog test fails when `media` and `media.json` disagree, and
   `e2e/static-games.e2e.ts` checks that every listed file is served.
+- The build doesn't wait for the upload; the tests do. Push a game that
+  needs new media on a branch, upload from it, commit `media.json` there,
+  then merge to `main`.
 - In dev, a file missing from the local bucket comes from the live site.
 
 ## Shared with jaime, on purpose

@@ -7,7 +7,12 @@ import { join } from 'node:path'
 import type { Catalog, GameManifest } from '../shared/catalog'
 import { byStarted, manifestProblems, thumbnailPath, toCatalogGame } from '../shared/catalog'
 
-export function readGames(root: string): GameManifest[] {
+/**
+ * `uploaded`: also check each game's media is uploaded (media.json). The
+ * tests do, so a deploy can't go out without it; the build doesn't, so a
+ * checkout can install and build before the upload.
+ */
+export function readGames(root: string, { uploaded = false } = {}): GameManifest[] {
   const dir = join(root, 'games')
   const problems: string[] = []
   const games: GameManifest[] = []
@@ -30,7 +35,7 @@ export function readGames(root: string): GameManifest[] {
     if (!found.length && !existsSync(join(dir, folder, g.thumbnail))) found.push(`${folder}: thumbnail ${g.thumbnail} is missing`)
     // a static game is built from its own workspace (scripts/games.ts)
     // media in the bucket: media.json says what was uploaded (scripts/media.ts)
-    if (!found.length && g.media !== undefined) {
+    if (uploaded && !found.length && g.media !== undefined) {
       const list = join(dir, folder, 'media.json')
       const uploaded = existsSync(list) ? (JSON.parse(readFileSync(list, 'utf8')) as { version?: string }).version : undefined
       if (uploaded !== g.media) found.push(`${folder}: media ${g.media} is not uploaded (media.json says ${uploaded ?? 'nothing'}); run scripts/media.ts`)

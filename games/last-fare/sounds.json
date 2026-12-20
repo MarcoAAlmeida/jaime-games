@@ -1,0 +1,276 @@
+{
+  "note": "Sound cues for The Last Fare. 'file' plays a file from public/ ('start' = offset in s, 'max' = cut after s); 'synth' is made in code (src/audio.js); a cue with neither shows its caption.",
+  "cues": {
+    "title": {
+      "type": "music",
+      "caption_pt": "tema de Dalva",
+      "caption_en": "Dalva's theme",
+      "desc": "Main theme, title_11 (ACE-Step 1.5 Base, no LoRA, seed 11).",
+      "file": "/audio/music/title.mp3",
+      "volume": 0.48
+    },
+    "pulse": {
+      "type": "music",
+      "caption_pt": "um baixo lento, como um coração",
+      "caption_en": "a slow bass pulse, like a heartbeat",
+      "desc": "Pier: one slow bass pulse, almost nothing. Take: last-fare-music-2 nolora/pulse_47.mp3 (Marco's pick, 2026-12-06).",
+      "file": "/audio/music/pulse.mp3",
+      "volume": 0.42
+    },
+    "tension": {
+      "type": "music",
+      "caption_pt": "baixo nervoso, trompete abafado",
+      "caption_en": "nervous bass, muted trumpet stabs",
+      "desc": "Roadblock: walking bass ostinato, muted trumpet stabs, brushes. Take: last-fare-music-2 nolora/tension_29.mp3 (Marco's pick, 2026-12-06).",
+      "file": "/audio/music/tension.mp3",
+      "volume": 0.42
+    },
+    "radio": {
+      "type": "music",
+      "caption_pt": "um bolero baixinho no rádio do saguão",
+      "caption_en": "a bolero playing low on the lobby radio",
+      "desc": "Hotel: diegetic 1950s bolero or samba-canção through a small radio. Take: last-fare-music-2 nolora/radio_47.mp3 (Marco's pick, 2026-12-06).",
+      "file": "/audio/music/radio.mp3",
+      "volume": 0.3
+    },
+    "dawn": {
+      "type": "music",
+      "caption_pt": "trompete sozinho, ao amanhecer",
+      "caption_en": "a lone trumpet at dawn",
+      "desc": "Bridge: M1 on a solo trumpet, rubato, very sparse. Take: last-fare-music-2 nolora/dawn_47.mp3 (Marco's pick, 2026-12-06).",
+      "file": "/audio/music/dawn.mp3",
+      "volume": 0.42
+    },
+    "end": {
+      "type": "music",
+      "caption_pt": "a última frase do tema",
+      "caption_en": "the theme's last phrase",
+      "desc": "Ending tag cut from title_11, under FIM. Uses title_11 from 0:44 to the end (tune 'start' by ear).",
+      "file": "/audio/music/title.mp3",
+      "start": 44,
+      "loop": false,
+      "volume": 0.48
+    },
+    "blackcar": {
+      "type": "sfx",
+      "caption_pt": "duas notas graves: o carro preto",
+      "caption_en": "two low notes: the black car",
+      "desc": "M3: two low notes, bass and low brass. Take: last-fare-music-3 nolora/blackcar_ostinato_47.mp3 (Marco's pick, 2026-12-06); plays its first 12 s, then fades.",
+      "file": "/audio/music/blackcar.mp3",
+      "volume": 0.48,
+      "max": 12
+    },
+    "headlights": {
+      "type": "sfx",
+      "caption_pt": "faróis na névoa, um acorde de metais",
+      "caption_en": "headlights in the fog, a brass chord",
+      "desc": "Stinger on the headlights clip.",
+      "synth": "headlights"
+    },
+    "comic": {
+      "type": "sfx",
+      "caption_pt": "um pizzicato desajeitado",
+      "caption_en": "a clumsy pizzicato",
+      "desc": "Small comic beat on Moura's 'Boa noite, motor...'.",
+      "synth": "comic"
+    },
+    "amb-rank": {
+      "type": "amb",
+      "caption_pt": "a cidade ao longe, um poste zumbindo",
+      "caption_en": "the city far off, a buzzing streetlamp",
+      "desc": "Taxi rank at 2 a.m.: fog, drizzle, streetlamp hum, distant traffic.",
+      "synth": "night+buzz",
+      "volume": 0.3,
+      "off": true
+    },
+    "amb-pier": {
+      "type": "amb",
+      "caption_pt": "água batendo, um apito de navio ao longe",
+      "caption_en": "lapping water, a distant foghorn",
+      "desc": "Pier: water, foghorn, creaking ropes.",
+      "synth": "water",
+      "volume": 0.36,
+      "off": true
+    },
+    "amb-road": {
+      "type": "amb",
+      "caption_pt": "motor em marcha lenta, vento",
+      "caption_en": "idling engine, wind",
+      "desc": "Roadblock: engine idle, wind.",
+      "synth": "engine+wind",
+      "volume": 0.3,
+      "off": true
+    },
+    "amb-hotel": {
+      "type": "amb",
+      "caption_pt": "neon zumbindo",
+      "caption_en": "buzzing neon",
+      "desc": "Hotel doorway.",
+      "synth": "night+buzz",
+      "volume": 0.36,
+      "off": true
+    },
+    "amb-bridge": {
+      "type": "amb",
+      "caption_pt": "vento, o rio lá embaixo",
+      "caption_en": "wind, the river below",
+      "desc": "Bridge at dawn: wind, river, a ship far away.",
+      "synth": "wind+water",
+      "volume": 0.3,
+      "off": true
+    },
+    "amb-garage": {
+      "type": "amb",
+      "caption_pt": "silêncio de garagem",
+      "caption_en": "garage silence",
+      "desc": "Garage at 6 a.m.",
+      "synth": "night",
+      "volume": 0.2,
+      "off": true
+    },
+    "door": {
+      "type": "sfx",
+      "caption_pt": "porta do carro",
+      "caption_en": "car door",
+      "desc": "Cab door.",
+      "file": "/audio/sfx/door.wav",
+      "volume": 0.35,
+      "source": "BigSoundBank #0655 \"Car door, slammed, recorded inside the car\", by Joseph Sardin, CC0 (bigsoundbank.com); cut, faded and normalised in last-fare-sfx-1"
+    },
+    "meter": {
+      "type": "sfx",
+      "caption_pt": "a bandeira do taxímetro desce",
+      "caption_en": "the meter flag clicks down",
+      "desc": "1950s taximeter flag ('bandeira').",
+      "file": "/audio/sfx/meter.wav",
+      "volume": 0.3,
+      "source": "BigSoundBank #0795 \"Large ratchet (two clicks, as the meter flag)\", by Joseph Sardin, CC0 (bigsoundbank.com); cut, faded and normalised in last-fare-sfx-1"
+    },
+    "engine": {
+      "type": "sfx",
+      "caption_pt": "o motor pega",
+      "caption_en": "the engine starts",
+      "desc": "Engine start."
+    },
+    "banknote": {
+      "type": "sfx",
+      "caption_pt": "uma nota no painel",
+      "caption_en": "a banknote on the dashboard",
+      "desc": "Paper note dropped on the dash."
+    },
+    "ticking": {
+      "type": "sfx",
+      "caption_pt": "o taxímetro tiquetaqueando",
+      "caption_en": "the meter ticking",
+      "desc": "Taximeter ticking while she waits."
+    },
+    "steps": {
+      "type": "sfx",
+      "caption_pt": "passos no cais",
+      "caption_en": "footsteps on the pier",
+      "desc": "Footsteps on wet planks."
+    },
+    "lighter": {
+      "type": "sfx",
+      "caption_pt": "um isqueiro",
+      "caption_en": "a lighter",
+      "desc": "Cigarette lighter in the black car."
+    },
+    "flashlight": {
+      "type": "sfx",
+      "caption_pt": "clique de lanterna",
+      "caption_en": "a flashlight click",
+      "desc": "Flashlight switched on.",
+      "file": "/audio/sfx/flashlight.wav",
+      "volume": 0.3,
+      "source": "BigSoundBank #0321 \"Switch #5\", by Joseph Sardin, CC0 (bigsoundbank.com); cut, faded and normalised in last-fare-sfx-1"
+    },
+    "barrier": {
+      "type": "sfx",
+      "caption_pt": "o cavalete se levanta",
+      "caption_en": "the barrier lifts",
+      "desc": "Wooden roadblock barrier."
+    },
+    "phone": {
+      "type": "sfx",
+      "caption_pt": "um telefone fora do gancho",
+      "caption_en": "a phone off the hook",
+      "desc": "Dial tone from a dangling receiver.",
+      "file": "/audio/sfx/phone.wav",
+      "volume": 0.12,
+      "source": "BigSoundBank #0767 \"French Dial Tone (the off-hook tone)\", by Joseph Sardin, CC0 (bigsoundbank.com); cut, faded and normalised in last-fare-sfx-1"
+    },
+    "backdoor": {
+      "type": "sfx",
+      "caption_pt": "a porta dos fundos batendo",
+      "caption_en": "the back door banging",
+      "desc": "Door banging in the wind."
+    },
+    "tyres": {
+      "type": "sfx",
+      "caption_pt": "pneus na rua molhada",
+      "caption_en": "tyres on the wet street",
+      "desc": "Car pulling away fast.",
+      "file": "/audio/sfx/tyres.wav",
+      "volume": 0.3,
+      "source": "BigSoundBank #2368 \"Screeching Tires #1\", by Joseph Sardin, CC0 (bigsoundbank.com); cut, faded and normalised in last-fare-sfx-1"
+    },
+    "horn": {
+      "type": "sfx",
+      "caption_pt": "uma buzina",
+      "caption_en": "a horn",
+      "desc": "Car horn."
+    },
+    "siren": {
+      "type": "sfx",
+      "caption_pt": "uma sirene baixa",
+      "caption_en": "a low siren",
+      "desc": "1950s police siren, low and slow."
+    },
+    "bottles": {
+      "type": "sfx",
+      "caption_pt": "garrafas de leite tilintando",
+      "caption_en": "milk bottles clinking",
+      "desc": "Milk truck: clinking glass bottles."
+    },
+    "garagedoor": {
+      "type": "sfx",
+      "caption_pt": "o portão da garagem desce",
+      "caption_en": "the garage door rolls down",
+      "desc": "Rolling garage door.",
+      "file": "/audio/sfx/garagedoor.wav",
+      "volume": 0.3,
+      "source": "BigSoundBank #2473 \"Manual roller shutter, closing, inside #2\", by Joseph Sardin, CC0 (bigsoundbank.com); cut, faded and normalised in last-fare-sfx-1"
+    },
+    "screwdriver": {
+      "type": "sfx",
+      "caption_pt": "chave de fenda no fecho",
+      "caption_en": "a screwdriver on the latch",
+      "desc": "Screwdriver forcing a latch."
+    },
+    "latch": {
+      "type": "sfx",
+      "caption_pt": "o fecho cede",
+      "caption_en": "the latch gives",
+      "desc": "Latch snapping open.",
+      "file": "/audio/sfx/latch.wav",
+      "volume": 0.45,
+      "source": "BigSoundBank #0037 \"Interior door lock\", by Joseph Sardin, CC0 (bigsoundbank.com); cut, faded and normalised in last-fare-sfx-1"
+    },
+    "page": {
+      "type": "sfx",
+      "caption_pt": "virar de página",
+      "caption_en": "a page turns",
+      "desc": "Magazine page turn (scene change)."
+    },
+    "pencil": {
+      "type": "sfx",
+      "caption_pt": "um lápis no caderno",
+      "caption_en": "a pencil on a notebook",
+      "desc": "Moura writing the plate: short pencil scratch.",
+      "file": "/audio/sfx/pencil.wav",
+      "volume": 0.4,
+      "source": "BigSoundBank #3234 \"Pencil #3\", by Joseph Sardin, CC0 (bigsoundbank.com); cut, faded and normalised in last-fare-sfx-1"
+    }
+  }
+}

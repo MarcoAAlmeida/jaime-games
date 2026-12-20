@@ -19,6 +19,7 @@
   ],
   "exclude": [
     "../test/catalog.test.ts",
-    "../test/media.test.ts"
+    "../test/media.test.ts",
+    "../test/games.test.ts"
   ]
 }
