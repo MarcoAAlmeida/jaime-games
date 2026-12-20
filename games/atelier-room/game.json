@@ -4,9 +4,10 @@
   "about": "Thimble-sized Tia explores her sewing room. Walk, jump and slide down walls to find the buttons.",
   "how": "1 player · phone or keyboard",
   "status": "playable",
+  "version": "0.1.0",
   "started": "2026-12-06",
   "featured": true,
-  "kind": "link",
-  "entry": "https://jaime.stream/atelier-room/",
+  "kind": "static",
+  "entry": "/atelier-room/",
   "thumbnail": "thumb.webp"
 }

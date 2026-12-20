@@ -92,9 +92,9 @@ in the root lock file), `index.html`, `src/`, `public/`, and optionally
 - Load the game's own files with relative paths (`fetch('tia/anims.json')`),
   so they resolve under `/<id>/`.
 - `npm run dev -w games/<id>` serves the game alone while working on it.
-- Each one gets a smoke test in `e2e/<id>.e2e.ts`: it opens from the
-  landing page, every file it asks for is there, and it draws without
-  errors.
+- `e2e/static-games.e2e.ts` smoke-tests every one of them on its own:
+  it opens from the landing page, every file it asks for is there, and it
+  draws without errors.
 
 ## Shared with jaime, on purpose
 

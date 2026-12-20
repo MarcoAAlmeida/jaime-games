@@ -38,8 +38,9 @@ export default defineNuxtConfig({
   },
   nitro: {
     preset: 'cloudflare-durable',
-    // Each built game is served at /<id>/ (see scripts/games.ts).
-    publicAssets: workspaceGames(import.meta.dirname).map(id => ({ dir: `../${OUT}/${id}`, baseURL: `/${id}` })),
+    // Each built game is served at /<id>/ (see scripts/games.ts). fallthrough:
+    // in dev, /atelier also prefixes /atelier-room, and must let it pass.
+    publicAssets: workspaceGames(import.meta.dirname).map(id => ({ dir: `../${OUT}/${id}`, baseURL: `/${id}`, fallthrough: true })),
     experimental: {
       websocket: true
     },

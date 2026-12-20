@@ -1,0 +1,398 @@
+{
+ "type": "map",
+ "version": "1.10",
+ "tiledversion": "1.11.0",
+ "orientation": "orthogonal",
+ "renderorder": "right-down",
+ "width": 120,
+ "height": 17,
+ "tilewidth": 32,
+ "tileheight": 32,
+ "infinite": false,
+ "compressionlevel": -1,
+ "nextlayerid": 4,
+ "nextobjectid": 23,
+ "tilesets": [],
+ "properties": [
+  {
+   "name": "floor",
+   "type": "int",
+   "value": 480
+  },
+  {
+   "name": "wallLeft",
+   "type": "int",
+   "value": 40
+  },
+  {
+   "name": "wallRight",
+   "type": "int",
+   "value": 3800
+  }
+ ],
+ "layers": [
+  {
+   "id": 1,
+   "name": "solids",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "objects": [
+    {
+     "id": 1,
+     "name": "",
+     "type": "books",
+     "x": 150,
+     "y": 330,
+     "width": 60,
+     "height": 150,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 2,
+     "name": "",
+     "type": "spool",
+     "x": 330,
+     "y": 400,
+     "width": 100,
+     "height": 80,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "color",
+       "value": "#ffe86a7f"
+      }
+     ]
+    },
+    {
+     "id": 3,
+     "name": "",
+     "type": "thimble",
+     "x": 620,
+     "y": 420,
+     "width": 70,
+     "height": 60,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 4,
+     "name": "",
+     "type": "thimble",
+     "x": 1150,
+     "y": 420,
+     "width": 70,
+     "height": 60,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 5,
+     "name": "",
+     "type": "shelf",
+     "x": 1250,
+     "y": 330,
+     "width": 250,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 6,
+     "name": "",
+     "type": "shelf",
+     "x": 1560,
+     "y": 200,
+     "width": 260,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 7,
+     "name": "",
+     "type": "spool",
+     "x": 2250,
+     "y": 400,
+     "width": 100,
+     "height": 80,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "color",
+       "value": "#fff2b04a"
+      }
+     ]
+    },
+    {
+     "id": 8,
+     "name": "",
+     "type": "thimble",
+     "x": 2510,
+     "y": 420,
+     "width": 70,
+     "height": 60,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 9,
+     "name": "",
+     "type": "shelf",
+     "x": 2400,
+     "y": 300,
+     "width": 280,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 10,
+     "name": "",
+     "type": "spool",
+     "x": 2710,
+     "y": 310,
+     "width": 70,
+     "height": 170,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "color",
+       "value": "#ff6fa8dc"
+      }
+     ]
+    },
+    {
+     "id": 11,
+     "name": "",
+     "type": "thimble",
+     "x": 3150,
+     "y": 420,
+     "width": 70,
+     "height": 60,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 12,
+     "name": "",
+     "type": "shelf",
+     "x": 3000,
+     "y": 320,
+     "width": 400,
+     "height": 16,
+     "rotation": 0,
+     "visible": true
+    },
+    {
+     "id": 13,
+     "name": "",
+     "type": "spool",
+     "x": 3640,
+     "y": 280,
+     "width": 70,
+     "height": 200,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "color",
+       "value": "#ff5ec8a8"
+      }
+     ]
+    },
+    {
+     "id": 22,
+     "name": "",
+     "type": "thimble",
+     "x": 3540,
+     "y": 420,
+     "width": 70,
+     "height": 60,
+     "rotation": 0,
+     "visible": true
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "name": "buttons",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "objects": [
+    {
+     "id": 14,
+     "name": "",
+     "type": "button",
+     "x": 95,
+     "y": 150,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "color",
+       "value": "#fff39ab0"
+      }
+     ]
+    },
+    {
+     "id": 15,
+     "name": "",
+     "type": "button",
+     "x": 180,
+     "y": 290,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "color",
+       "value": "#ffffd23f"
+      }
+     ]
+    },
+    {
+     "id": 16,
+     "name": "",
+     "type": "button",
+     "x": 1700,
+     "y": 160,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "color",
+       "value": "#ffb18cf0"
+      }
+     ]
+    },
+    {
+     "id": 17,
+     "name": "",
+     "type": "button",
+     "x": 2300,
+     "y": 355,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "color",
+       "value": "#ff5ec8a8"
+      }
+     ]
+    },
+    {
+     "id": 18,
+     "name": "",
+     "type": "button",
+     "x": 2540,
+     "y": 255,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "color",
+       "value": "#ffe86a7f"
+      }
+     ]
+    },
+    {
+     "id": 19,
+     "name": "",
+     "type": "button",
+     "x": 3300,
+     "y": 280,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "color",
+       "value": "#fff2b04a"
+      }
+     ]
+    },
+    {
+     "id": 20,
+     "name": "",
+     "type": "button",
+     "x": 3755,
+     "y": 150,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true,
+     "properties": [
+      {
+       "name": "color",
+       "type": "color",
+       "value": "#ff6fa8dc"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": 3,
+   "name": "spawn",
+   "type": "objectgroup",
+   "draworder": "topdown",
+   "opacity": 1,
+   "visible": true,
+   "x": 0,
+   "y": 0,
+   "objects": [
+    {
+     "id": 21,
+     "name": "tia",
+     "type": "spawn",
+     "x": 1920,
+     "y": 480,
+     "width": 0,
+     "height": 0,
+     "point": true,
+     "rotation": 0,
+     "visible": true
+    }
+   ]
+  }
+ ]
+}
