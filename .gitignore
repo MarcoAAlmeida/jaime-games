@@ -9,3 +9,7 @@ dist/
 .idea/
 test-results/
 playwright-report/
+
+# Generated from games/*/ by scripts/catalog.ts
+public/catalog.json
+public/thumbs/

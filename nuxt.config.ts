@@ -1,4 +1,6 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { writeCatalog } from './scripts/catalog'
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
@@ -24,6 +26,11 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   // Dark first, like jaime; light is supported.
   colorMode: { preference: 'dark', fallback: 'dark' },
+  hooks: {
+    // games/*/game.json -> public/catalog.json and public/thumbs/, before
+    // every dev start and build. A bad manifest stops the build.
+    'build:before': () => { writeCatalog(import.meta.dirname) }
+  },
   nitro: {
     preset: 'cloudflare-durable',
     experimental: {

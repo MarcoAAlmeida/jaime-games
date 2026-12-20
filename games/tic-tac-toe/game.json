@@ -1,0 +1,11 @@
+{
+  "id": "tic-tac-toe",
+  "title": "Tic-Tac-Toe",
+  "about": "Start a match, share the QR code and play from two screens.",
+  "how": "2 players online · phone or desktop",
+  "status": "playable",
+  "started": "2026-12-16",
+  "kind": "page",
+  "entry": "/tic-tac-toe",
+  "thumbnail": "thumb.png"
+}

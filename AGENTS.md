@@ -58,6 +58,25 @@ overlay when held upright, and a manifest so iPhone gets fullscreen from
 the home screen. See "Phones" in `docs/03-knowledge/pixijs-lessons.md`; it applies to
 DOM games too.
 
+## Games and the catalog
+
+Every published game has a folder `games/<id>/` with a `game.json`
+manifest and a 16:9 thumbnail (960×540, png, webp or jpg). The fields and
+their rules are in `shared/catalog.ts`; `kind` is `page` (a page of this
+app, under `app/pages/<id>`), `static` (a built game served at `/<id>/`)
+or `link` (hosted elsewhere for now). A game without a folder is not
+listed anywhere.
+
+- The landing page reads the manifests at build time
+  (`app/utils/games.ts`), newest `started` first.
+- Before every dev start and build, `scripts/catalog.ts` writes
+  `public/catalog.json` (absolute addresses, for jaime.stream's homepage)
+  and copies the thumbnails to `public/thumbs/<id>.<ext>`. Both are
+  generated and gitignored.
+- `test/catalog.test.ts` fails on any bad manifest or missing thumbnail,
+  so a bad one stops the deploy.
+- `featured: true` puts a game first on jaime.stream's homepage.
+
 ## Shared with jaime, on purpose
 
 - **Visual identity** — jaime's design system, copied by hand:

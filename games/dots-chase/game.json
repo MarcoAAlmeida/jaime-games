@@ -1,0 +1,11 @@
+{
+  "id": "dots-chase",
+  "title": "Dots Chase",
+  "about": "The square has 45 seconds to touch the circle. Then you swap. Share the QR code and play from two screens.",
+  "how": "2 players online · phone or desktop",
+  "status": "playable",
+  "started": "2026-12-16",
+  "kind": "page",
+  "entry": "/dots-chase",
+  "thumbnail": "thumb.png"
+}
