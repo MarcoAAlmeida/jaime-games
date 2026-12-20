@@ -1,9 +1,11 @@
 // Games with their own build: a games/<id>/ folder with a package.json is an
 // npm workspace (a Vite project). buildGames() builds each one with base
 // /<id>/ into .games/<id>/ (gitignored); nuxt.config.ts serves that folder at
-// /<id>/ and runs buildGames before every dev start and build.
-import { existsSync, readdirSync } from 'node:fs'
+// /<id>/ and runs buildGames before every dev start and build. A game with
+// media (shared/media.ts) gets its address as import.meta.env.MEDIA.
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { mediaBase } from '../shared/media'
 
 export const OUT = '.games'
 
@@ -21,11 +23,14 @@ export async function buildGames(root: string) {
   for (const id of workspaceGames(root)) {
     const dir = join(root, 'games', id)
     const config = join(dir, 'vite.config.js')
+    const { media } = JSON.parse(readFileSync(join(dir, 'game.json'), 'utf8')) as { media?: string }
     await build({
       root: dir,
       configFile: existsSync(config) ? config : false,
       base: `/${id}/`,
       logLevel: 'warn',
+      // the game's media in the bucket: fetch(import.meta.env.MEDIA + 'shots/s01.jpg')
+      define: { 'import.meta.env.MEDIA': JSON.stringify(media ? mediaBase(id, media) : '') },
       build: { outDir: join(root, OUT, id), emptyOutDir: true }
     })
   }

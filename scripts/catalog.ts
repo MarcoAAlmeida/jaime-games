@@ -29,6 +29,12 @@ export function readGames(root: string): GameManifest[] {
     const g = m as GameManifest
     if (!found.length && !existsSync(join(dir, folder, g.thumbnail))) found.push(`${folder}: thumbnail ${g.thumbnail} is missing`)
     // a static game is built from its own workspace (scripts/games.ts)
+    // media in the bucket: media.json says what was uploaded (scripts/media.ts)
+    if (!found.length && g.media !== undefined) {
+      const list = join(dir, folder, 'media.json')
+      const uploaded = existsSync(list) ? (JSON.parse(readFileSync(list, 'utf8')) as { version?: string }).version : undefined
+      if (uploaded !== g.media) found.push(`${folder}: media ${g.media} is not uploaded (media.json says ${uploaded ?? 'nothing'}); run scripts/media.ts`)
+    }
     if (!found.length && g.kind === 'static' && !existsSync(join(dir, folder, 'package.json'))) found.push(`${folder}: a static game needs its own package.json`)
     problems.push(...found)
     if (!found.length) games.push(g)

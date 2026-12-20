@@ -13,6 +13,10 @@
     "directory": ".output/public",
     "binding": "ASSETS"
   },
+  // Games' large files (shared/media.ts), served at /media/<id>/<version>/.
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "jaime-games-media" }
+  ],
   "durable_objects": {
     "bindings": [
       { "name": "$DurableObject", "class_name": "$DurableObject" }

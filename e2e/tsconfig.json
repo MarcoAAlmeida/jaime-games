@@ -20,6 +20,7 @@
     ".",
     "../playwright.config.ts",
     "../test/catalog.test.ts",
+    "../test/media.test.ts",
     "../scripts/catalog.ts"
   ]
 }

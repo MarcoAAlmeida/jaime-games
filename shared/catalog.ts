@@ -2,6 +2,7 @@
 // landing page lists them, and the build publishes them as /catalog.json
 // for other sites (jaime.stream's homepage). No file access here: this
 // module runs in the browser too. Reading the folder is scripts/catalog.ts.
+import { VERSION } from './media'
 
 export const SITE = 'https://games.jaime.stream'
 
@@ -32,10 +33,12 @@ export interface GameManifest {
   entry: string
   /** file name in the game's folder: 16:9, 960×540, png, webp or jpg */
   thumbnail: string
+  /** version of the game's media in the R2 bucket, served at /media/<id>/<media>/ (shared/media.ts) */
+  media?: string
 }
 
 /** One entry of /catalog.json: addresses are absolute. */
-export interface CatalogGame extends Omit<GameManifest, 'entry' | 'thumbnail' | 'kind'> {
+export interface CatalogGame extends Omit<GameManifest, 'entry' | 'thumbnail' | 'kind' | 'media'> {
   kind: GameKind
   url: string
   thumbnail: string
@@ -46,7 +49,7 @@ export interface Catalog {
   games: CatalogGame[]
 }
 
-const KEYS = ['id', 'title', 'about', 'how', 'status', 'version', 'started', 'featured', 'kind', 'entry', 'thumbnail']
+const KEYS = ['id', 'title', 'about', 'how', 'status', 'version', 'started', 'featured', 'kind', 'entry', 'thumbnail', 'media']
 
 /** Every problem with one manifest, or none. `folder` is the game's folder name. */
 export function manifestProblems(m: unknown, folder: string): string[] {
@@ -65,6 +68,7 @@ export function manifestProblems(m: unknown, folder: string): string[] {
   if (!KINDS.includes(g.kind as GameKind)) p.push(`${folder}: kind must be one of ${KINDS.join(', ')}`)
   if (typeof g.started === 'string' && !/^\d{4}-\d{2}-\d{2}$/.test(g.started)) p.push(`${folder}: started must be YYYY-MM-DD`)
   if (g.version !== undefined) text('version')
+  if (g.media !== undefined && (typeof g.media !== 'string' || !VERSION.test(g.media))) p.push(`${folder}: media must be a version like 1 or 2026-12-20`)
   if (g.featured !== undefined && typeof g.featured !== 'boolean') p.push(`${folder}: featured must be true or false`)
   if (typeof g.thumbnail === 'string' && !/^[\w.-]+\.(png|webp|jpg)$/.test(g.thumbnail)) p.push(`${folder}: thumbnail must be a png, webp or jpg file name in the folder`)
   if (typeof g.entry === 'string') {
@@ -86,7 +90,7 @@ export function thumbnailPath(g: Pick<GameManifest, 'id' | 'thumbnail'>) {
 }
 
 export function toCatalogGame(g: GameManifest): CatalogGame {
-  const { entry, thumbnail, ...rest } = g
+  const { entry, thumbnail, media: _media, ...rest } = g
   return {
     ...rest,
     url: entry.startsWith('https://') ? entry : SITE + entry,

@@ -1,10 +1,13 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
+import { mediaBase, type MediaList } from '../shared/media'
 import { readGames } from '../scripts/catalog'
 import { person, PHONE, test } from './helpers'
 
 // Smoke test for every game with its own build (kind static, built by
 // scripts/games.ts): its catalog card opens it at /<id>/, every file it asks
-// for is there, and it draws without errors.
+// for is there, and it draws without errors; and every file its media.json
+// lists is served from the bucket.
 const root = new URL('..', import.meta.url).pathname
 for (const game of readGames(root).filter(g => g.kind === 'static')) {
   test(`${game.id} opens from the catalog and draws`, async ({ browser }) => {
@@ -20,5 +23,17 @@ for (const game of readGames(root).filter(g => g.kind === 'static')) {
     await p.waitForLoadState('networkidle')
     await p.screenshot({ path: test.info().outputPath(`${game.id}.png`) })
     expect(errors).toEqual([])
+  })
+}
+
+for (const game of readGames(root).filter(g => g.media)) {
+  test(`${game.id}'s media is all in the bucket`, async ({ request }) => {
+    const file = `${root}games/${game.id}/media.json`
+    const list = (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { files: [] }) as MediaList
+    for (const f of list.files) {
+      const r = await request.head(mediaBase(game.id, game.media!) + f.path)
+      expect(r.status(), f.path).toBe(200)
+      expect(r.headers()['content-length'], f.path).toBe(String(f.bytes))
+    }
   })
 }

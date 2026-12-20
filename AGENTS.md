@@ -96,6 +96,25 @@ in the root lock file), `index.html`, `src/`, `public/`, and optionally
   it opens from the landing page, every file it asks for is there, and it
   draws without errors.
 
+### Media in the bucket
+
+Large files (pictures, sound, video) don't go in git. They live in the R2
+bucket `jaime-games-media` (binding `MEDIA` in `wrangler.jsonc`) and are
+served at `/media/<id>/<version>/<path>`, cached for a year, with range
+requests (`server/routes/media/[...path].get.ts`, `shared/media.ts`).
+
+- The manifest's `"media": "1"` names the version a game uses. A built
+  game reads its address as `import.meta.env.MEDIA` (`/media/<id>/1/`).
+- `node scripts/media.ts <id> <folder>` uploads every file under the
+  folder to that version and writes `games/<id>/media.json` (path, size,
+  sha256 of each file). It needs a Cloudflare login, so Marco runs it on
+  his machine; `--local` fills only the dev server's bucket.
+- A version never changes once uploaded: for new or changed files, raise
+  `media` and upload again. The old version stays for anyone mid-game.
+- The catalog test fails when `media` and `media.json` disagree, and
+  `e2e/static-games.e2e.ts` checks that every listed file is served.
+- In dev, a file missing from the local bucket comes from the live site.
+
 ## Shared with jaime, on purpose
 
 - **Visual identity** — jaime's design system, copied by hand:

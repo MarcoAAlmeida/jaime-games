@@ -18,6 +18,7 @@
     "../test"
   ],
   "exclude": [
-    "../test/catalog.test.ts"
+    "../test/catalog.test.ts",
+    "../test/media.test.ts"
   ]
 }
