@@ -14,5 +14,7 @@ The same layout is used in `jaime`, `jaime-games` and `boterie`:
 | [`04-roadmap/`](./04-roadmap/index.md) | Points to the one roadmap, in jaime |
 | `99-archive/` | Frozen history: earlier roadmaps and plans. Ignore it unless asked. |
 
+Game concepts are in [`concepts/`](../concepts/README.md), outside `docs/`.
+
 Docs are background. Current behaviour is in the code and its tests; when
 the two disagree, the code wins.

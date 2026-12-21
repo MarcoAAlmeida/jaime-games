@@ -60,6 +60,10 @@ DOM games too.
 
 ## Games and the catalog
 
+Game concepts live in `concepts/<id>/README.md` (see `concepts/README.md`),
+not under `games/`: a concept is not built or listed.
+
+
 Every published game has a folder `games/<id>/` with a `game.json`
 manifest and a 16:9 thumbnail (960×540, png, webp or jpg). The fields and
 their rules are in `shared/catalog.ts`; `kind` is `page` (a page of this
