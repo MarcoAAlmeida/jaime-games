@@ -69,8 +69,9 @@ function fbm(n, x, y, octaves) {
 
 /**
  * A new map. `size` is its width in metres, `cell` the distance between
- * height samples. Returns the grid and what the colours need: the riverbed
- * mask and the scorch left by craters.
+ * height samples. Returns the heights (metres) and, two bytes per sample,
+ * what the colours need: how much riverbed is there and how scorched it is
+ * (0..255). Both go to the GPU as they are.
  */
 export function makeTerrain(seed, size, cell) {
   const rand = random(seed)
@@ -78,8 +79,7 @@ export function makeTerrain(seed, size, cell) {
   const n = Math.round(size / cell) // cells per side
   const side = n + 1 // samples per side
   const height = new Float32Array(side * side)
-  const bed = new Float32Array(side * side) // 1 in the riverbed, 0 away from it
-  const scorch = new Float32Array(side * side)
+  const marks = new Uint8Array(side * side * 2) // [riverbed, scorch] per sample
 
   const wind = rand() * Math.PI // dune crests run across this direction
   const cw = Math.cos(wind), sw = Math.sin(wind)
@@ -105,10 +105,10 @@ export function makeTerrain(seed, size, cell) {
       const floor = 22 * fbm(hills, x / 3000, z / 3000, 2) - 9 // low and smooth, so the bed runs level-ish
       h = lerp(h, Math.min(h, floor), inBed)
       height[j * side + i] = h
-      bed[j * side + i] = smooth(30, 10, d)
+      marks[(j * side + i) * 2] = Math.round(255 * smooth(30, 10, d))
     }
   }
-  return { seed, size, cell, n, side, height, bed, scorch }
+  return { seed, size, cell, n, side, height, marks }
 }
 
 /** Height at a point in map metres (0..size), between the samples. */
@@ -134,30 +134,8 @@ export function crater(t, x, z, radius = 14, depth = 5) {
       const d = Math.hypot(i * t.cell - x, j * t.cell - z) / radius
       if (d < 1) t.height[k] -= depth * (1 - d * d)
       else if (d < 1.35) t.height[k] += depth * 0.22 * Math.sin((d - 1) / 0.35 * Math.PI) // the thrown-up rim
-      t.scorch[k] = Math.max(t.scorch[k], smooth(1.8, 0.6, d))
+      t.marks[k * 2 + 1] = Math.max(t.marks[k * 2 + 1], Math.round(255 * smooth(1.8, 0.6, d)))
     }
   }
   return { i0, i1, j0, j1 }
-}
-
-// Palette: sand, pale dune crests, darker hollows, rock on steep faces, dry
-// scrub on gentle low ground, cracked clay in the riverbed, soot for scorch.
-const SAND = [0.91, 0.76, 0.53], CREST = [0.96, 0.84, 0.62], HOLLOW = [0.82, 0.64, 0.42]
-const ROCK = [0.62, 0.45, 0.31], DARKROCK = [0.5, 0.36, 0.26], SCRUB = [0.66, 0.62, 0.38]
-const CLAY = [0.79, 0.7, 0.58], SOOT = [0.2, 0.15, 0.12]
-
-/** The colour of one triangle, from its height, slope and what lies there. */
-export function triangleColor(t, avgHeight, slopeY, bedAmount, scorchAmount, jitter, out) {
-  let c
-  if (slopeY < 0.8) c = slopeY < 0.66 ? DARKROCK : ROCK
-  else if (avgHeight > 30) c = CREST
-  else if (avgHeight < -2 && bedAmount < 0.2 && jitter > 0.9) c = SCRUB
-  else c = avgHeight < 4 ? HOLLOW : SAND
-  const b = bedAmount, s = scorchAmount * 0.85, k = 0.97 + jitter * 0.05
-  for (let a = 0; a < 3; a++) {
-    let v = lerp(c[a], CLAY[a], b)
-    v = lerp(v, SOOT[a], s)
-    out[a] = Math.min(1, v * k)
-  }
-  return out
 }

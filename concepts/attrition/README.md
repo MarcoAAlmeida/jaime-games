@@ -74,7 +74,9 @@ Water and steep slopes can’t be built on.
 
 **Scale is measured, not guessed.** Slice 0 starts with a small map and grows it until panning on a real phone stops feeling smooth; that limit sets the map size, the height-sample spacing and the chunk size. Gun range and sight range follow from the map size: any gun can reach any point, so finding the target is the hard part.
 
-**Measured in slice 0 (2026-12-21).** An 8 km map (8192 m, a height sample every 8 m, 1024 chunks of 32×32 cells, 2.1 million triangles) still pans smoothly on Marco's phone, at 120 fps. That is the largest size tried on the phone so far, not yet its limit. On a laptop (headless Chromium) the same map builds in about 1 s and takes about 330 MB of JavaScript memory; 16 km takes 1.2 GB and 32 km 4.7 GB. So memory, not drawing, is the wall: slice 0 gives every triangle its own three vertices for the flat-shaded look. Going further means sharing vertices, coarser detail far from the camera, or heights kept on the GPU.
+**Measured in slice 0 (2026-12-21).** An 8 km map (8192 m, a height sample every 8 m, 2.1 million triangles as meshes) pans smoothly on Marco's phone, at 120 fps. Building every triangle as a mesh, memory was the wall: 330 MB for 8 km, 1.2 GB for 16 km, 4.7 GB for 32 km.
+
+So the ground was rebuilt in three steps: the heights live on the GPU as a texture (about 6 bytes per sample), one small grid is drawn as tiles that get coarser away from the camera (a quadtree, 10k to 250k triangles whatever the map's size), and the map is made in a Web Worker. On a laptop (headless Chromium) the JavaScript memory is now 31 MB for 8 km, 126 MB for 32 km and 425 MB for 64 km, the largest an 8192-pixel texture holds at 8 m. Making the map is the new limit: 0.4 s for 8 km, 6 s for 32 km, 24 s for 64 km on the laptop, more on a phone.
 
 **Stack**
 

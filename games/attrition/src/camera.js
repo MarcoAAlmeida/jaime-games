@@ -27,6 +27,7 @@ export function makeCamera(scene, canvas, t, onTap) {
 
   function settle() {
     camera.radius = Math.min(far, Math.max(near, camera.radius))
+    camera.minZ = Math.max(1, camera.radius * 0.02) // keeps depth precise on big maps
     const zoom = (Math.log(camera.radius) - Math.log(near)) / (Math.log(far) - Math.log(near)) // 0 near, 1 far
     const tilt = TILT_NEAR + (TILT_FAR - TILT_NEAR) * zoom + tiltOffset
     camera.beta = Math.min(TILT_NEAR + 0.25, Math.max(TILT_FAR * 0.5, tilt))

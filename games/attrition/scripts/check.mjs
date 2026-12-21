@@ -10,11 +10,13 @@ assert.ok(a.height.every(Number.isFinite), 'every height is a number')
 
 let lo = Infinity, hi = -Infinity
 for (const h of a.height) { lo = Math.min(lo, h); hi = Math.max(hi, h) }
-const bed = a.bed.filter(v => v > 0.9).length / a.bed.length
+let inBed = 0
+for (let k = 0; k < a.marks.length; k += 2) if (a.marks[k] > 230) inBed++
+const bed = inBed / (a.side * a.side)
 assert.ok(bed > 0.01 && bed < 0.2, `one riverbed crosses the map (${(bed * 100).toFixed(1)}% of it)`)
 
 const before = heightAt(a, 500, 500)
 crater(a, 500, 500)
 assert.ok(heightAt(a, 500, 500) < before - 3, 'a crater digs a bowl')
-assert.ok(a.scorch[Math.round(500 / 8) * a.side + Math.round(500 / 8)] > 0.9, 'and scorches the ground')
+assert.ok(a.marks[(Math.round(500 / 8) * a.side + Math.round(500 / 8)) * 2 + 1] > 230, 'and scorches the ground')
 console.log(`attrition: ok, heights ${lo.toFixed(1)} to ${hi.toFixed(1)} m, riverbed ${(bed * 100).toFixed(1)}% of the map`)
