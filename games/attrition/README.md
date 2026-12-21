@@ -19,6 +19,7 @@ and how long the map took to make.
 | `src/worker.js` | makes the map off the main thread and hands the arrays over |
 | `src/ground.js` | the terrain on screen: heights and marks as GPU textures; one 32×32 grid reused as tiles, fine near the camera and coarser far away (a quadtree), stitched where sizes meet; flat shading and colours in the shader; a crater uploads only its patch |
 | `src/camera.js` | the camera from above, tilt following zoom within limits; pan, pinch, twist to turn, two-finger or right-drag tilt and turn, wheel, tap |
+| `src/overlay.js` | on top of the map: a compass that turns with it (tap: north up), a ring under each finger, a label naming the gesture |
 | `src/main.js` | the page: engine, the corner readout, the URL parameters |
 | `scripts/check.mjs` | runs with `npm test`: same seed, same map; a crater digs and scorches |
 

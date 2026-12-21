@@ -11,6 +11,11 @@ import { Color4 } from '@babylonjs/core/Maths/math.color.js'
 import { seedFrom, crater } from './terrain.js'
 import { makeGround, TILE } from './ground.js'
 import { makeCamera } from './camera.js'
+import { makeOverlay } from './overlay.js'
+
+// each item kept on one line when the hint wraps
+const HINT = ['drag: pan', 'pinch: zoom', 'twist: turn', '2 fingers ↕: tilt', 'tap: crater', 'compass: north']
+  .map(h => h.replaceAll(' ', '\u00a0')).join(' · ')
 
 const params = new URLSearchParams(location.search)
 const seedText = params.get('seed') || String(Math.floor(Math.random() * 1e6))
@@ -52,6 +57,7 @@ worker.onmessage = ({ data: terrain }) => {
     craters++
   })
   ground = makeGround(scene, camera, terrain)
+  makeOverlay(camera)
   const ready = Math.round(performance.now() - started)
   const capped = size < Math.round(asked / step) * step ? ` (largest this GPU allows)` : ''
 
@@ -59,7 +65,7 @@ worker.onmessage = ({ data: terrain }) => {
     hud.innerHTML = `seed ${seedText}  ·  ${Math.round(engine.getFps())} fps\n`
       + `${km}${capped} · ${cell} m cells · ${ground.tiles} tiles · ${Math.round(ground.triangles / 1000)}k tris\n`
       + `made in ${terrain.ms} ms, ready in ${ready} ms · ${craters} craters\n`
-      + '<span class="hint">drag: pan · pinch: zoom · twist: turn · 2 fingers ↕: tilt · tap: crater</span>'
+      + `<span class="hint">${HINT}</span>`
   }
   drawHud()
   setInterval(drawHud, 500)

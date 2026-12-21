@@ -6,6 +6,9 @@
 //   two fingers up or down together: tilt   twist two fingers: turn the map
 //   wheel: zoom toward the pointer          right-drag: up/down tilts, sideways turns
 //   (tilt stays within limits; turning is free)
+// While a gesture lasts, `camera.onGesture` (if set) hears what it was read
+// as and where the fingers are, for the on-screen feedback; null at the end.
+// `camera.faceNorth()` turns the map back to north-up.
 //   a short tap or click without moving: `onTap` with the ground point
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera.js'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js'
@@ -138,6 +141,38 @@ export function makeCamera(scene, canvas, t, onTap) {
     return together && vertical && steady ? 'tilt' : 'pinch'
   }
 
+  // What the current gesture was read as, for the feedback overlay.
+  const deg = r => Math.round(r * 180 / Math.PI)
+  const heading = () => ((deg(camera.alpha + Math.PI / 2) % 360) + 360) % 360 // 0 is north up, clockwise
+  let reading = null
+  function report(kind) {
+    if (kind) reading = kind
+    if (!camera.onGesture) return
+    if (!down.size) { reading = null; camera.onGesture(null); return }
+    const label = reading === 'tilt' ? `tilt ${deg(camera.beta)}°`
+      : reading === 'look' ? `tilt ${deg(camera.beta)}° · turn ${heading()}°`
+      : reading === 'zoom' ? 'zoom'
+      : reading === 'turn' ? `zoom · turn ${heading()}°`
+      : reading === 'pan' ? 'pan' : ''
+    camera.onGesture({ fingers: [...down.values()], label })
+  }
+  let wheelTimer = 0
+
+  /** Turns the map back to north-up, over a moment. */
+  camera.faceNorth = () => {
+    const from = camera.alpha
+    let to = -Math.PI / 2
+    while (to - from > Math.PI) to -= 2 * Math.PI
+    while (from - to > Math.PI) to += 2 * Math.PI
+    const t0 = performance.now(), ms = 450
+    const step = () => {
+      const k = Math.min(1, (performance.now() - t0) / ms), e = 1 - (1 - k) ** 3
+      turn(from + (to - from) * e - camera.alpha)
+      if (k < 1) requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }
+
   canvas.addEventListener('pointerdown', (e) => {
     try { canvas.setPointerCapture(e.pointerId) } catch { } // not every pointer can be captured
     const p = local(e)
@@ -145,6 +180,8 @@ export function makeCamera(scene, canvas, t, onTap) {
     if (down.size === 1) gesture = { start: p, t0: performance.now(), multi: false, button: e.button, moved: 0 }
     else if (gesture) gesture.multi = true
     if (down.size === 2) pinch = { ...twoFinger(), mode: null, start: twoFinger(), twist: 0, turning: false }
+    if (down.size === 1) reading = null
+    report(down.size === 1 ? (e.button === 2 ? 'look' : null) : 'reading')
   })
 
   canvas.addEventListener('pointermove', (e) => {
@@ -157,8 +194,12 @@ export function makeCamera(scene, canvas, t, onTap) {
       if (gesture?.button === 2) {
         tilt(p.y - last.y)
         turn((p.x - last.x) * TURN_SPEED)
+        report('look')
       }
-      else pan(p.x - last.x, p.y - last.y)
+      else {
+        pan(p.x - last.x, p.y - last.y)
+        report(gesture && gesture.moved >= TAP_MOVE && !gesture.multi ? 'pan' : null)
+      }
     }
     else if (down.size === 2 && pinch) {
       const now = twoFinger()
@@ -173,6 +214,7 @@ export function makeCamera(scene, canvas, t, onTap) {
         else if (Math.abs(pinch.twist += d) > TWIST) { pinch.turning = true; turn(pinch.twist, now.mid.x, now.mid.y) }
       }
       Object.assign(pinch, { dist: now.dist, mid: now.mid, ys: now.ys, angle: now.angle })
+      report(pinch.mode === 'tilt' ? 'tilt' : pinch.mode === 'pinch' ? (pinch.turning ? 'turn' : 'zoom') : 'reading')
     }
   })
 
@@ -181,6 +223,8 @@ export function makeCamera(scene, canvas, t, onTap) {
     const p = local(e)
     down.delete(e.pointerId)
     if (down.size < 2) pinch = null
+    if (down.size === 1) reading = null // the finger left behind only holds the map
+    report()
     if (down.size === 0 && gesture) {
       const tap = !gesture.multi && gesture.button === 0 && gesture.moved < TAP_MOVE && performance.now() - gesture.t0 < TAP_TIME
       gesture = null
@@ -191,12 +235,15 @@ export function makeCamera(scene, canvas, t, onTap) {
     }
   }
   canvas.addEventListener('pointerup', up)
-  canvas.addEventListener('pointercancel', (e) => { down.delete(e.pointerId); gesture = null; pinch = null })
+  canvas.addEventListener('pointercancel', (e) => { down.delete(e.pointerId); gesture = null; pinch = null; report() })
   canvas.addEventListener('contextmenu', e => e.preventDefault())
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault()
     const p = local(e)
     zoomAt(Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), p.x, p.y)
+    camera.onGesture?.({ fingers: [], label: 'zoom' })
+    clearTimeout(wheelTimer)
+    wheelTimer = setTimeout(() => { if (!down.size) camera.onGesture?.(null) }, 500)
   }, { passive: false })
 
   return camera
