@@ -10,7 +10,7 @@ shows the seed, the frame rate, the map size, the chunks and the triangles,
 to find the largest map a phone pans smoothly.
 
 - `?seed=` digits or any text; the same seed always gives the same map (kept in the address).
-- `?size=` the map's width in metres, in whole chunks (default 1024).
+- `?size=` the map's width in metres, in whole chunks (default 8192, 8 km).
 - `?cell=` metres between height samples (default 8).
 
 | File | What |

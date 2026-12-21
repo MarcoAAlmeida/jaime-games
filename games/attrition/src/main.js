@@ -2,7 +2,7 @@
 // pan, zoom, and tap to drop a crater. The corner shows the seed and the
 // frame rate, to measure the largest map a phone pans smoothly.
 //   ?seed=<digits or text>   the same seed always gives the same map
-//   ?size=<metres>           the map's width (default 1024)
+//   ?size=<metres>           the map's width (default 8192: 8 km, measured smooth on a phone)
 //   ?cell=<metres>           the distance between height samples (default 8)
 import { Engine } from '@babylonjs/core/Engines/engine.js'
 import { Scene } from '@babylonjs/core/scene.js'
@@ -19,7 +19,7 @@ const params = new URLSearchParams(location.search)
 const seedText = params.get('seed') || String(Math.floor(Math.random() * 1e6))
 const cell = Math.min(32, Math.max(2, Number(params.get('cell')) || 8))
 const step = cell * CHUNK // the map grows by whole chunks
-const size = Math.min(32768, Math.max(step, Math.round((Number(params.get('size')) || 1024) / step) * step))
+const size = Math.min(32768, Math.max(step, Math.round((Number(params.get('size')) || 8192) / step) * step))
 // Keep the seed in the address, so a reload or a shared link shows the same map.
 if (params.get('seed') !== seedText) {
   params.set('seed', seedText)
