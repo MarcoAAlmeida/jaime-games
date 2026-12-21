@@ -5,6 +5,7 @@ import { Level } from './level.js';
 import { Music } from './music.js';
 import { createPanel } from './panel.js';
 import { Player } from './player.js';
+import { goFullscreen, portrait, touch } from './screen.js';
 
 TextureSource.defaultOptions.scaleMode = 'nearest'; // pixel art: no smoothing
 
@@ -32,6 +33,14 @@ app.stage.addChildAt(far, 0);
 
 world.addChild(level.view);
 const input = new Input();
+if (touch) {
+  // phones: buttons over the game, the panel folded away behind ☰ (index.html styles body.touch)
+  document.body.classList.add('touch');
+  input.bindTouch([...document.querySelectorAll('#pad [data-action]')]);
+  const panel = document.getElementById('panel');
+  document.getElementById('menu').addEventListener('click', () => panel.classList.toggle('open'));
+  addEventListener('pointerup', () => goFullscreen());
+}
 const player = new Player(sheet, level);
 world.addChild(player.view);
 
@@ -41,7 +50,7 @@ globalThis.__game = { app, level, player, input, music }; // for the browser con
 
 let acc = 0;
 app.ticker.add((ticker) => {
-  acc += Math.min(ticker.deltaMS / 1000, 0.1);
+  acc += portrait() ? 0 : Math.min(ticker.deltaMS / 1000, 0.1); // held upright: paused
   while (acc >= STEP) {
     if (input.pressed('debug')) player.hitbox.visible = debug.hitboxes = !debug.hitboxes;
     player.update(input);

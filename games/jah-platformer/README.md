@@ -18,6 +18,9 @@ Keys:
 - Shift/X: dash (one dash in the air)
 - F2: hitboxes
 
+On a phone (held sideways): ◀ ▶ run, jump, dash buttons over the game; ☰ opens the panel.
+Android goes full screen on the first tap; an upright phone is asked to turn.
+
 Panel (right, Tweakpane), in three tabs:
 - Music: track, Play/Stop, volume, mute, autoplay (first key or click starts the music), credit
 - Player: live tuning of config.js numbers; "Log values" prints them for copying back

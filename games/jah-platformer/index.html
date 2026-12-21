@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <title>jah platformer</title>
     <style>
       html, body { margin: 0; height: 100%; background: #1d1a24; color: #eee; font: 14px system-ui, sans-serif; }
@@ -12,6 +12,34 @@
       #panel { width: 300px; flex: none; }
       #hud { opacity: 0.8; }
       kbd { background: #333; border-radius: 3px; padding: 0 4px; }
+      #menu, #pad, #rotate { display: none; }
+
+      /* phones (main.js adds .touch): the game fills the screen, buttons over it, panel behind ☰ */
+      body.touch { overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+      body.touch #wrap { position: fixed; inset: 0; padding: 0; align-items: center; justify-content: center; }
+      body.touch #left { justify-content: center; height: 100%; }
+      body.touch #game canvas { width: min(100vw, calc(100dvh * 16 / 9)); }
+      body.touch #hud { display: none; }
+      body.touch #panel { display: none; position: fixed; top: 8px; right: 8px; width: min(300px, 60vw); max-height: calc(100dvh - 16px); overflow-y: auto; z-index: 3; touch-action: pan-y; }
+      body.touch #panel.open { display: block; }
+      body.touch #menu { display: block; position: fixed; top: 8px; left: 8px; z-index: 4; }
+      body.touch #pad { display: block; }
+      body.touch:has(#panel.open) #pad { display: none; } /* settings open: no buttons over them */
+      #menu, #pad button { font: 700 22px system-ui, sans-serif; color: #fff; background: rgb(29 26 36 / 0.45);
+        border: 2px solid rgb(255 255 255 / 0.5); border-radius: 50%; width: 52px; height: 52px; padding: 0; }
+      #pad button { position: fixed; z-index: 2; width: 72px; height: 72px; touch-action: none; }
+      #pad button.down { background: rgb(255 255 255 / 0.4); }
+      #pad [data-action="left"] { left: 16px; bottom: 16px; }
+      #pad [data-action="right"] { left: 100px; bottom: 16px; }
+      #pad [data-action="dash"] { right: 100px; bottom: 16px; font-size: 16px; }
+      #pad [data-action="jump"] { right: 16px; bottom: 56px; font-size: 16px; }
+
+      /* phones held upright: ask to turn (the game pauses meanwhile) */
+      #rotate { position: fixed; inset: 0; z-index: 10; background: #1d1a24; color: #eee; font: 600 20px system-ui, sans-serif;
+        text-align: center; align-items: center; justify-content: center; flex-direction: column; gap: 18px; }
+      #rotate .phone { width: 46px; height: 80px; border: 4px solid #eee; border-radius: 9px; animation: turn 2s ease-in-out infinite; }
+      @keyframes turn { 0%, 30% { transform: rotate(0) } 60%, 100% { transform: rotate(90deg) } }
+      @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
     </style>
   </head>
   <body>
@@ -27,6 +55,14 @@
       </div>
       <div id="panel"></div>
     </div>
+    <button id="menu" aria-label="Settings">☰</button>
+    <div id="pad">
+      <button data-action="left" aria-label="Run left">◀</button>
+      <button data-action="right" aria-label="Run right">▶</button>
+      <button data-action="dash" aria-label="Dash">dash</button>
+      <button data-action="jump" aria-label="Jump">jump</button>
+    </div>
+    <div id="rotate" data-testid="turn-phone"><div class="phone"></div><div>Turn your phone sideways</div></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
