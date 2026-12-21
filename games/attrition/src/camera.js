@@ -1,0 +1,154 @@
+// The camera looks down on the map from above, like a tactical screen. The
+// tilt follows the zoom (straight down from far away, slanted up close) and
+// both stay within limits. Input, written here rather than Babylon's own so
+// that a tap and a drag are told apart:
+//   one finger, or a mouse drag: pan        two fingers: pinch to zoom, and pan
+//   wheel: zoom toward the pointer          right-drag: tilt, within the limits
+//   a short tap or click without moving: `onTap` with the ground point
+import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera.js'
+import { Vector3 } from '@babylonjs/core/Maths/math.vector.js'
+import '@babylonjs/core/Culling/ray.js' // scene.createPickingRay
+import { heightAt } from './terrain.js'
+
+const TILT_FAR = 0.12, TILT_NEAR = 0.85 // radians from straight down
+const TAP_MOVE = 10, TAP_TIME = 450 // a tap moves less (px) and lasts less (ms)
+
+export function makeCamera(scene, canvas, t, onTap) {
+  const half = t.size / 2
+  const near = 60, far = Math.max(400, t.size * 1.05)
+  const camera = new ArcRotateCamera('camera', -Math.PI / 2, 0.5, far * 0.55, new Vector3(0, 0, 0), scene)
+  camera.minZ = 1
+  camera.maxZ = far * 4
+  camera.fov = 0.8
+  let tiltOffset = 0 // added by right-drag, kept within the limits
+
+  const ground = (x, z) => heightAt(t, x + half, z + half)
+
+  function settle() {
+    camera.radius = Math.min(far, Math.max(near, camera.radius))
+    const zoom = (Math.log(camera.radius) - Math.log(near)) / (Math.log(far) - Math.log(near)) // 0 near, 1 far
+    const tilt = TILT_NEAR + (TILT_FAR - TILT_NEAR) * zoom + tiltOffset
+    camera.beta = Math.min(TILT_NEAR + 0.25, Math.max(TILT_FAR * 0.5, tilt))
+    camera.target.x = Math.min(half, Math.max(-half, camera.target.x))
+    camera.target.z = Math.min(half, Math.max(-half, camera.target.z))
+    camera.target.y = ground(camera.target.x, camera.target.z)
+  }
+  settle()
+
+  /** The ground point under a screen point (CSS px), by marching the ray over the heightmap. */
+  function pick(px, py) {
+    const ray = scene.createPickingRay(px, py, null, camera)
+    const o = ray.origin, d = ray.direction
+    const step = t.cell * 0.5, max = camera.maxZ
+    let prev = 0
+    for (let s = 0; s < max; s += step) {
+      const x = o.x + d.x * s, z = o.z + d.z * s
+      if (Math.abs(x) > half + t.cell * 4 || Math.abs(z) > half + t.cell * 4) {
+        if (s > camera.radius * 3) return null
+        prev = s
+        continue
+      }
+      if (o.y + d.y * s <= ground(x, z)) {
+        let lo = prev, hi = s // narrow it down between the last step above ground and this one
+        for (let k = 0; k < 12; k++) {
+          const m = (lo + hi) / 2
+          if (o.y + d.y * m <= ground(o.x + d.x * m, o.z + d.z * m)) hi = m
+          else lo = m
+        }
+        return new Vector3(o.x + d.x * hi, 0, o.z + d.z * hi)
+      }
+      prev = s
+    }
+    return null
+  }
+
+  /** Zooms by `factor`, keeping the ground under (px, py) where it is. */
+  function zoomAt(factor, px, py) {
+    const before = pick(px, py)
+    const r0 = camera.radius
+    camera.radius = Math.min(far, Math.max(near, r0 * factor))
+    if (before) {
+      const k = 1 - camera.radius / r0
+      camera.target.x += (before.x - camera.target.x) * k
+      camera.target.z += (before.z - camera.target.z) * k
+    }
+    settle()
+  }
+
+  /** Moves the map with the finger: screen px to ground metres. */
+  function pan(dx, dy) {
+    const perPx = (2 * camera.radius * Math.tan(camera.fov / 2)) / canvas.clientHeight
+    camera.target.x -= dx * perPx
+    camera.target.z += dy * perPx / Math.max(0.35, Math.cos(camera.beta))
+    settle()
+  }
+
+  // Pointer bookkeeping: every finger (or the mouse) by id.
+  const down = new Map()
+  let gesture = null // { start, t0, multi, button }
+  let pinch = null // { dist, mid }
+
+  const local = e => {
+    const r = canvas.getBoundingClientRect()
+    return { x: e.clientX - r.left, y: e.clientY - r.top }
+  }
+  const twoFinger = () => {
+    const [a, b] = [...down.values()]
+    return { dist: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId)
+    const p = local(e)
+    down.set(e.pointerId, p)
+    if (down.size === 1) gesture = { start: p, t0: performance.now(), multi: false, button: e.button, moved: 0 }
+    else if (gesture) gesture.multi = true
+    if (down.size === 2) pinch = twoFinger()
+  })
+
+  canvas.addEventListener('pointermove', (e) => {
+    const last = down.get(e.pointerId)
+    if (!last) return
+    const p = local(e)
+    down.set(e.pointerId, p)
+    if (gesture) gesture.moved = Math.max(gesture.moved, Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y))
+    if (down.size === 1) {
+      if (gesture?.button === 2) {
+        tiltOffset = Math.min(0.5, Math.max(-0.5, tiltOffset + (p.y - last.y) * 0.004))
+        settle()
+      }
+      else pan(p.x - last.x, p.y - last.y)
+    }
+    else if (down.size === 2 && pinch) {
+      const now = twoFinger()
+      pan(now.mid.x - pinch.mid.x, now.mid.y - pinch.mid.y)
+      if (now.dist > 0) zoomAt(pinch.dist / now.dist, now.mid.x, now.mid.y)
+      pinch = now
+    }
+  })
+
+  const up = (e) => {
+    if (!down.has(e.pointerId)) return
+    const p = local(e)
+    down.delete(e.pointerId)
+    if (down.size < 2) pinch = null
+    if (down.size === 0 && gesture) {
+      const tap = !gesture.multi && gesture.button === 0 && gesture.moved < TAP_MOVE && performance.now() - gesture.t0 < TAP_TIME
+      gesture = null
+      if (tap) {
+        const hit = pick(p.x, p.y)
+        if (hit) onTap(hit.x + half, hit.z + half)
+      }
+    }
+  }
+  canvas.addEventListener('pointerup', up)
+  canvas.addEventListener('pointercancel', (e) => { down.delete(e.pointerId); gesture = null; pinch = null })
+  canvas.addEventListener('contextmenu', e => e.preventDefault())
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault()
+    const p = local(e)
+    zoomAt(Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), p.x, p.y)
+  }, { passive: false })
+
+  return camera
+}

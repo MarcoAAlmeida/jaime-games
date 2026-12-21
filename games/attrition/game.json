@@ -1,0 +1,12 @@
+{
+  "id": "attrition",
+  "title": "Attrition",
+  "about": "Artillery on a desert front you can scar. For now a sandbox: pan the map and drop craters.",
+  "how": "1 player · phone or mouse",
+  "status": "in-progress",
+  "version": "0.0",
+  "started": "2026-12-21",
+  "kind": "static",
+  "entry": "/attrition/",
+  "thumbnail": "thumb.webp"
+}

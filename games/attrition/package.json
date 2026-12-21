@@ -1,0 +1,13 @@
+{
+  "name": "@jaime-games/attrition",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5176 --host",
+    "check": "node scripts/check.mjs"
+  },
+  "dependencies": {
+    "@babylonjs/core": "^9.40.0"
+  }
+}

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>Attrition</title>
+    <meta name="theme-color" content="#e9d2a6" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #e9d2a6; overflow: hidden; overscroll-behavior: none;
+        touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+      #map { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+      #hud { position: fixed; top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left));
+        padding: 6px 9px; border-radius: 6px; background: rgb(40 28 20 / 0.62); color: #fbeed6;
+        font: 600 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; pointer-events: none; white-space: pre; }
+      #hud .hint { font-weight: 400; opacity: 0.75; }
+    </style>
+  </head>
+  <body>
+    <canvas id="map"></canvas>
+    <div id="hud"></div>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
