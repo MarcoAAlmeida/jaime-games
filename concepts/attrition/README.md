@@ -120,7 +120,7 @@ Each addition either buys information or spends it, which keeps fog of war at th
 | Ammunition types | Each shell behaves differently: napalm that runs downhill and pools (faked, no liquid simulation), multiple re-entry vehicles that split over the target, gliding bombs | Far in the future; each type needs its own counter and its own cost |
 | Research (tech tree) | Spends resources to unlock enhancements, such as seeing the full flight track of enemy shells | Uses resources the front also needs; far in the future, after the slices in the plan |
 
-All but research are in the plan below. The shell camera comes first because it adds the most feel for the least work.
+All but research and ammunition types are in the plan below, as slice 5 (the shell camera) and the later slices.
 
 ## Similar games
 
