@@ -32,9 +32,11 @@ for (const game of readGames(root).filter(g => g.media)) {
     const file = `${root}games/${game.id}/media.json`
     const list = (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { files: [] }) as MediaList
     for (const f of list.files) {
-      const r = await request.head(mediaBase(game.id, game.media!) + f.path)
-      expect(r.status(), f.path).toBe(200)
-      expect(r.headers()['content-length'], f.path).toBe(String(f.bytes))
+      // one byte is enough: content-range gives the size (HEAD loses its length on Cloudflare)
+      const r = await request.get(mediaBase(game.id, game.media!) + f.path, { headers: { range: 'bytes=0-0' } })
+      expect(r.status(), f.path).toBe(206)
+      expect(r.headers()['content-range'], f.path).toBe(`bytes 0-0/${f.bytes}`)
+      expect(r.headers()['content-type'], f.path).toBe(f.type)
     }
   })
 }
