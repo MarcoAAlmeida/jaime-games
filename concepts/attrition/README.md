@@ -72,25 +72,19 @@ Water and steep slopes can’t be built on.
 
 ## Scale and tech
 
-The target is a map of about 8 × 6 km, sized so a player needs 1–2 minutes of panning to sweep the enemy’s whole sector. All of these numbers are starting points, to tune once it is playable.
-
-| Item | Starting value | Why |
-| --- | --- | --- |
-| Map | 8 × 6 km | Two 8 × 2 km home sectors with a 2 km no man’s land between |
-| Heightmap | one sample per 4 m, 2000 × 1500 (3 M samples) | Fine enough for craters about 10 m across, and about 12 MB as floats |
-| Terrain chunks | 256 m square, about 750 of them | Only the chunks a crater touches are rebuilt; distant chunks use coarser meshes (LOD) |
-| Gun range | about 10 km at full charge | The map is 10 km corner to corner, so any gun can reach any target; finding it is the hard part |
-| Sight range | about 1.5 km from a gun, more from high ground | You can pan the whole map, but you have to search for the enemy’s gun and buildings |
+**Scale is measured, not guessed.** Slice 0 starts with a small map and grows it until panning on a real phone stops feeling smooth; that limit sets the map size, the height-sample spacing and the chunk size. Gun range and sight range follow from the map size: any gun can reach any point, so finding the target is the hard part.
 
 **Stack**
 
-- **Three.js** for rendering, built as a static Vite game in `games/<id>/` like Tia’s Atelier, with WebGL2 and flat-shaded meshes. Babylon.js would also work, but Three.js is lighter and fits the repo’s “bring your own build” games.
+- **Babylon.js** for rendering, built as a static Vite game in `games/<id>/` like Tia’s Atelier, importing only the modules it uses from `@babylonjs/core`. Terrain is a flat-shaded mesh in chunks, so a crater rebuilds only the chunk it touches; props are thin instances, so thousands cost little. The camera looks down from above, with its tilt and zoom held within limits.
+- **Havok** (`@babylonjs/havok`, free with Babylon.js) only for how things look when they break: a building collapsing, debris, a toppling mast. It never decides a hit.
+- **The interface in HTML** over the canvas: the aiming controls, wind, the Battle Damage Report.
 - **Our own ballistics**, not a physics engine: a fixed-step integration of gravity and wind (drag later), plus a ray-march against the heightmap to find the impact. It is a few dozen lines, and the same code runs in the browser and on the server.
-- **Map generation in a Web Worker** in the browser, so the page doesn’t freeze while it builds. The map is rebuilt from the seed plus the list of craters so far; it is never sent as data.
+- **The map comes from the seed.** It is rebuilt from the seed plus the list of craters so far, in a Web Worker so the page doesn’t freeze; whether the room sends the seed or a small binary heightmap is measured in slice 0.
 - **A `MatchRoom` on PartyServer** in `rooms/`, holding the turn order, seats, the crater list and each side’s gun and buildings. The server computes every shot and sends each player only their own view, as Naval Battle does. Clients animate the track the server sends, so small floating-point differences between browsers never decide a hit.
 - **AI players run in the room**, on the server, so they obey the same fog as people.
 
-**Performance budget:** 60 fps on a 2020-era laptop with integrated graphics, and under 3 seconds from opening the page to seeing the map. Phones count from Phase 0: panning the map by touch has to feel smooth, tested on a real phone.
+**Performance budget:** 60 fps on a 2020-era laptop with integrated graphics, and under 3 seconds from opening the page to seeing the map. Phones count from slice 0: panning the map by touch has to feel smooth, tested on a real phone.
 
 ## Players, turns and AI
 
@@ -124,7 +118,7 @@ Each addition either buys information or spends it, which keeps fog of war at th
 | Moving guns (shoot and scoot) | Relocate a gun a short way after firing | Costs a turn, during which the gun can’t fire |
 | Supply and attrition | Each side has limited shells and builds more each turn | Turns long matches into an economy, the attrition war of the theme |
 | Ammunition types | Each shell behaves differently: napalm that runs downhill and pools (faked, no liquid simulation), multiple re-entry vehicles that split over the target, gliding bombs | Far in the future; each type needs its own counter and its own cost |
-| Research (tech tree) | Spends resources to unlock enhancements, such as seeing the full flight track of enemy shells | Uses resources the front also needs; far in the future, beyond the six phases |
+| Research (tech tree) | Spends resources to unlock enhancements, such as seeing the full flight track of enemy shells | Uses resources the front also needs; far in the future, after the slices in the plan |
 
 All but research are in the plan below. The shell camera comes first because it adds the most feel for the least work.
 
@@ -161,17 +155,17 @@ carries a multiplayer 3D game in the browser; neither plays like Attrition.
 
 ## Plan
 
-The work runs in six phases. Each ends with something you can play and test on a phone as well as a desktop.
+From small to big, one slice at a time. Each slice ends with something you can play on a phone and a desktop, and a gate you check by playing it.
 
-| Phase | What it adds | Gate (checked by playing, on a phone and a desktop) |
+| Slice | What it adds | Gate |
 | --- | --- | --- |
-| 0 · Terrain sandbox | Seeded heightmap with hills and ridges, rivers carved downhill, low-poly chunks with coarser meshes in the distance, minimap, whole-map panning by touch or mouse | Panning feels good on a phone; 60 fps on a laptop; the same seed gives the same map |
-| 1 · One gun, solo | Azimuth, elevation and charge; ballistics with wind; craters that reshape the ground; live shell track and numbered impacts on the minimap; dummy targets to hit | Walking three shots onto a target feels good |
-| 2 · Versus | Match room with 2–6 seats, simultaneous turns, hidden layout of battery and buildings; bracketing AI in empty seats; out when the gun or all buildings are destroyed; first Battle Damage Report | A full match against AI, and one between two people |
-| 3 · Fog of war | The enemy’s gun and buildings hidden outside line of sight, fading last-known markers, craters always visible; a muzzle flash gives a gun away; enemy shells show only their crater | Nothing hidden is in the data a player's browser receives |
-| 4 · Feel | Shell camera, sound, falling trees and props, scorched ground; wind shown in the world (smoke, grass), not only as an arrow | A match is fun to watch, not only to play |
-| 5 · Recon and strike | Recon and strike drones, missiles, counter-battery radar, guns that move; limited shells and supply each turn: the attrition economy | |
+| 0 · Desert sandbox | A seeded desert heightmap (dunes, ridges, a dry riverbed), low-poly and flat-shaded, seen from above; pan and pinch-zoom; tap to drop a crater | Panning feels good on a phone; the same seed gives the same map; the largest smooth map size is measured |
+| 1 · One gun, solo | Place a gun; azimuth, elevation and charge; ballistics with wind; live shell track; craters; numbered impacts on the minimap | Walking three shots onto a marked spot feels good |
+| 2 · Hidden layout, solo | Lay out your gun and buildings Battleship-style; a hidden enemy layout to find; hit or miss in a first Battle Damage Report; out when the gun or all buildings are destroyed | A whole solo match is worth finishing |
+| 3 · Two players | The match room: two seats, simultaneous turns, shots computed on the server, each side sees only its own layout | A full match between two people, on two phones |
+| 4 · AI and more seats | Bracketing AI in empty seats; up to 6 sides | A match against AI is a fair fight at each difficulty |
+| 5 · Feel | Shell camera, sound, collapsing buildings and debris (Havok), scorched ground, wind you can see | A match is fun to watch, not only to play |
+| 6 · Fog of war | Sight lines, fading last-known markers, a muzzle flash that gives a gun away, enemy shells that show only their crater | Nothing hidden is in the data a player’s browser receives |
+| Later | Recon and strike drones, missiles, counter-battery radar, moving guns, supply, ammunition types, research | One addition per slice |
 
-Solo play is possible after phase 1; versus after phase 2.
-
-Phases 0 and 1 need no server: a static Vite game in `games/<id>/` with a fixed seed is enough to prove the terrain, the arc and the craters. The room arrives in Phase 2. Fog comes after a full match works, because it is easier to hide information in a game that already runs than to build both at once.
+Slices 0 to 2 need no server: the enemy layout in slice 2 is made in the browser, which is fine for solo play. The room arrives in slice 3, and from then on the server holds every hidden layout.
