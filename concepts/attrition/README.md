@@ -74,6 +74,8 @@ Water and steep slopes can’t be built on.
 
 **Scale is measured, not guessed.** Slice 0 starts with a small map and grows it until panning on a real phone stops feeling smooth; that limit sets the map size, the height-sample spacing and the chunk size. Gun range and sight range follow from the map size: any gun can reach any point, so finding the target is the hard part.
 
+**Measured in slice 0 (2026-12-21).** An 8 km map (8192 m, a height sample every 8 m, 1024 chunks of 32×32 cells, 2.1 million triangles) still pans smoothly on Marco's phone, at 120 fps. That is the largest size tried on the phone so far, not yet its limit. On a laptop (headless Chromium) the same map builds in about 1 s and takes about 330 MB of JavaScript memory; 16 km takes 1.2 GB and 32 km 4.7 GB. So memory, not drawing, is the wall: slice 0 gives every triangle its own three vertices for the flat-shaded look. Going further means sharing vertices, coarser detail far from the camera, or heights kept on the GPU.
+
 **Stack**
 
 - **Babylon.js** for rendering, built as a static Vite game in `games/<id>/` like Tia’s Atelier, importing only the modules it uses from `@babylonjs/core`. Terrain is a flat-shaded mesh in chunks, so a crater rebuilds only the chunk it touches; props are thin instances, so thousands cost little. The camera looks down from above, with its tilt and zoom held within limits.
