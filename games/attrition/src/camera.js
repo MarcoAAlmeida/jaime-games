@@ -3,14 +3,18 @@
 // both stay within limits. Input, written here rather than Babylon's own so
 // that a tap and a drag are told apart:
 //   one finger, or a mouse drag: pan        two fingers: pinch to zoom, and pan
-//   wheel: zoom toward the pointer          right-drag: tilt, within the limits
+//   two fingers up or down together: tilt   wheel: zoom toward the pointer
+//   right-drag: tilt                        (tilt stays within the limits)
 //   a short tap or click without moving: `onTap` with the ground point
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera.js'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js'
 import '@babylonjs/core/Culling/ray.js' // scene.createPickingRay
 import { heightAt } from './terrain.js'
 
-const TILT_FAR = 0.12, TILT_NEAR = 0.85 // radians from straight down
+const TILT_FAR = 0.12, TILT_NEAR = 0.85 // radians from straight down, before the player tilts
+const TILT_MIN = 0.06, TILT_MAX = 1.35 // the limits whatever the player does (1.35: about 77°, the horizon in view)
+const TILT_SPEED = 0.005 // radians per px of drag
+const GESTURE_PX = 12 // two fingers move this far before the gesture is read as tilt or pinch
 const TAP_MOVE = 10, TAP_TIME = 450 // a tap moves less (px) and lasts less (ms)
 const PAN_SPEED = 1.5 // the map moves this many times as far as the finger (Marco: a little faster)
 
@@ -21,7 +25,7 @@ export function makeCamera(scene, canvas, t, onTap) {
   camera.minZ = 1
   camera.maxZ = far * 4
   camera.fov = 0.8
-  let tiltOffset = 0 // added by right-drag, kept within the limits
+  let tiltOffset = 0 // added by the player's tilt, kept within the limits
 
   const ground = (x, z) => heightAt(t, x + half, z + half)
 
@@ -30,7 +34,8 @@ export function makeCamera(scene, canvas, t, onTap) {
     camera.minZ = Math.max(1, camera.radius * 0.02) // keeps depth precise on big maps
     const zoom = (Math.log(camera.radius) - Math.log(near)) / (Math.log(far) - Math.log(near)) // 0 near, 1 far
     const tilt = TILT_NEAR + (TILT_FAR - TILT_NEAR) * zoom + tiltOffset
-    camera.beta = Math.min(TILT_NEAR + 0.25, Math.max(TILT_FAR * 0.5, tilt))
+    camera.beta = Math.min(TILT_MAX, Math.max(TILT_MIN, tilt))
+    tiltOffset = camera.beta - (tilt - tiltOffset) // so tilting past a limit doesn't store up
     camera.target.x = Math.min(half, Math.max(-half, camera.target.x))
     camera.target.z = Math.min(half, Math.max(-half, camera.target.z))
     camera.target.y = ground(camera.target.x, camera.target.z)
@@ -77,6 +82,12 @@ export function makeCamera(scene, canvas, t, onTap) {
     settle()
   }
 
+  /** Tilts by a drag of dy px: down tilts toward the horizon. */
+  function tilt(dy) {
+    tiltOffset += dy * TILT_SPEED
+    settle()
+  }
+
   /** Moves the map with the finger: screen px to ground metres. */
   function pan(dx, dy) {
     const perPx = PAN_SPEED * (2 * camera.radius * Math.tan(camera.fov / 2)) / canvas.clientHeight
@@ -88,7 +99,7 @@ export function makeCamera(scene, canvas, t, onTap) {
   // Pointer bookkeeping: every finger (or the mouse) by id.
   const down = new Map()
   let gesture = null // { start, t0, multi, button }
-  let pinch = null // { dist, mid }
+  let pinch = null // { dist, mid, ys, mode: null until read, then 'tilt' or 'pinch', start }
 
   const local = e => {
     const r = canvas.getBoundingClientRect()
@@ -96,16 +107,26 @@ export function makeCamera(scene, canvas, t, onTap) {
   }
   const twoFinger = () => {
     const [a, b] = [...down.values()]
-    return { dist: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
+    return { dist: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, ys: [a.y, b.y] }
+  }
+  // Two fingers moving up or down together, without spreading, tilt; anything else pinches.
+  function readGesture(start, now) {
+    const dy0 = now.ys[0] - start.ys[0], dy1 = now.ys[1] - start.ys[1]
+    const moved = Math.max(Math.abs(dy0), Math.abs(dy1), Math.abs(now.mid.x - start.mid.x), Math.abs(now.dist - start.dist))
+    if (moved < GESTURE_PX) return null
+    const together = Math.sign(dy0) === Math.sign(dy1) && Math.min(Math.abs(dy0), Math.abs(dy1)) > GESTURE_PX * 0.5
+    const vertical = Math.abs(now.mid.y - start.mid.y) > 2 * Math.abs(now.mid.x - start.mid.x)
+    const steady = Math.abs(now.dist - start.dist) < Math.abs(now.mid.y - start.mid.y) * 0.5
+    return together && vertical && steady ? 'tilt' : 'pinch'
   }
 
   canvas.addEventListener('pointerdown', (e) => {
-    canvas.setPointerCapture(e.pointerId)
+    try { canvas.setPointerCapture(e.pointerId) } catch { } // not every pointer can be captured
     const p = local(e)
     down.set(e.pointerId, p)
     if (down.size === 1) gesture = { start: p, t0: performance.now(), multi: false, button: e.button, moved: 0 }
     else if (gesture) gesture.multi = true
-    if (down.size === 2) pinch = twoFinger()
+    if (down.size === 2) pinch = { ...twoFinger(), mode: null, start: twoFinger() }
   })
 
   canvas.addEventListener('pointermove', (e) => {
@@ -116,16 +137,19 @@ export function makeCamera(scene, canvas, t, onTap) {
     if (gesture) gesture.moved = Math.max(gesture.moved, Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y))
     if (down.size === 1) {
       if (gesture?.button === 2) {
-        tiltOffset = Math.min(0.5, Math.max(-0.5, tiltOffset + (p.y - last.y) * 0.004))
-        settle()
+        tilt(p.y - last.y)
       }
       else pan(p.x - last.x, p.y - last.y)
     }
     else if (down.size === 2 && pinch) {
       const now = twoFinger()
-      pan(now.mid.x - pinch.mid.x, now.mid.y - pinch.mid.y)
-      if (now.dist > 0) zoomAt(pinch.dist / now.dist, now.mid.x, now.mid.y)
-      pinch = now
+      if (!pinch.mode) pinch.mode = readGesture(pinch.start, now)
+      if (pinch.mode === 'tilt') tilt(now.mid.y - pinch.mid.y)
+      else if (pinch.mode === 'pinch') {
+        pan(now.mid.x - pinch.mid.x, now.mid.y - pinch.mid.y)
+        if (now.dist > 0) zoomAt(pinch.dist / now.dist, now.mid.x, now.mid.y)
+      }
+      Object.assign(pinch, { dist: now.dist, mid: now.mid, ys: now.ys })
     }
   })
 
