@@ -12,6 +12,7 @@ import { heightAt } from './terrain.js'
 
 const TILT_FAR = 0.12, TILT_NEAR = 0.85 // radians from straight down
 const TAP_MOVE = 10, TAP_TIME = 450 // a tap moves less (px) and lasts less (ms)
+const PAN_SPEED = 1.5 // the map moves this many times as far as the finger (Marco: a little faster)
 
 export function makeCamera(scene, canvas, t, onTap) {
   const half = t.size / 2
@@ -77,7 +78,7 @@ export function makeCamera(scene, canvas, t, onTap) {
 
   /** Moves the map with the finger: screen px to ground metres. */
   function pan(dx, dy) {
-    const perPx = (2 * camera.radius * Math.tan(camera.fov / 2)) / canvas.clientHeight
+    const perPx = PAN_SPEED * (2 * camera.radius * Math.tan(camera.fov / 2)) / canvas.clientHeight
     camera.target.x -= dx * perPx
     camera.target.z += dy * perPx / Math.max(0.35, Math.cos(camera.beta))
     settle()
