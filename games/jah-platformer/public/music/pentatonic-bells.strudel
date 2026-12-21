@@ -1,0 +1,1 @@
+n("0 2 4 5 7 4 2 0").scale("C:major:pentatonic").s("triangle").fast(2).gain(0.6).delay(0.5).every(3, rev)

@@ -1,0 +1,10 @@
+[
+  { "id": "caverave", "title": "Caverave", "author": "Felix Roos", "license": "CC BY-NC-SA 4.0",
+    "source": "https://strudel.cc/examples/ (via jaime content/patterns)" },
+  { "id": "dinofunk", "title": "Dinofunk", "author": "Felix Roos", "license": "CC BY-NC-SA 4.0",
+    "source": "https://strudel.cc/examples/ (via jaime content/patterns)" },
+  { "id": "pentatonic-bells", "title": "Pentatonic bells", "author": "strudel.cc docs example", "license": "not stated (strudel.cc docs example)",
+    "source": "https://strudel.cc/learn/tonal/ (via jaime content/patterns)" },
+  { "id": "triangle-skank", "title": "Triangle skank", "author": "strudel.cc docs example", "license": "not stated (strudel.cc docs example)",
+    "source": "https://strudel.cc/learn/tonal/ (via jaime content/patterns)" }
+]

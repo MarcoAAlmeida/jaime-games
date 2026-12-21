@@ -1,0 +1,1 @@
+note("<c3 e3 g3>").struct("~ x ~ x").s("triangle").release(0.15).gain(0.5).room(0.3)
