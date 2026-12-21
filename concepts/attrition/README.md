@@ -118,6 +118,35 @@ Each addition either buys information or spends it, which keeps fog of war at th
 
 All but research are in the plan below. The shell camera comes first because it adds the most feel for the least work.
 
+## Similar games
+
+Researched on 2026-12-21. No browser game we found has all four of
+Attrition's traits: 3D, fog of war, simultaneous turns and craters that stay
+on the map. Each one below shares some of them.
+
+| Game | Engine, platform | Shares | Lacks |
+| --- | --- | --- | --- |
+| [Island Artillery](https://github.com/Joeppie/island-artillery) | Three.js (inlined), browser | Closest look and stack: low-poly 3D island, destructible terrain, rivers and a lake, phone controls (pinch zoom, tap to aim) | Real-time, not turn-based; no fog |
+| [Scorched 3D](https://github.com/jomkz/scorched3d) | Own engine, desktop | Closest mechanics: 3D artillery in the Scorched Earth line, turn-based or real-time | No fog; not in a browser |
+| [Tank Wars: Anniversary Edition](https://store.steampowered.com/app/697950) | Steam | A simultaneous mode: everyone sets a shot, then all tanks fire together | 2D; no fog |
+| [Worms.js](https://discourse.threejs.org/t/worms-js-a-worms-inspired-browser-game-with-destructible-terrain-and-online-multiplayer/95129) | Three.js, browser | Destructible terrain, wind, a bot, online lobbies by invite link | 2D gameplay; one turn at a time |
+| [ShellShock Live](https://en.wikipedia.org/wiki/ShellShock_Live) | Steam | The best-known modern artillery game, multiplayer | 2D; no fog |
+| [Turn-based artillery on itch.io](https://itch.io/games/tag-artillery/tag-turn-based) | Various | Risky Salvo: find the enemy's hidden base in fog of war | Small projects; 3D not stated |
+
+Outside the artillery genre (from general knowledge, not this search):
+
+- **Foxhole**: a persistent war of attrition where artillery fires on what
+  spotters find. The closest theme.
+- **Frozen Synapse**: plan at the same time, then everything resolves
+  together ("WEGO"). The model for simultaneous turns.
+
+**Babylon.js.** No turn-based artillery game was found. The nearest are
+[Battlegrounds: Tanks Warfare](https://forum.babylonjs.com/t/battlegrounds-tanks-warfare-browser-multiplayer-tank-combat/64070)
+(a multiplayer tank shooter on Babylon.js 9 and Havok) and
+[Razarion](https://forum.babylonjs.com/t/razarion-open-source-multiplayer-browser-rts-on-one-persistent-shared-world-babylon-js-java-wasm/63987)
+(an open-source multiplayer RTS on one persistent world). Both show Babylon.js
+carries a multiplayer 3D game in the browser; neither plays like Attrition.
+
 ## Plan
 
 The work runs in six phases. Each ends with something you can play and test on a phone as well as a desktop.
