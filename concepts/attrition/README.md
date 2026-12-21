@@ -29,7 +29,7 @@ The first playable has one weapon, a towed howitzer, with three inputs and one r
 1. **Aim.** Azimuth (0–360°), elevation (0–85°) and charge (0–100%). Use sliders (touch or mouse) or arrow keys, with exact numbers shown. You can type a value, as on a real firing table.
 2. **Fire.** The shell flies a ballistic arc with gravity and wind. There is no air drag at first; drag comes later.
 3. **Watch.** Your shell’s track is drawn live and its crater appears where it lands, seen or not. A Battle Damage Report then tells you whether you hit something, and what.
-4. **Result.** A crater is cut into the terrain. A gun or building inside the blast radius is destroyed: there are no hit points in v0. Your own can be hit too.
+4. **Result.** A crater is cut into the terrain. A gun or building inside the blast radius is destroyed: one hit kills in v0, with no hit points. Damage models come later. Your own can be hit too.
 5. **Remember.** Each of your impacts stays on the minimap as a numbered marker with the settings that fired it. You walk shots onto a target the way real gunners do: “last one 80 m long, drop 1°”.
 
 **Win condition (v0):** a side is out when its gun is destroyed, or when all its buildings are. The last side left wins. If the last sides go out on the same turn, the match is a draw. Later modes can add other ways to win, such as outlasting the enemy’s supply.
@@ -123,6 +123,7 @@ Each addition either buys information or spends it, which keeps fog of war at th
 | Counter-battery radar | Back-traces an enemy shell to its gun | Must be placed and protected; it turns every enemy shot into intel |
 | Moving guns (shoot and scoot) | Relocate a gun a short way after firing | Costs a turn, during which the gun can’t fire |
 | Supply and attrition | Each side has limited shells and builds more each turn | Turns long matches into an economy, the attrition war of the theme |
+| Ammunition types | Each shell behaves differently: napalm that runs downhill and pools (faked, no liquid simulation), multiple re-entry vehicles that split over the target, gliding bombs | Far in the future; each type needs its own counter and its own cost |
 | Research (tech tree) | Spends resources to unlock enhancements, such as seeing the full flight track of enemy shells | Uses resources the front also needs; far in the future, beyond the six phases |
 
 All but research are in the plan below. The shell camera comes first because it adds the most feel for the least work.
