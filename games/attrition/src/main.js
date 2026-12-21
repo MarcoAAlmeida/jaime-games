@@ -59,7 +59,7 @@ worker.onmessage = ({ data: terrain }) => {
     hud.innerHTML = `seed ${seedText}  ·  ${Math.round(engine.getFps())} fps\n`
       + `${km}${capped} · ${cell} m cells · ${ground.tiles} tiles · ${Math.round(ground.triangles / 1000)}k tris\n`
       + `made in ${terrain.ms} ms, ready in ${ready} ms · ${craters} craters\n`
-      + '<span class="hint">drag: pan · pinch: zoom · 2 fingers ↕: tilt · tap: crater</span>'
+      + '<span class="hint">drag: pan · pinch: zoom · twist: turn · 2 fingers ↕: tilt · tap: crater</span>'
   }
   drawHud()
   setInterval(drawHud, 500)
