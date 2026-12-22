@@ -21,7 +21,7 @@ import { fire, windFor, aimAt } from './ballistics.js'
 import { crater } from './terrain.js'
 
 export const CONTRACT = 1 // the view and order's version, so old bots keep working
-export const CRATER = { radius: 20, depth: 6 } // metres
+export const CRATER = { radius: 40, depth: 9 } // metres: the blast reaches this far, and the crater it leaves
 
 const round2 = v => Math.round(v * 100) / 100
 
