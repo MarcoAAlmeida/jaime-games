@@ -160,6 +160,26 @@ assert.deepEqual(toOrder({ mode: 'shoot', target: { x: 1.234, z: 5 }, move: { x:
   assert.ok(!JSON.stringify(viewFor(m, 2).detected).includes('barracks-centre'), 'and the enemy\'s view is its own')
 }
 
+// ---------- winning and losing ----------
+{
+  const seed = seedFrom('dunes'), size = 4096, t = makeTerrain(seed, size, 8), sec = sectorsFor(size)
+  const fresh = () => makeMatch({ seed, size, sides: sec.map(x => ({ id: x.side, sector: x, layout: seededLayout(seed, t, x) })) })
+  const won = fresh()
+  won.sides[1].structures.filter(x => x.kind !== 'battery').forEach(x => { x.alive = false })
+  resolveRound(won, t, {})
+  assert.equal(viewFor(won, 1).outcome, null, 'losing every barracks and depot doesn\'t end the match yet (the front comes in slice 3)')
+  const eb = won.sides[1].structures[0]
+  resolveRound(won, t, { 1: { mode: 'shoot', target: { x: eb.x, z: eb.z }, override: null } })
+  won.sides[1].structures[0].alive = false // whatever that shell did, the battery is gone now
+  resolveRound(won, t, {})
+  assert.equal(viewFor(won, 1).outcome.result, 'won', 'destroying the enemy battery wins')
+  assert.equal(viewFor(won, 2).outcome.result, 'lost', 'and the enemy has lost')
+  const draw = fresh()
+  draw.sides.forEach(x => { x.structures[0].alive = false })
+  resolveRound(draw, t, {})
+  assert.equal(viewFor(draw, 1).outcome.result, 'draw', 'both batteries gone in one round is a draw')
+}
+
 // ---------- crew gunnery ----------
 // a stationary battery always hits a fixed spot within its level's N shots, wind and all
 {

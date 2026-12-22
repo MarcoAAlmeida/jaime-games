@@ -14,6 +14,7 @@
 //                 impact: { x, z } | null, seconds, result, hits }],
 //     incoming: [{ round, impact: { x, z }, lost: [names] }], // under fog, only craters, and what you lost
 //     detected: [{ side, id, kind, segment, name, x, z, alive, round, n }], // what your shells' paths have shown you
+//     outcome: null | { result: 'won' | 'lost' | 'draw', round, reason },
 //   }
 //   order = { mode: 'shoot' | 'shoot-and-move', target: { x, z } | null, move: { x, z } | null,
 //             override: { el, charge } | null }              // degrees, percent
@@ -25,7 +26,10 @@
 // is hit there, and stands at its new place when the round ends; it moves
 // only inside a segment whose fuel depot stands. Fog: you see the enemy's
 // structures only once a shell of yours has flown over them; each shell
-// clears the fog FOG.reveal metres either side of its path.
+// clears the fog FOG.reveal metres either side of its path. A side whose
+// battery is destroyed is out; the last side with a battery wins, and if
+// the last ones go in the same round it is a draw. (The front, and losing it
+// when all three segments collapse, come in slice 3.)
 import { windFor, shell, playbackFor } from './ballistics.js'
 import { simulate } from './sim.js'
 import { crater, random } from './terrain.js'
@@ -57,7 +61,7 @@ export function toOrder(o = {}) {
 /** A new match. `sides`: [{ id, sector, layout: { [piece id]: { x, z } } (layout.js), xp }]. */
 export function makeMatch({ seed, size, sides }) {
   return {
-    seed, size, round: 1, craters: [],
+    seed, size, round: 1, craters: [], outcome: null,
     sides: sides.map(s => ({
       id: s.id, sector: s.sector,
       structures: pieces().map(p => ({ ...p, ...nameOf(p), x: s.layout[p.id].x, z: s.layout[p.id].z, alive: true })),
@@ -89,6 +93,7 @@ export function viewFor(match, id, timeLeftMs = 0) {
       const x = sideOf(match, d.side).structures.find(q => q.id === d.id)
       return { side: d.side, id: x.id, kind: x.kind, segment: x.segment ?? null, name: x.name, x: x.x, z: x.z, alive: x.alive, round: d.round, n: d.n }
     }),
+    outcome: outcomeFor(match, id),
   })
 }
 
@@ -169,7 +174,7 @@ export function gunnery(match, id, order, terrain, wind) {
  * batteries reach their new places. The order the sides are listed in
  * doesn't matter.
  * Returns { round, wind, shots: [{ side, n, order, aim, crew, track, impact, seconds, playback, hits, seen }],
- *           dug: [sample ranges], moves: { [side id]: { from, to, moved, blocked } } }.
+ *           dug: [sample ranges], moves: { [side id]: { from, to, moved, blocked } }, outcome }.
  */
 export function resolveRound(match, terrain, orders) {
   const round = match.round, wind = windFor(match.seed, round)
@@ -228,8 +233,23 @@ export function resolveRound(match, terrain, orders) {
       s.crew.moved = m.moved > 0.5
     } else s.crew.moved = false
   }
+  // the match is over once one side or none has a battery left
+  if (!match.outcome) {
+    const standing = match.sides.filter(s => batteryOf(s).alive)
+    if (standing.length <= 1) match.outcome = { winner: standing[0]?.id ?? null, round }
+  }
   match.round++
-  return { round, wind, shots, dug, moves }
+  return { round, wind, shots, dug, moves, outcome: match.outcome }
+}
+
+/** How the match ended for side `id`, or null while it goes on. */
+export function outcomeFor(match, id) {
+  const o = match.outcome
+  if (!o) return null
+  if (o.winner === null) return { result: 'draw', round: o.round, reason: 'both batteries were destroyed in the same round' }
+  return o.winner === id
+    ? { result: 'won', round: o.round, reason: 'the enemy battery is destroyed' }
+    : { result: 'lost', round: o.round, reason: 'your battery is destroyed' }
 }
 
 /**

@@ -3,24 +3,42 @@
 Turn-based artillery on a desert front you can scar. The concept and the
 plan are in [concepts/attrition/README.md](../../concepts/attrition/README.md).
 
-## Now: the tactical screen on the desert
+## Now: slice 2, command the battery
 
 A seeded desert seen from above, full screen, with slice 0's gestures (pan,
-pinch, twist to turn, two-finger tilt, the compass) and the tactical screen
-over it. A turn runs aim, resolve, report: the aiming dock opens only while
-you aim; then the panels close, the view pulls back and the shells fly, played
-back fast, with a shell camera; then the damage report opens.
+pinch, twist to turn, two-finger tilt, the compass, and a button beside it
+that centres the map) and the tactical screen over it.
 
-Slice 1, one gun, solo: each turn the screen builds your side's view and
-turns the sliders into an order; the turn is resolved from the orders alone,
-with our own ballistics (gravity and the turn's wind, impacts marched
-against the heightmap, so a ridge stops a shell). The wind changes every
-turn, from the seed, and shows in the top band as an arrow that turns with
-the map. Every impact is numbered on the map, the last three with the
-settings that fired them, and the dock's shot log lists them: tap one to aim
-with it again. Tap a value to type it exactly, as on a firing table. The
-opponent is still a stand-in: it fires into your sector through an order
-from its own view, and you see only its craters.
+- **Setup.** Before round 1 you lay out your sector (the west third): your
+  battery, and a barracks and a fuel depot in each segment (the map's thirds,
+  north, centre and south). The seed gives a first layout; pick a piece and
+  tap where it goes, then START. The enemy's layout, in the east third, comes
+  from the seed too and stays hidden.
+- **Orders.** Each round (30 s) you give the battery one order in its panel:
+  tap the map for a target (or a detected structure, or its panel's TARGET
+  THIS), and the azimuth comes free; SHOOT, or SHOOT & MOVE toward a point you
+  tap. The battery moves 250 m a round, only inside a segment whose fuel
+  depot stands; it is hit where it started the round and stands at its new
+  place when the round ends. OVERRIDE sets elevation and charge yourself (−
+  and + step by 0.01, −− and ++ by 0.1, or type the value).
+- **The crew** works out elevation and charge and walks its shells in, long
+  and short in turn. Its XP (from shots and hits) reads the wind more often
+  and closes the bracket faster; a battery that stayed put last round gets a
+  better solution, and always hits a fixed spot by its level's shot N;
+  moving starts the bracket again; any shot has a slim lucky chance. The
+  panel shows the crew's level, whether it moved, and how far the bracket has
+  closed.
+- **Fog.** A shell clears the fog 200 m either side of its path (the mint
+  strip); the enemy structures under it are detected, drawn in red and given
+  a panel.
+- **The round** resolves every shell in one simulation, with a large shell
+  camera while yours flies; dismissing it opens the damage report: your
+  shot, what it hit, what the fog showed, what you lost, where the battery
+  went.
+- **The end.** Destroying the enemy battery wins; losing yours loses; both in
+  one round is a draw. Destroying all their barracks and depots shows "front
+  collapsing (slice 3)". The opponent is still a stand-in that shoots at
+  random into your sector, through the same crew.
 
 On a phone held sideways, the first touch goes full screen; installed to the
 home screen (the manifest), it starts full screen. iPhone Safari can't, so it
@@ -29,6 +47,7 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 - `?seed=` digits or any text; the same seed always gives the same map (kept in the address).
 - `?size=` the square map's width in metres, in whole tiles of 32 cells (default 10240, 10 km, 40 tiles; capped by the GPU's largest texture, 64 km on most).
 - `?cell=` metres between height samples (default 8).
+- `?xp=` your crew's starting experience (0 green, 6 trained, 15 seasoned, 28 veteran, 45 elite), to try the levels.
 - `?debug` slice 0's readout (seed, frame rate, tiles, triangles, timings), and a tap drops a crater.
 
 | File | What |
@@ -36,15 +55,19 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 | `src/terrain.js` | the heightmap from the seed (hills, ridges, dunes, one dry riverbed) and craters; no Babylon, so it runs in the worker and can run on the server |
 | `src/worker.js` | makes the map off the main thread and hands the arrays over |
 | `src/ground.js` | the terrain on screen: heights and marks as GPU textures; one 32×32 grid reused as tiles, fine near the camera and coarser far away (a quadtree), stitched where sizes meet; flat shading and colours in the shader; a crater uploads only its patch |
-| `src/camera.js` | the camera from above, tilt following zoom within limits; pan, pinch, twist to turn, two-finger or right-drag tilt and turn, wheel, tap; `flyTo` for the preset views |
+| `src/camera.js` | the camera from above, tilt following zoom within limits; pan, pinch, twist to turn, two-finger or right-drag tilt and turn, wheel, tap; `flyTo` |
 | `src/overlay.js` | on top of the map: a compass that turns with it (tap: north up), a ring under each finger, a label naming the gesture |
-| `src/ballistics.js` | where a shell goes: gravity and wind in fixed steps, no drag yet, each step marched against the heightmap; the wind for each turn; playback at 9×, never over 6 s. No Babylon, no DOM |
-| `src/controller.js` | the controller contract: each side's view, its order, a turn resolved from the orders alone, and the stand-in opponent. No Babylon, no DOM |
-| `src/screen.js`, `src/screen.css` | the tactical screen: status and wind, preset views, the aiming dock and shot log, the damage report, the shell camera, labels pinned to the ground, and the turn |
+| `src/sim.js` | the flight simulation: bodies with flight models, one fixed-step integrator (1/50 s) over the heightmap, events (impact, lost). No Babylon, no DOM |
+| `src/ballistics.js` | shells on the simulation, the wind for each round, a first solution, a solution walked in on the real ground, how far a shot missed |
+| `src/layout.js` | what a side lays out: the pieces, the segments, where a piece may stand, a layout from the seed |
+| `src/crew.js` | crew gunnery: the bracketing model, XP levels, the stationary bonus, the sure shot, luck; every number in `CREW` |
+| `src/controller.js` | the controller contract (version 2): each side's view, its order, a round resolved from the orders alone (gunnery, one simulation, damage, fog, movement, the outcome), and the stand-in opponent |
+| `src/screen.js`, `src/screen.css` | the tactical screen: status and wind, setup, the battery panel, detected-structure panels, the damage report, the shell camera, the end, labels pinned to the ground, and the round |
 | `src/fullscreen.js` | full screen with no button |
 | `src/main.js` | the page: engine, the debug readout, the URL parameters |
 | `public/manifest.webmanifest` | installed to the home screen: full screen, landscape |
-| `scripts/check.mjs` | runs with `npm run check`: same seed, same map; a crater digs and scorches; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; a headless match ends the same from the same seed and orders, and a view holds nothing of the enemy's layout |
+| `scripts/check.mjs` | runs with `npm run check`: same seed, same map; a crater digs and scorches; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; bodies fly the same together or alone; a headless match ends the same from the same seed and orders, and a view holds nothing hidden; movement needs a depot; a moving battery is hit where it started; a path detects only what it flew over; a stationary crew hits within N at every level; win, lose, draw |
+| `scripts/tune.mjs` | `npm run tune -w games/attrition [-- trials seed]`: many crews walk shells in at each XP level, stationary and moving; prints the shots they needed |
 
 `npm run dev -w games/attrition` serves it on port 5176, also to phones on
 the local network.

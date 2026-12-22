@@ -4,6 +4,7 @@
 //   locked:  your order is in; the stand-in opponent takes a moment
 //   resolve: the panels close and every shell flies (fast playback), with a large shell camera
 //   report:  closing the shell camera, or its shell landing, opens the damage report; NEXT ROUND starts the next
+//   over:    a battery is destroyed: you won, lost or drew; play the same map again or a new one
 // Your sector is the left third, the enemy's the right third; its layout is
 // hidden, from the seed. The map's thirds north to south are the segments.
 // Each round the screen builds your side's view (src/controller.js), turns
@@ -392,14 +393,31 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     }
     if (p === 'locked') { pill('ORDER IN · WAITING FOR THE OPPONENT'); openReport(false); drawOrderMarks(); setTimeout(() => setPhase('resolve'), 1200) }
     if (p === 'resolve') { pill(''); openReport(false); launch() }
-    if (p === 'report') { pill(''); shellCamera(false); openReport(true) }
+    if (p === 'report') { pill(''); shellCamera(false); openReport(true); if (myView.outcome) showEnd() }
   }
+  // ---------- the end of the match ----------
+  const END = { won: 'VICTORY', lost: 'DEFEAT', draw: 'DRAW' }
+  function showEnd() {
+    const o = myView.outcome
+    $('#end').className = `ui glass ${o.result}`
+    $('#endTitle').textContent = END[o.result]
+    $('#endWhy').textContent = `${cap(o.reason)}, in round ${o.round}.`
+    $('#end').hidden = false
+    $('#nextBtn').textContent = 'MATCH OVER ▸'
+  }
+  const restart = seedText => { const q = new URLSearchParams(location.search); q.set('seed', seedText); location.search = q.toString() }
+  $('#lookBtn').onclick = () => { $('#end').hidden = true }
+  $('#againBtn').onclick = () => location.reload()
+  $('#newBtn').onclick = () => restart(String(Math.floor(Math.random() * 1e6)))
   $('#fireBtn').onclick = () => phase === 'aim' && setPhase('locked')
   $('#aimHide').onclick = () => openPanel(false)
   $('#aimBtn').onclick = () => openPanel(true)
   $('#reportBtn').onclick = () => openReport(true)
   $('#report .band').onclick = () => openReport(false)
-  $('#nextBtn').onclick = () => { turn++; $('#turnN').textContent = turn; setPhase('aim') }
+  $('#nextBtn').onclick = () => {
+    if (myView.outcome) return showEnd() // the match is over: no next round
+    turn++; $('#turnN').textContent = turn; setPhase('aim')
+  }
   setInterval(() => {
     if (phase !== 'aim') { $('#clock').textContent = '–:––'; return }
     secs = Math.max(0, secs - 1)
@@ -509,9 +527,16 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       place(gun, c.x, c.z)
       if (order.move && Math.hypot(order.move.x - mv.to.x, order.move.z - mv.to.z) < 1) { order.move = null; order.mode = 'shoot' } // arrived
     }
+    // the front, until slice 3 brings it: all of a side's barracks and depots gone
+    const theirsLeft = 6 - (myView.detected || []).filter(d => d.kind !== 'battery' && !d.alive).length
+    const mineLeft = [...myView.me.barracks, ...myView.me.depots].filter(x => x.alive).length
+    if (!theirsLeft) lines.push(li('⚑', 'Enemy front collapsing (slice 3): all their barracks and fuel depots are destroyed.', 'hit'))
+    if (!mineLeft) lines.push(li('⚑', 'Your front collapsing (slice 3): all your barracks and fuel depots are destroyed.', 'hit'))
+    if (myView.outcome) lines.unshift(li('★', `${END[myView.outcome.result]}: ${myView.outcome.reason}.`, 'hit'))
     $('#bdr').innerHTML = lines.join('')
     $('#bdrTurn').textContent = turn
     drawSeen()
+    drawIntel()
     drawOwn()
     drawOrderMarks()
   }
