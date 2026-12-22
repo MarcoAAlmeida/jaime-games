@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict'
 import { makeTerrain, seedFrom, crater, heightAt } from '../src/terrain.js'
 import { fire, windFor, aimAt, LONGEST } from '../src/ballistics.js'
+import { makeMatch, viewFor, resolveTurn, standIn, toOrder } from '../src/controller.js'
+import { random } from '../src/terrain.js'
 
 const sum = t => t.height.reduce((a, h, i) => (a + h * ((i % 97) + 1)) % 1e9, 0)
 const a = makeTerrain(seedFrom('dunes'), 1024, 8), b = makeTerrain(seedFrom('dunes'), 1024, 8)
@@ -69,6 +71,30 @@ function match(seedText) {
 assert.deepEqual(match('dunes'), match('dunes'), 'the same seed and orders give the same impacts')
 assert.notDeepEqual(windFor(seedFrom('dunes'), 1), windFor(seedFrom('dunes'), 2), 'the wind changes from turn to turn')
 assert.deepEqual(windFor(seedFrom('dunes'), 7), windFor(seedFrom('dunes'), 7), 'and is the seed\'s, every time')
+
+// ---------- the controller's view and order ----------
+// a headless match: you fire three orders, the stand-in answers from its view alone
+function headless() {
+  const seed = seedFrom('dunes'), size = 4096, t = makeTerrain(seed, size, 8), rnd = random(seed ^ 0x5eed)
+  const m = makeMatch({ seed, size, sides: [
+    { id: 1, sector: { x0: 0, x1: size / 3 }, gun: { x: 600, z: 2000 }, buildings: [{ tag: 'F1', name: 'Fuel depot', x: 400, z: 2600 }] },
+    { id: 2, sector: { x0: 2 * size / 3, x1: size }, gun: { x: 3500, z: 1900 }, buildings: [{ tag: 'X', name: 'Depot', x: 3600, z: 2500 }] },
+  ] })
+  const views = []
+  for (const o of [{ az: 80, el: 40, charge: 50 }, { az: 85.5, el: 38, charge: 52 }, { az: 84, el: 41.5, charge: 51 }]) {
+    views.push(viewFor(m, 1, 30000))
+    resolveTurn(m, t, { 1: o, 2: standIn(viewFor(m, 2), rnd) })
+  }
+  return { m, views, end: viewFor(m, 1) }
+}
+const h1 = headless(), h2 = headless()
+assert.deepEqual(h1.end, h2.end, 'a headless match from the same seed and orders ends the same')
+assert.equal(h1.end.myShots.length, 3, 'each order fired one shell')
+assert.equal(h1.end.incoming.length, 3, 'and the stand-in fired three back')
+assert.ok(h1.end.incoming.every(i => Object.keys(i).join() === 'turn,impact,lost'), 'incoming shells show only their crater')
+assert.ok(!JSON.stringify(h1.end).includes('"Depot"') && !JSON.stringify(h1.end).includes('3500'), 'a view holds nothing of the enemy\'s layout')
+assert.deepEqual(h1.views[1].wind, windFor(seedFrom('dunes'), 2), 'the view carries the turn\'s wind')
+assert.deepEqual(toOrder({ az: 361.27, el: 90, charge: -4 }), { az: 1.3, el: 85, charge: 0 }, 'an order stays within the gun\'s limits')
 
 console.log(`attrition: ok, heights ${lo.toFixed(1)} to ${hi.toFixed(1)} m, riverbed ${(bed * 100).toFixed(1)}% of the map; `
   + `6 km shot ${s1.seconds.toFixed(0)} s (plays ${s1.playback.toFixed(1)} s), lob ${lob.seconds.toFixed(0)} s (plays ${lob.playback.toFixed(1)} s), `
