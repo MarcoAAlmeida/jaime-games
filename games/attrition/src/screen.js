@@ -129,7 +129,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   canvas.addEventListener('pointerdown', () => showPreset(null)) // a gesture leaves the preset
   canvas.addEventListener('wheel', () => showPreset(null))
 
-  // ---------- aiming: sliders, steps of 0.1 and 0.01, or an exact value typed in, as on a firing table ----------
+  // ---------- aiming: sliders, steps of 0.01 and 0.1, or an exact value typed in, as on a firing table ----------
   const aim = { az: 90, el: 38, ch: 70 }
   const LIMIT = { az: [0, 360], el: [1, 85], ch: [5, 100] }
   const fmt = { az: v => v.toFixed(2).padStart(6, '0'), el: v => v.toFixed(2), ch: v => v.toFixed(2) }
@@ -157,7 +157,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       e.value = fmt[k](aim[k])
     }
   })
-  // −− − + ++ beside each value: ±0.01 and ±0.1; hold one down and it repeats
+  // − and + step by 0.01, −− and ++ by 0.1; hold one down and it repeats
   $$('#fire .step').forEach(btn => {
     const k = btn.dataset.k, by = +btn.dataset.by
     let wait = 0, again = 0
