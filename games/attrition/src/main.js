@@ -4,6 +4,9 @@
 //   ?seed=<digits or text>   the same seed always gives the same map
 //   ?size=<metres>           the square map's width (default 10240: 10 km, 40 tiles)
 //   ?cell=<metres>           the distance between height samples (default 8)
+//   ?play=sandbox            straight into the game, past the splash (SAME MAP and NEW MAP add it)
+// The splash covers the map while it is made, then offers the tutorial
+// (src/tutorial.js), the sandbox, and (slice 3) a match.
 // The map is made in a worker (src/worker.js) and drawn by src/ground.js.
 import { Engine } from '@babylonjs/core/Engines/engine.js'
 import { Scene } from '@babylonjs/core/scene.js'
@@ -14,6 +17,7 @@ import { makeCamera } from './camera.js'
 import { makeOverlay } from './overlay.js'
 import { makeScreen } from './screen.js'
 import { autoFullscreen } from './fullscreen.js'
+import { makeTutorial } from './tutorial.js'
 import 'augmented-ui/augmented-ui.min.css'
 import '@fontsource/chakra-petch/500.css'
 import '@fontsource/chakra-petch/600.css'
@@ -39,6 +43,8 @@ if (params.get('seed') !== seedText) {
 const canvas = document.getElementById('map')
 const hud = document.getElementById('hud')
 const debug = params.has('debug')
+const splash = document.getElementById('splash')
+if (debug || params.get('play') === 'sandbox') splash.hidden = true
 autoFullscreen()
 const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, false)
 engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2))
@@ -63,8 +69,9 @@ worker.postMessage({ seed: seedFrom(seedText), size, cell })
 worker.onmessage = ({ data: terrain }) => {
   worker.terminate()
   let craters = 0
-  let ground, screen
+  let ground, screen, tour
   const camera = makeCamera(scene, canvas, terrain, (x, z) => {
+    if (tour?.active || !splash.hidden) return // the tutorial and the splash leave the map's taps alone
     if (!debug) return screen?.tap(x, z) // a tap on the map is the screen's: a place, a target, a move
     ground.update(crater(terrain, x, z)) // in the debug sandbox it drops a crater
     craters++
@@ -73,6 +80,13 @@ worker.onmessage = ({ data: terrain }) => {
   makeOverlay(camera)
   screen = makeScreen({ scene, canvas, camera, terrain, ground, seed: seedFrom(seedText) })
   hud.hidden = !debug // the readout stays only with ?debug, once the map is made
+  // the splash's choices, now that there is a map to show
+  const home = () => camera.flyTo({ x: 0, z: 0, radius: camera.limits.far * 0.55 })
+  tour = makeTutorial({ camera, scene, onDone: home })
+  document.getElementById('tutorialBtn').onclick = () => { splash.hidden = true; tour.start() }
+  document.getElementById('sandboxBtn').onclick = () => { splash.hidden = true }
+  for (const id of ['tutorialBtn', 'sandboxBtn']) document.getElementById(id).disabled = false
+  document.getElementById('splashNote').textContent = `Map ${seedText} · ${km} across`
   const ready = Math.round(performance.now() - started)
   const capped = size < Math.round(asked / step) * step ? ` (largest this GPU allows)` : ''
 
@@ -86,6 +100,6 @@ worker.onmessage = ({ data: terrain }) => {
   setInterval(drawHud, 500)
   engine.runRenderLoop(() => scene.render())
   // for the smoke test and for measuring from the console
-  window.attrition = { scene, terrain, ground, screen }
+  window.attrition = { scene, terrain, ground, screen, tour, camera }
 }
 addEventListener('resize', () => engine.resize())

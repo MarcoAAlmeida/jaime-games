@@ -97,6 +97,24 @@
       <p id="endWhy"></p>
       <div class="row"><button id="lookBtn">LOOK AROUND</button><button id="againBtn">SAME MAP</button><button id="newBtn">NEW MAP ▸</button></div>
     </section>
+    <section id="splash" aria-label="Attrition">
+      <div class="box glass" data-augmented-ui="tl-clip br-clip border">
+        <div id="splashTitle">ATTRITION</div>
+        <p class="k">Artillery across a desert front. Find the enemy's battery under the fog, before it finds yours.</p>
+        <div class="row">
+          <button id="tutorialBtn" disabled>TUTORIAL</button>
+          <button id="sandboxBtn" disabled>SANDBOX ▸</button>
+          <button id="matchBtn" disabled title="Comes with the front, in slice 3">MATCH · SOON</button>
+        </div>
+        <p id="splashNote" class="k">Making the map…</p>
+      </div>
+    </section>
+    <section id="tour" class="ui glass" data-augmented-ui="tl-clip br-clip border" aria-live="polite" hidden>
+      <div class="band"><span>TUTORIAL · THE MAP</span><span id="tourStep" class="k"></span><button id="tourSkip">SKIP ▸</button></div>
+      <p id="tourText"></p>
+      <div id="tourDots"></div>
+      <div class="row" id="tourEnd" hidden><button id="tourAgain">AGAIN</button><button id="tourPlay">SANDBOX ▸</button></div>
+    </section>
     <div id="pill" class="ui glass" data-augmented-ui="tl-clip br-clip border" hidden></div>
 
     <div id="homeHint" class="ui glass" data-augmented-ui="tl-clip br-clip border" hidden>

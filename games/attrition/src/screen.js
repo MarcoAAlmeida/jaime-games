@@ -429,9 +429,9 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     $('#end').hidden = false
     $('#nextBtn').textContent = 'MATCH OVER ▸'
   }
-  const restart = seedText => { const q = new URLSearchParams(location.search); q.set('seed', seedText); location.search = q.toString() }
+  const restart = seedText => { const q = new URLSearchParams(location.search); q.set('seed', seedText); q.set('play', 'sandbox'); location.search = q.toString() }
   $('#lookBtn').onclick = () => { $('#end').hidden = true }
-  $('#againBtn').onclick = () => location.reload()
+  $('#againBtn').onclick = () => restart(new URLSearchParams(location.search).get('seed'))
   $('#newBtn').onclick = () => restart(String(Math.floor(Math.random() * 1e6)))
   $('#fireBtn').onclick = () => phase === 'aim' && setPhase('locked')
   $('#aimHide').onclick = () => openPanel(false)

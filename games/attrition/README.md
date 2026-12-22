@@ -3,11 +3,19 @@
 Turn-based artillery on a desert front you can scar. The concept and the
 plan are in [concepts/attrition/README.md](../../concepts/attrition/README.md).
 
-## Now: slice 2, command the battery
+## Now: slices 2 and 2b, command the battery, and playable
 
 A seeded desert seen from above, full screen, with slice 0's gestures (pan,
 pinch, twist to turn, two-finger tilt, the compass, and a button beside it
 that centres the map) and the tactical screen over it.
+
+- **Splash.** While the map is made, the title, then TUTORIAL, SANDBOX, and
+  MATCH (greyed out until slice 3).
+- **Tutorial: the map.** Six steps, each waiting until you have done it:
+  drag, pinch (or the wheel), twist (or right-drag sideways), two-finger tilt
+  (or right-drag up and down), the compass, the centre button. SKIP or the
+  last step's SANDBOX goes on to the game. The full tutorial waits until the
+  round settles.
 
 - **Setup.** Before round 1 you lay out your sector (the west third): your
   battery, and a barracks and a fuel depot in each segment (the map's thirds,
@@ -50,6 +58,7 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 - `?cell=` metres between height samples (default 8).
 - `?reveal` shows the enemy's layout on the map (grey tags with a ?), to try things out without the hunt.
 - `?xp=` your crew's starting experience (0 green, 6 trained, 15 seasoned, 28 veteran, 45 elite), to try the levels.
+- `?play=sandbox` straight into the game, past the splash (SAME MAP and NEW MAP add it).
 - `?debug` slice 0's readout (seed, frame rate, tiles, triangles, timings), and a tap drops a crater.
 
 | File | What |
@@ -65,8 +74,9 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 | `src/crew.js` | crew gunnery: the bracketing model, XP levels, the stationary bonus, the sure shot, luck; every number in `CREW` |
 | `src/controller.js` | the controller contract (version 2): each side's view, its order, a round resolved from the orders alone (gunnery, one simulation, damage, fog, movement, the outcome), and the stand-in opponent |
 | `src/screen.js`, `src/screen.css` | the tactical screen: status and wind, setup, the battery panel, detected-structure panels, the damage report, the shell camera, the end, labels pinned to the ground, and the round |
+| `src/tutorial.js` | the first tutorial: six steps that teach the map, each watching the camera until you have done it |
 | `src/fullscreen.js` | full screen with no button |
-| `src/main.js` | the page: engine, the debug readout, the URL parameters |
+| `src/main.js` | the page: engine, the splash, the debug readout, the URL parameters |
 | `public/manifest.webmanifest` | installed to the home screen: full screen, landscape |
 | `scripts/check.mjs` | runs with `npm run check`: same seed, same map; a crater digs and scorches; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; bodies fly the same together or alone; a headless match ends the same from the same seed and orders, and a view holds nothing hidden; movement needs a depot; a moving battery is hit where it started; a path detects only what it flew over; a stationary crew hits within N at every level; win, lose, draw |
 | `scripts/tune.mjs` | `npm run tune -w games/attrition [-- trials seed]`: many crews walk shells in at each XP level, stationary and moving; prints the shots they needed |

@@ -214,6 +214,8 @@ export function makeCamera(scene, canvas, t, onTap) {
     requestAnimationFrame(step)
   }
   camera.limits = { near, far }
+  /** The player's own tilt, on top of what the zoom gives (radians): for the tutorial to watch. */
+  camera.tilted = () => tiltOffset
 
   canvas.addEventListener('pointerdown', (e) => {
     flight = null
