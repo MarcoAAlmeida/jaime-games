@@ -2,7 +2,8 @@
 // time, and a shell flies the same way every time.
 import assert from 'node:assert/strict'
 import { makeTerrain, seedFrom, crater, heightAt } from '../src/terrain.js'
-import { fire, windFor, aimAt, LONGEST } from '../src/ballistics.js'
+import { fire, windFor, aimAt, solve, shell, LONGEST } from '../src/ballistics.js'
+import { simulate } from '../src/sim.js'
 import { makeMatch, viewFor, resolveTurn, standIn, toOrder } from '../src/controller.js'
 import { random } from '../src/terrain.js'
 
@@ -56,6 +57,19 @@ const lob = fire(flat(), { x: 5120, z: 5120 }, { az: 0, el: 85, charge: 100 }, s
 const far_ = fire(flat(), { x: 200, z: 200 }, { az: 45, el: 45, charge: 100 }, still)
 for (const f of [lob, far_]) assert.ok(f.playback <= LONGEST, `a ${f.seconds.toFixed(0)} s flight plays back in ${f.playback.toFixed(1)} s`)
 assert.ok(lob.seconds > 60, `a full-charge lob flies over a minute (${lob.seconds.toFixed(0)} s)`)
+
+// bodies don't disturb each other: two shells in one world fly as each does alone
+{
+  const g = flat(), other = { az: 30, el: 50, charge: 60 }
+  const both = simulate({ ground: g, wind: { speed: 5, dir: 200 }, bodies: [shell(g, 'a', gun, order), shell(g, 'b', gun, other)] })
+  const alone = fire(g, gun, other, { speed: 5, dir: 200 })
+  const b = both.events.find(e => e.id === 'b')
+  assert.ok(b && Math.abs(b.at.x - alone.impact.x) < 1e-9 && Math.abs(b.at.z - alone.impact.z) < 1e-9, 'two shells in one world fly as each does alone')
+  assert.ok(both.events[0].t <= both.events[1].t, 'events come in the order they happened')
+}
+// the walked-in solution lands on the spot, wind and all
+const solved = solve(flat(), gun, { x: 6200, z: 3900 }, { speed: 9, dir: 300 })
+assert.ok(solved.off < 3, `a solution walked in on the ground lands within 3 m (${solved.off.toFixed(2)} m)`)
 
 // the same seed and orders give the same impacts, craters and all
 function match(seedText) {
