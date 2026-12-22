@@ -18,10 +18,11 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js'
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js'
 import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder.js'
+import { CreateRibbon } from '@babylonjs/core/Meshes/Builders/ribbonBuilder.js'
 import { heightAt, random } from './terrain.js'
 import { aimAt, miss, windFor } from './ballistics.js'
 import { sectorsFor, seededLayout, pieces, nameOf, whyNot, segmentOf, KINDS } from './layout.js'
-import { makeMatch, viewFor, resolveRound, standIn, toOrder, moveFor, MOVE } from './controller.js'
+import { makeMatch, viewFor, resolveRound, standIn, toOrder, moveFor, MOVE, FOG } from './controller.js'
 import { outlook, levelFor } from './crew.js'
 
 const TURN_SECONDS = 30
@@ -44,7 +45,8 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   // ---------- things on the map ----------
   const mat = (hex) => { const m = new StandardMaterial(hex, scene); m.disableLighting = true; m.emissiveColor = Color3.FromHexString(hex); return m }
   const box = (x, z, w, d, h, m) => { const b = CreateBox('b', { width: w, depth: d, height: h }, scene); b.position = at(x, z, h / 2); b.material = m; return b }
-  const ownMat = mat('#9cc3d9'), lostMat = mat('#4d5b63')
+  const ownMat = mat('#9cc3d9'), lostMat = mat('#4d5b63'), enemyMat = mat('#d6313b')
+  const fogMat = mat('#4ed8af'); fogMat.alpha = 0.16; fogMat.backFaceCulling = false
   // your sector: the pieces you lay out, starting from the seed's layout (src/layout.js)
   const sectors = sectorsFor(size)
   const start = seededLayout(seed, terrain, sectors[0])
@@ -151,7 +153,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   // ---------- the battery panel: the round's order ----------
   // order: target and move in map metres; arm: what the next tap on the map sets
   const panel = $('#battery')
-  const order = { mode: 'shoot', target: null, targetName: '', move: null, override: false }
+  const order = { mode: 'shoot', target: null, targetName: '', targetId: null, move: null, override: false }
   let arm = 'target'
   const battery = () => myView.me.battery // map metres, as the view has it
 
@@ -214,9 +216,9 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   })
   $('#moveBtn').onclick = () => { arm = arm === 'move' ? 'target' : 'move'; drawPanel() }
 
-  function setTarget(p, name) { // map metres
+  function setTarget(p, name, id = null) { // map metres; id: a detected structure's
     order.target = { x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100 }
-    order.targetName = name
+    order.targetName = name; order.targetId = id
     if (order.override) overrideFrom()
     drawPanel()
   }
@@ -271,9 +273,11 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     $('#fireBtn').innerHTML = fires && moves ? 'SHOOT<br>&amp; MOVE' : fires ? 'SHOOT' : moves ? 'MOVE' : 'HOLD'
     $('#note').textContent = !b.alive ? 'Your battery is destroyed.' : !fires ? 'No target: the battery holds its fire.' : ''
     drawOrderMarks()
+    drawIntel()
   }
   function drawOrderMarks() {
-    aimPin.off = !order.target
+    aimPin.off = !order.target || !!order.targetId // a detected structure shows it on its own tag
+    for (const [key, it] of seenOnMap) it.pin.el.querySelector('.tag').classList.toggle('aimed', key === order.targetId)
     if (order.target) { const c = fromMap(order.target); aimPin.move(c.x, c.z) }
     const moving = order.mode === 'shoot-and-move' && order.move && phase === 'aim'
     movePin.off = !moving
@@ -289,9 +293,61 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   const orderNow = () => toOrder({ mode: order.mode, target: order.target, move: order.move, override: order.override ? { el: aim.el, charge: aim.ch } : null })
   const settings = a => `${deg(a.az)} · ${a.el.toFixed(2)}° · ${a.charge.toFixed(2)}%`
 
-  // ---------- one panel per detected structure ----------
+  // ---------- fog: what your shells' paths have shown, on the map and one panel each ----------
+  const seenOnMap = new Map() // "side:id" → { mesh, pin }
+  const keyOf = d => `${d.side}:${d.id}`
+  const enemyName = d => d.kind === 'battery' ? 'Enemy battery' : d.name
+  function drawSeen() {
+    for (const d of myView.detected || []) {
+      const c = fromMap(d), k = KINDS[d.kind]
+      let it = seenOnMap.get(keyOf(d))
+      if (!it) {
+        it = { mesh: box(c.x, c.z, k.w, k.d, k.h, enemyMat), pin: pin(c.x, c.z, `<span class="tag r">${nameOf(d).tag}</span>`) }
+        seenOnMap.set(keyOf(d), it)
+      }
+      it.mesh.material = d.alive ? enemyMat : lostMat
+      const tag = it.pin.el.querySelector('.tag')
+      tag.className = `tag ${d.alive ? 'r' : 'k'}`; tag.textContent = d.alive ? nameOf(d).tag : `${nameOf(d).tag} ✕`
+      // a target that is gone is no target: the battery waits for a new one
+      if (!d.alive && order.targetId === keyOf(d)) { order.target = null; order.targetId = null; order.targetName = ''; order.override = false }
+    }
+  }
   function drawIntel() {
-    $('#intel').innerHTML = ''
+    const b = battery(), seen = [...(myView.detected || [])].sort((p, q) => q.alive - p.alive || p.round - q.round)
+    $('#intel').innerHTML = seen.map(d => {
+      const aimed = order.targetId === keyOf(d), dist = Math.hypot(d.x - b.x, d.z - b.z)
+      return `<div class="card glass${aimed ? ' aimed' : ''}${d.alive ? '' : ' gone'}" data-augmented-ui="tl-clip border" data-key="${keyOf(d)}">
+        <div class="head"><span>${enemyName(d).toUpperCase()}</span><span class="k">${d.alive ? 'STANDING' : 'DESTROYED'}</span></div>
+        <p>Seen in round ${d.round}, under the path of shot ${d.n}. ${km(dist)} away, bearing ${deg(bearing(b, d))}.</p>
+        <button data-target>${aimed ? 'TARGETED' : 'TARGET THIS'}</button></div>`
+    }).join('')
+  }
+  function targetSeen(d) {
+    setTarget(d, enemyName(d), keyOf(d))
+    openPanel(true)
+  }
+  $('#intel').addEventListener('click', e => {
+    const card = e.target.closest('.card'); if (!card || phase !== 'aim') return
+    const d = myView.detected.find(x => keyOf(x) === card.dataset.key); if (!d) return
+    if (e.target.closest('[data-target]') && d.alive) targetSeen(d)
+    else camera.flyTo({ x: d.x - half, z: d.z - half, radius: Math.min(camera.radius, 0.3 * s) })
+  })
+  // a path's cleared strip, draped over the ground: FOG.reveal either side of where the shell flew
+  function clearAlong(track) {
+    const flat = [], STEP_M = 120
+    let last = null
+    for (const [x, , z] of track) if (!last || Math.hypot(x - last[0], z - last[1]) >= STEP_M) flat.push(last = [x - half, z - half])
+    const end = track[track.length - 1]
+    flat.push([end[0] - half, end[2] - half])
+    if (flat.length < 2) return
+    const lanes = [-1, -0.5, 0, 0.5, 1].map(() => [])
+    flat.forEach((p, i) => {
+      const a = flat[Math.max(0, i - 1)], b = flat[Math.min(flat.length - 1, i + 1)]
+      let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l
+      ;[-1, -0.5, 0, 0.5, 1].forEach((u, j) => { const x = p[0] + dz * FOG.reveal * u, z = p[1] - dx * FOG.reveal * u; lanes[j].push(at(x, z, 5)) })
+    })
+    const strip = CreateRibbon('cleared', { pathArray: lanes }, scene)
+    strip.material = fogMat; strip.isPickable = false
   }
 
   // ---------- the shell camera: large, only while shells fly ----------
@@ -428,6 +484,11 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       const by = shot.order.override ? 'your override' : `the crew, shot ${c.k} of its bracket${c.lucky ? ', a lucky one' : c.sure ? ', sure' : ''}${c.windRead ? '' : ', wind misread'}`
       const flew = `${Math.round(shot.seconds)} s in the air, wind ${result.wind.speed.toFixed(1)} m/s.`
       lines.push(li(String(shot.n).padStart(2, '0'), `Shot at ${fired.targetName.toLowerCase()}, ${settings(shot.aim)} (${by}): ${cap(told)} ${flew}`, record.hits.length ? 'hit' : ''))
+      clearAlong(shot.track)
+      if (shot.seen.length) {
+        const names = shot.seen.map(x => myView.detected.find(d => d.side === x.side && d.id === x.id)).map(d => enemyName(d).toLowerCase())
+        lines.push(li('◉', `Under shot ${shot.n}'s path the fog cleared: ${names.join(', ')}.`, 'seen'))
+      }
       if (shot.impact) {
         const c = fromMap(shot.impact)
         pinsShot.push(pin(c.x, c.z, `<span><i>${shot.n}</i></span><em>${settings(shot.aim)}</em>`, `pin hitmark recent${enemyHits.length ? ' hit' : ''}`))
@@ -450,6 +511,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     }
     $('#bdr').innerHTML = lines.join('')
     $('#bdrTurn').textContent = turn
+    drawSeen()
     drawOwn()
     drawOrderMarks()
   }
@@ -474,6 +536,9 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     if (phase === 'setup') return setupTap(fromMap({ x, z }))
     if (phase !== 'aim' || !battery().alive) return
     if (arm === 'move') return setMove({ x, z })
+    // a tap on (or near) a detected structure aims at it; anywhere else, at that spot
+    const near = (myView.detected || []).filter(d => d.alive).map(d => ({ d, gap: Math.hypot(d.x - x, d.z - z) })).sort((a, b) => a.gap - b.gap)[0]
+    if (near && near.gap < 150) return targetSeen(near.d)
     setTarget({ x, z }, 'Spot')
   }
   return { tap }

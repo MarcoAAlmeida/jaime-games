@@ -13,6 +13,7 @@
 //     myShots: [{ n, round, target, aim: { az, el, charge }, override, crew: { k, level, error, windRead, lucky, sure },
 //                 impact: { x, z } | null, seconds, result, hits }],
 //     incoming: [{ round, impact: { x, z }, lost: [names] }], // under fog, only craters, and what you lost
+//     detected: [{ side, id, kind, segment, name, x, z, alive, round, n }], // what your shells' paths have shown you
 //   }
 //   order = { mode: 'shoot' | 'shoot-and-move', target: { x, z } | null, move: { x, z } | null,
 //             override: { el, charge } | null }              // degrees, percent
@@ -22,7 +23,9 @@
 // bracketing as it goes, and an override replaces those two. A side whose controller doesn't answer repeats its
 // last order. A battery that moves fires from where it started the round,
 // is hit there, and stands at its new place when the round ends; it moves
-// only inside a segment whose fuel depot stands.
+// only inside a segment whose fuel depot stands. Fog: you see the enemy's
+// structures only once a shell of yours has flown over them; each shell
+// clears the fog FOG.reveal metres either side of its path.
 import { windFor, shell, playbackFor } from './ballistics.js'
 import { simulate } from './sim.js'
 import { crater, random } from './terrain.js'
@@ -32,6 +35,7 @@ import { pieces, nameOf, KINDS, segmentOf } from './layout.js'
 export const CONTRACT = 2 // the view and order's version, so old bots keep working
 export const CRATER = { radius: 40, depth: 9 } // metres: the blast reaches this far, and the crater it leaves
 export const MOVE = { speed: 250, margin: 50 } // metres a battery moves in a round; how far it keeps inside its sector
+export const FOG = { reveal: 200 } // metres either side of a shell's path that it clears
 
 const round2 = v => Math.round(v * 100) / 100
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
@@ -58,7 +62,7 @@ export function makeMatch({ seed, size, sides }) {
       id: s.id, sector: s.sector,
       structures: pieces().map(p => ({ ...p, ...nameOf(p), x: s.layout[p.id].x, z: s.layout[p.id].z, alive: true })),
       crew: { xp: s.xp ?? 0, moved: false, bracket: null },
-      shots: [], incoming: [], lastOrder: null,
+      shots: [], incoming: [], detected: [], lastOrder: null,
     })),
   }
 }
@@ -81,6 +85,10 @@ export function viewFor(match, id, timeLeftMs = 0) {
     },
     myShots: me.shots,
     incoming: me.incoming,
+    detected: me.detected.map(d => {
+      const x = sideOf(match, d.side).structures.find(q => q.id === d.id)
+      return { side: d.side, id: x.id, kind: x.kind, segment: x.segment ?? null, name: x.name, x: x.x, z: x.z, alive: x.alive, round: d.round, n: d.n }
+    }),
   })
 }
 
@@ -93,6 +101,22 @@ export function struck(match, impact) {
     const dx = Math.max(0, Math.abs(impact.x - x.x) - k.w / 2), dz = Math.max(0, Math.abs(impact.z - x.z) - k.d / 2)
     if (Math.hypot(dx, dz) <= CRATER.radius) out.push({ side: s.id, id: x.id, kind: x.kind, name: x.name })
   }
+  return out
+}
+
+/** The other sides' structures within FOG.reveal of a shell's path over the ground (its track). */
+export function seenAlong(match, id, track) {
+  const out = [], r2 = FOG.reveal * FOG.reveal
+  const near = (x, z) => {
+    for (let i = 1; i < track.length; i++) {
+      const ax = track[i - 1][0], az = track[i - 1][2], bx = track[i][0] - ax, bz = track[i][2] - az
+      const len = bx * bx + bz * bz, u = len ? Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / len)) : 0
+      const dx = x - (ax + bx * u), dz = z - (az + bz * u)
+      if (dx * dx + dz * dz <= r2) return true
+    }
+    return false
+  }
+  for (const s of match.sides) if (s.id !== id) for (const x of s.structures) if (near(x.x, x.z)) out.push({ side: s.id, id: x.id })
   return out
 }
 
@@ -144,7 +168,7 @@ export function gunnery(match, id, order, terrain, wind) {
  * battery where it started the round; then the craters are dug and moving
  * batteries reach their new places. The order the sides are listed in
  * doesn't matter.
- * Returns { round, wind, shots: [{ side, n, order, aim, crew, track, impact, seconds, playback, hits }],
+ * Returns { round, wind, shots: [{ side, n, order, aim, crew, track, impact, seconds, playback, hits, seen }],
  *           dug: [sample ranges], moves: { [side id]: { from, to, moved, blocked } } }.
  */
 export function resolveRound(match, terrain, orders) {
@@ -167,6 +191,16 @@ export function resolveRound(match, terrain, orders) {
     f.impact = e && e.type === 'impact' ? e.at : null
     f.seconds = e ? e.t : run.time
     f.playback = playbackFor(f.seconds)
+  }
+  // the fog clears along every path: what each side's shell flew over, it has seen
+  for (const f of shots) {
+    const s = sideOf(match, f.side)
+    f.seen = []
+    for (const x of seenAlong(match, f.side, f.track)) {
+      if (s.detected.some(d => d.side === x.side && d.id === x.id)) continue
+      s.detected.push({ ...x, round, n: f.n })
+      f.seen.push(x)
+    }
   }
   // the damage, judged before any crater changes the ground or any battery moves
   for (const f of shots) f.hits = f.impact ? struck(match, f.impact) : []

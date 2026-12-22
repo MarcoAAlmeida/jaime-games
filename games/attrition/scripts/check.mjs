@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { makeTerrain, seedFrom, crater, heightAt } from '../src/terrain.js'
 import { fire, windFor, aimAt, solve, shell, LONGEST } from '../src/ballistics.js'
 import { simulate } from '../src/sim.js'
-import { makeMatch, viewFor, resolveRound, standIn, toOrder, moveFor, MOVE, CRATER } from '../src/controller.js'
+import { makeMatch, viewFor, resolveRound, standIn, toOrder, moveFor, MOVE, CRATER, FOG } from '../src/controller.js'
 import { sectorsFor, seededLayout, segmentOf, bandOf, KINDS } from '../src/layout.js'
 import { crewAim, outlook, CREW } from '../src/crew.js'
 import { random } from '../src/terrain.js'
@@ -139,6 +139,25 @@ assert.deepEqual(toOrder({ mode: 'shoot', target: { x: 1.234, z: 5 }, move: { x:
   const reach = Math.hypot(Math.max(0, Math.abs(theirShot.impact.x - start3.x) - k.w / 2), Math.max(0, Math.abs(theirShot.impact.z - start3.z) - k.d / 2))
   if (reach <= CRATER.radius) assert.ok(!b3.alive && !r3.moves[1].moved, 'a shell on where the battery started destroys it, and it doesn\'t get away')
   else assert.ok(b3.alive && r3.moves[1].moved > 0, 'a battery the shell missed moves on')
+}
+
+// ---------- fog ----------
+// a shell's path shows what it flew over, and nothing else
+{
+  const seed = seedFrom('dunes'), size = 4096, t = makeTerrain(seed, size, 8), sec = sectorsFor(size)
+  const m = makeMatch({ seed, size, sides: sec.map(x => ({ id: x.side, sector: x, layout: seededLayout(seed, t, x) })) })
+  const b = m.sides[0].structures[0], aimed = m.sides[1].structures.find(x => x.id === 'barracks-centre')
+  assert.equal(viewFor(m, 1).detected.length, 0, 'at the start you have seen nothing of the enemy')
+  const r = resolveRound(m, t, { 1: { mode: 'shoot', target: { x: aimed.x, z: aimed.z } } })
+  const seen = viewFor(m, 1).detected
+  assert.ok(seen.some(d => d.id === 'barracks-centre'), 'a shell aimed at a structure shows it')
+  const track = r.shots[0].track, far = FOG.reveal + 1
+  for (const x of m.sides[1].structures) {
+    const shown = seen.some(d => d.id === x.id), d = Math.min(...track.map(p => Math.hypot(p[0] - x.x, p[2] - x.z)))
+    if (d > far + 80) assert.ok(!shown, `and nothing far from its path (${x.id}, ${Math.round(d)} m away)`)
+  }
+  assert.ok(seen.every(d => d.side === 2 && d.round === 1 && d.n === 1), 'each sighting says when and by which shot')
+  assert.ok(!JSON.stringify(viewFor(m, 2).detected).includes('barracks-centre'), 'and the enemy\'s view is its own')
 }
 
 // ---------- crew gunnery ----------

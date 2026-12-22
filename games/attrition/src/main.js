@@ -86,6 +86,6 @@ worker.onmessage = ({ data: terrain }) => {
   setInterval(drawHud, 500)
   engine.runRenderLoop(() => scene.render())
   // for the smoke test and for measuring from the console
-  window.attrition = { scene, terrain, ground }
+  window.attrition = { scene, terrain, ground, screen }
 }
 addEventListener('resize', () => engine.resize())
