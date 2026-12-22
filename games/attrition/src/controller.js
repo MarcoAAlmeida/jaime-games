@@ -23,14 +23,14 @@ import { crater } from './terrain.js'
 export const CONTRACT = 1 // the view and order's version, so old bots keep working
 export const CRATER = { radius: 20, depth: 6 } // metres
 
-const round1 = v => Math.round(v * 10) / 10
+const round2 = v => Math.round(v * 100) / 100
 
-/** An order from any numbers: kept within the gun's limits, to a tenth. */
+/** An order from any numbers: kept within the gun's limits, to a hundredth. */
 export function toOrder({ az, el, charge }) {
   return {
-    az: round1(((Number(az) % 360) + 360) % 360),
-    el: round1(Math.min(85, Math.max(0, Number(el)))),
-    charge: round1(Math.min(100, Math.max(0, Number(charge)))),
+    az: round2(((Number(az) % 360) + 360) % 360),
+    el: round2(Math.min(85, Math.max(0, Number(el)))),
+    charge: round2(Math.min(100, Math.max(0, Number(charge)))),
   }
 }
 

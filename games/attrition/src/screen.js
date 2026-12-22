@@ -20,10 +20,10 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js'
 import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder.js'
 import { heightAt, random } from './terrain.js'
 import { aimAt, miss } from './ballistics.js'
-import { makeMatch, viewFor, resolveTurn, standIn, toOrder } from './controller.js'
+import { makeMatch, viewFor, resolveTurn, standIn, toOrder, CRATER } from './controller.js'
 
 const TURN_SECONDS = 30
-const HIT = 40 // metres: a shell this close to the marked target destroys it
+const TARGET_W = 160, TARGET_D = 100 // metres: the marked target's footprint, east-west and north-south
 const RECENT = 3 // the last few impacts show their settings on the map
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
@@ -48,7 +48,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   ]
   box(gun.x, gun.z, 60, 60, 22, own)
   mine.forEach(b => { b.mesh = box(b.x, b.z, 160, 100, 40, own) })
-  const target = { x: 0, z: 0, mesh: box(0, 0, 160, 100, 14, enemy) }
+  const target = { x: 0, z: 0, mesh: box(0, 0, TARGET_W, TARGET_D, 14, enemy) }
   function newTarget() {
     target.x = (0.22 + rnd() * 0.22) * s; target.z = (rnd() - 0.5) * 0.6 * s
     target.mesh.position = at(target.x, target.z, 7); target.mesh.isVisible = true
@@ -129,12 +129,13 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   canvas.addEventListener('pointerdown', () => showPreset(null)) // a gesture leaves the preset
   canvas.addEventListener('wheel', () => showPreset(null))
 
-  // ---------- aiming: sliders, or an exact value typed in, as on a firing table ----------
+  // ---------- aiming: sliders, steps of 0.1 and 0.01, or an exact value typed in, as on a firing table ----------
   const aim = { az: 90, el: 38, ch: 70 }
   const LIMIT = { az: [0, 360], el: [1, 85], ch: [5, 100] }
-  const fmt = {
-    az: v => v.toFixed(1).padStart(5, '0'), el: v => v.toFixed(1),
-    ch: v => Number.isInteger(v) ? String(v) : v.toFixed(1),
+  const fmt = { az: v => v.toFixed(2).padStart(6, '0'), el: v => v.toFixed(2), ch: v => v.toFixed(2) }
+  const keep = (k, v) => { // within the limits (azimuth goes round), to a hundredth
+    const [lo, hi] = LIMIT[k]
+    return Math.round((k === 'az' ? ((v % 360) + 360) % 360 : Math.min(hi, Math.max(lo, v))) * 100) / 100
   }
   const sliders = $$('#fire input[type=range]')
   const exact = k => $(`#fire input.exact[data-k=${k}]`)
@@ -152,13 +153,22 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     e.onblur = () => {
       $('#fire').classList.remove('typing')
       const v = parseFloat(e.value.replace(',', '.'))
-      if (Number.isFinite(v)) {
-        const [lo, hi] = LIMIT[k]
-        const w = k === 'az' ? ((v % 360) + 360) % 360 : Math.min(hi, Math.max(lo, v))
-        setAim({ [k]: Math.round(w * 10) / 10 })
-      }
+      if (Number.isFinite(v)) setAim({ [k]: keep(k, v) })
       e.value = fmt[k](aim[k])
     }
+  })
+  // −− − + ++ beside each value: ±0.01 and ±0.1; hold one down and it repeats
+  $$('#fire .step').forEach(btn => {
+    const k = btn.dataset.k, by = +btn.dataset.by
+    let wait = 0, again = 0
+    const nudge = () => setAim({ [k]: keep(k, aim[k] + by) })
+    const stop = () => { clearTimeout(wait); clearInterval(again) }
+    btn.addEventListener('pointerdown', e => {
+      e.preventDefault(); nudge(); stop()
+      wait = setTimeout(() => { again = setInterval(nudge, 70) }, 400)
+    })
+    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, stop)
+    btn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nudge() } })
   })
   { // a first aim that lands short and a little right of the target, to walk in from
     const a = aimAt(toMap(gun), toMap(target), 38)
@@ -233,7 +243,12 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
 
   const shellMat = mat('#feb168'), trackColor = Color3.FromHexString('#feb168')
   const pts = track => track.map(([x, y, z]) => new Vector3(x - half, y, z - half))
-  const judge = (side, impact) => side === 1 && Math.hypot(impact.x - target.x - half, impact.z - target.z - half) < HIT ? 'hit:target' : null
+  // a hit: the blast reaches the target's footprint
+  const judge = (side, impact) => {
+    if (side !== 1) return null
+    const dx = Math.max(0, Math.abs(impact.x - half - target.x) - TARGET_W / 2), dz = Math.max(0, Math.abs(impact.z - half - target.z) - TARGET_D / 2)
+    return Math.hypot(dx, dz) <= CRATER.radius ? 'hit:target' : null
+  }
   let turnResult = null
   function launch() {
     // …and turns the sliders into its order; the stand-in answers from its own view

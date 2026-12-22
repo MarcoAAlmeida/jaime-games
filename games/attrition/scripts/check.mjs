@@ -94,7 +94,7 @@ assert.equal(h1.end.incoming.length, 3, 'and the stand-in fired three back')
 assert.ok(h1.end.incoming.every(i => Object.keys(i).join() === 'turn,impact,lost'), 'incoming shells show only their crater')
 assert.ok(!JSON.stringify(h1.end).includes('"Depot"') && !JSON.stringify(h1.end).includes('3500'), 'a view holds nothing of the enemy\'s layout')
 assert.deepEqual(h1.views[1].wind, windFor(seedFrom('dunes'), 2), 'the view carries the turn\'s wind')
-assert.deepEqual(toOrder({ az: 361.27, el: 90, charge: -4 }), { az: 1.3, el: 85, charge: 0 }, 'an order stays within the gun\'s limits')
+assert.deepEqual(toOrder({ az: 361.27, el: 90, charge: -4 }), { az: 1.27, el: 85, charge: 0 }, 'an order stays within the gun\'s limits')
 
 console.log(`attrition: ok, heights ${lo.toFixed(1)} to ${hi.toFixed(1)} m, riverbed ${(bed * 100).toFixed(1)}% of the map; `
   + `6 km shot ${s1.seconds.toFixed(0)} s (plays ${s1.playback.toFixed(1)} s), lob ${lob.seconds.toFixed(0)} s (plays ${lob.playback.toFixed(1)} s), `
