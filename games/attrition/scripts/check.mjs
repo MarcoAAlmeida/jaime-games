@@ -1,6 +1,8 @@
-// Runs with `npm test` (test/games.test.ts): the map is the seed's, every time.
+// Runs with `npm test` (test/games.test.ts): the map is the seed's, every
+// time, and a shell flies the same way every time.
 import assert from 'node:assert/strict'
 import { makeTerrain, seedFrom, crater, heightAt } from '../src/terrain.js'
+import { fire, windFor, aimAt, LONGEST } from '../src/ballistics.js'
 
 const sum = t => t.height.reduce((a, h, i) => (a + h * ((i % 97) + 1)) % 1e9, 0)
 const a = makeTerrain(seedFrom('dunes'), 1024, 8), b = makeTerrain(seedFrom('dunes'), 1024, 8)
@@ -19,4 +21,55 @@ const before = heightAt(a, 500, 500)
 crater(a, 500, 500)
 assert.ok(heightAt(a, 500, 500) < before - 3, 'a crater digs a bowl')
 assert.ok(a.marks[(Math.round(500 / 8) * a.side + Math.round(500 / 8)) * 2 + 1] > 230, 'and scorches the ground')
-console.log(`attrition: ok, heights ${lo.toFixed(1)} to ${hi.toFixed(1)} m, riverbed ${(bed * 100).toFixed(1)}% of the map`)
+
+// ---------- ballistics ----------
+// A test ground: flat at 0 m, 10 km square, with a 300 m wall along x = 3000..3100.
+function flat(size = 10240, cell = 8, wall = false) {
+  const n = size / cell, side = n + 1, height = new Float32Array(side * side)
+  if (wall) for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) if (i * cell >= 3000 && i * cell <= 3100) height[j * side + i] = 300
+  return { size, cell, n, side, height }
+}
+const still = { speed: 0, dir: 0 }
+const gun = { x: 1000, z: 5000 }
+
+// on flat, still ground the shell lands where the textbook says (no drag)
+const order = aimAt(gun, { x: 7000, z: 5000 }, 45)
+const s1 = fire(flat(), gun, order, still)
+assert.ok(s1.impact && Math.abs(s1.impact.x - 7000) < 25 && Math.abs(s1.impact.z - 5000) < 1, `a 6 km shot lands 6 km away (${s1.impact && s1.impact.x.toFixed(1)})`)
+
+// a shot into a ridge stops at the ridge
+const low = { az: 90, el: 5, charge: 100 } // without the wall this lands about 3.5 km out, past it
+const clear = fire(flat(), gun, low, still)
+assert.ok(clear.impact.x > 3200, `without the ridge the low shot lands past it (${clear.impact.x.toFixed(0)})`)
+const s2 = fire(flat(10240, 8, true), gun, low, still)
+assert.ok(s2.impact && s2.impact.x >= 2990 && s2.impact.x <= 3010 && s2.impact.y > 0, `a shot into a ridge stops at its face (x ${s2.impact && s2.impact.x.toFixed(1)}, y ${s2.impact && s2.impact.y.toFixed(1)})`)
+
+// wind moves the impact the way it blows: north wind pushes it north, east wind pushes it long
+const north = fire(flat(), gun, order, { speed: 8, dir: 0 }), east = fire(flat(), gun, order, { speed: 8, dir: 90 })
+assert.ok(north.impact.z - s1.impact.z > 50, `a wind blowing north moves the impact north (${(north.impact.z - s1.impact.z).toFixed(0)} m)`)
+assert.ok(east.impact.x - s1.impact.x > 50 && Math.abs(east.impact.z - 5000) < 1, `a wind blowing east moves it east, along the line of fire (${(east.impact.x - s1.impact.x).toFixed(0)} m)`)
+
+// the longest shot plays back in LONGEST seconds or less
+const lob = fire(flat(), { x: 5120, z: 5120 }, { az: 0, el: 85, charge: 100 }, still)
+const far_ = fire(flat(), { x: 200, z: 200 }, { az: 45, el: 45, charge: 100 }, still)
+for (const f of [lob, far_]) assert.ok(f.playback <= LONGEST, `a ${f.seconds.toFixed(0)} s flight plays back in ${f.playback.toFixed(1)} s`)
+assert.ok(lob.seconds > 60, `a full-charge lob flies over a minute (${lob.seconds.toFixed(0)} s)`)
+
+// the same seed and orders give the same impacts, craters and all
+function match(seedText) {
+  const t = makeTerrain(seedFrom(seedText), 4096, 8), seed = seedFrom(seedText), out = []
+  const orders = [{ az: 80, el: 40, charge: 50 }, { az: 85.5, el: 38, charge: 52 }, { az: 84, el: 41.5, charge: 51 }]
+  orders.forEach((o, i) => {
+    const f = fire(t, { x: 600, z: 2000 }, o, windFor(seed, i + 1))
+    if (f.impact) crater(t, f.impact.x, f.impact.z, 20, 6)
+    out.push(f.impact && [f.impact.x, f.impact.z], f.seconds)
+  })
+  return out
+}
+assert.deepEqual(match('dunes'), match('dunes'), 'the same seed and orders give the same impacts')
+assert.notDeepEqual(windFor(seedFrom('dunes'), 1), windFor(seedFrom('dunes'), 2), 'the wind changes from turn to turn')
+assert.deepEqual(windFor(seedFrom('dunes'), 7), windFor(seedFrom('dunes'), 7), 'and is the seed\'s, every time')
+
+console.log(`attrition: ok, heights ${lo.toFixed(1)} to ${hi.toFixed(1)} m, riverbed ${(bed * 100).toFixed(1)}% of the map; `
+  + `6 km shot ${s1.seconds.toFixed(0)} s (plays ${s1.playback.toFixed(1)} s), lob ${lob.seconds.toFixed(0)} s (plays ${lob.playback.toFixed(1)} s), `
+  + `ridge stop at x ${s2.impact.x.toFixed(0)}, 8 m/s wind drift ${(north.impact.z - s1.impact.z).toFixed(0)} m`)
