@@ -28,9 +28,9 @@ The first playable has one weapon, a towed howitzer, with three inputs and one r
 
 1. **Aim.** Azimuth (0–360°), elevation (0–85°) and charge (0–100%). Use sliders (touch or mouse) or arrow keys, with exact numbers shown. You can type a value, as on a real firing table.
 2. **Fire.** The shell flies a ballistic arc with gravity and wind. There is no air drag at first; drag comes later.
-3. **Watch.** Your shell’s track is drawn live and its crater appears where it lands, seen or not. A Battle Damage Report then tells you whether you hit something, and what.
+3. **Watch.** Your shell’s track is drawn live and its crater appears where it lands, seen or not. Any gun can reach any point, so on a 10 km map a long shot is about a minute in the air (some 380 m/s at the muzzle). The physics runs in real seconds, but the flight plays back fast, about 8–10 times real speed, so even the longest shot lands within about 6 seconds on screen. Every shell in the turn lands in that window, and the turn timer does not run while shells fly. A Battle Damage Report then tells you whether you hit something, and what.
 4. **Result.** A crater is cut into the terrain. A gun or building inside the blast radius is destroyed: one hit kills in v0, with no hit points. Damage models come later. Your own can be hit too.
-5. **Remember.** Each of your impacts stays on the minimap as a numbered marker with the settings that fired it. You walk shots onto a target the way real gunners do: “last one 80 m long, drop 1°”.
+5. **Remember.** Each of your impacts stays on the tactical map as a numbered marker with the settings that fired it. You walk shots onto a target the way real gunners do: “last one 80 m long, drop 1°”.
 
 **Win condition (v0):** a side is out when its gun is destroyed, or when all its buildings are. The last side left wins. If the last sides go out on the same turn, the match is a draw. Later modes can add other ways to win, such as outlasting the enemy’s supply.
 
@@ -214,7 +214,7 @@ From small to big, one slice at a time. Each slice ends with something you can p
 | Slice | What it adds | Gate |
 | --- | --- | --- |
 | 0 · Desert sandbox | A seeded desert heightmap (dunes, ridges, a dry riverbed), low-poly and flat-shaded, seen from above; pan and pinch-zoom; tap to drop a crater | Panning feels good on a phone; the same seed gives the same map; the largest smooth map size is measured |
-| 1 · One gun, solo | Place a gun; azimuth, elevation and charge; ballistics with wind, in a shared module with no Babylon; live shell track; craters; numbered impacts on the tactical map; the view and order of a controller, which the screen already uses | Walking three shots onto a marked spot feels good |
+| 1 · One gun, solo | Place a gun; azimuth, elevation and charge; ballistics with wind, in a shared module with no Babylon; live shell track played back fast; craters; numbered impacts on the tactical map; the view and order of a controller, which the screen already uses | Walking three shots onto a marked spot feels good |
 | 2 · Hidden layout, solo | Lay out your gun and buildings Battleship-style; a hidden enemy layout to find; hit or miss in a first Battle Damage Report; out when the gun or all buildings are destroyed; the first built-in AI controller (bracketing, in a Web Worker) fires back; the rules run headless in Node | A whole match against the computer is worth finishing |
 | 3 · Two players | The match room: two seats, simultaneous turns, shots computed on the server, each side sees only its own layout; the server builds every controller's view | A full match between two people, on two phones |
 | 4 · AI and more seats | Built-in AI controllers in the room, one per difficulty; outside bots over WebSocket; up to 6 sides; match logs; the step interface for training | A match against AI is a fair fight at each difficulty, and a bot written outside the repo can play a match |
