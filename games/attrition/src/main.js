@@ -63,15 +63,15 @@ worker.postMessage({ seed: seedFrom(seedText), size, cell })
 worker.onmessage = ({ data: terrain }) => {
   worker.terminate()
   let craters = 0
-  let ground
+  let ground, screen
   const camera = makeCamera(scene, canvas, terrain, (x, z) => {
-    if (!debug) return // a tap drops a crater only in the debug sandbox
-    ground.update(crater(terrain, x, z))
+    if (!debug) return screen?.tap(x, z) // a tap on the map is the screen's: a place, a target, a move
+    ground.update(crater(terrain, x, z)) // in the debug sandbox it drops a crater
     craters++
   })
   ground = makeGround(scene, camera, terrain)
   makeOverlay(camera)
-  makeScreen({ scene, canvas, camera, terrain, ground, seed: seedFrom(seedText) })
+  screen = makeScreen({ scene, canvas, camera, terrain, ground, seed: seedFrom(seedText) })
   hud.hidden = !debug // the readout stays only with ?debug, once the map is made
   const ready = Math.round(performance.now() - started)
   const capped = size < Math.round(asked / step) * step ? ` (largest this GPU allows)` : ''

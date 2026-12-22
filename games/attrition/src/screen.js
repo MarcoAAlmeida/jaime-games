@@ -1,9 +1,11 @@
 // The tactical screen: the map stays full screen, and a round runs
+//   setup:   before round 1, lay out your battery, barracks and fuel depots
 //   aim:     the battery panel is open, the round's timer runs
 //   locked:  your order is in; the stand-in opponent takes a moment
 //   resolve: the panels close and every shell flies (fast playback), with a large shell camera
 //   report:  closing the shell camera, or its shell landing, opens the damage report; NEXT ROUND starts the next
-// Your battery and buildings sit in the left third, the enemy in the right third.
+// Your sector is the left third, the enemy's the right third; its layout is
+// hidden, from the seed. The map's thirds north to south are the segments.
 // Each round the screen builds your side's view (src/controller.js), turns
 // the battery panel into an order, and the round is resolved from the orders
 // alone. Positions here are centred on the map (−half..half); the shared
@@ -17,7 +19,8 @@ import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js'
 import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder.js'
 import { heightAt, random } from './terrain.js'
-import { aimAt, miss } from './ballistics.js'
+import { aimAt, miss, windFor } from './ballistics.js'
+import { sectorsFor, seededLayout, pieces, nameOf, whyNot, KINDS } from './layout.js'
 import { makeMatch, viewFor, resolveTurn, standIn, toOrder, CRATER } from './controller.js'
 
 const TURN_SECONDS = 30
@@ -38,29 +41,35 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   // ---------- things on the map ----------
   const mat = (hex) => { const m = new StandardMaterial(hex, scene); m.disableLighting = true; m.emissiveColor = Color3.FromHexString(hex); return m }
   const box = (x, z, w, d, h, m) => { const b = CreateBox('b', { width: w, depth: d, height: h }, scene); b.position = at(x, z, h / 2); b.material = m; return b }
-  const own = mat('#9cc3d9'), enemy = mat('#d6313b')
+  const ownMat = mat('#9cc3d9'), enemy = mat('#d6313b')
   const s = size
-  const gun = { name: 'Battery', x: -0.36 * s, z: -0.02 * s }
-  const mine = [
-    { name: 'Fuel depot F1', tag: 'F1', x: -0.42 * s, z: 0.09 * s },
-    { name: 'Fuel depot F2', tag: 'F2', x: -0.28 * s, z: 0.11 * s },
-    { name: 'Barracks B', tag: 'B', x: -0.43 * s, z: -0.13 * s },
-  ]
-  box(gun.x, gun.z, 60, 60, 22, own)
-  mine.forEach(b => { b.mesh = box(b.x, b.z, 160, 100, 40, own) })
+  // your sector: the pieces you lay out, starting from the seed's layout (src/layout.js)
+  const sectors = sectorsFor(size)
+  const start = seededLayout(seed, terrain, sectors[0])
+  const own = pieces().map(p => {
+    const c = fromMap(start[p.id]), k = KINDS[p.kind]
+    const q = { ...p, ...nameOf(p), x: c.x, z: c.z }
+    q.mesh = box(q.x, q.z, k.w, k.d, k.h, ownMat)
+    return q
+  })
+  const gun = own[0]
+  const mapped = () => own.map(q => ({ ...q, ...toMap(q) }))
+  function place(q, x, z) { q.x = x; q.z = z; q.mesh.position = at(x, z, KINDS[q.kind].h / 2); q.pin.move(x, z) }
+  // the enemy's, from the seed too, and hidden: never drawn
+  const theirs = seededLayout(seed, terrain, sectors[1])
   const target = { x: 0, z: 0, mesh: box(0, 0, TARGET_W, TARGET_D, 14, enemy) }
   function newTarget() {
     target.x = (0.22 + rnd() * 0.22) * s; target.z = (rnd() - 0.5) * 0.6 * s
     target.mesh.position = at(target.x, target.z, 7); target.mesh.isVisible = true
-    pins.target.move(target.x, target.z)
+    pins.target.move(target.x, target.z); pins.target.off = false
     drawIntel(); showTarget()
   }
-  // the sector borders, draped over the ground
-  for (const x of [-s / 6, s / 6]) {
-    const pts = []
-    for (let z = -half; z <= half; z += terrain.cell * 4) pts.push(at(x, z, 3))
-    CreateLines('border', { points: pts }, scene).color = Color3.FromHexString('#16110f')
-  }
+  // the sector borders and the segments' edges, draped over the ground
+  const drape = (pts, hex) => { CreateLines('border', { points: pts }, scene).color = Color3.FromHexString(hex) }
+  const along = [], across = []
+  for (let v = -half; v <= half; v += terrain.cell * 4) along.push(v)
+  for (const x of [-s / 6, s / 6]) drape(along.map(z => at(x, z, 3)), '#16110f')
+  for (const z of [-s / 6, s / 6]) drape(along.map(x => at(x, z, 3)), '#6b5a4c')
 
   // ---------- labels pinned to the ground (HTML, placed every frame) ----------
   const layer = $('#pins'), list = []
@@ -69,11 +78,10 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     const p = { el, pos: at(x, z, 2), move(nx, nz) { p.pos = at(nx, nz, 2) } }
     list.push(p); return p
   }
-  const pins = {
-    gun: pin(gun.x, gun.z, '<span class="tag b">BATTERY</span>'),
-    target: pin(0, 0, '<span class="tag r">TARGET</span>'),
-  }
-  mine.forEach(b => { b.pin = pin(b.x, b.z, `<span class="tag b">${b.tag}</span>`) })
+  const pins = { target: pin(0, 0, '<span class="tag r">TARGET</span>') }
+  pins.target.off = true; target.mesh.isVisible = false // the practice target shows once the match starts
+  own.forEach(q => { q.pin = pin(q.x, q.z, `<span class="tag b">${q.tag}</span>`) })
+  for (const [name, z] of [['NORTH', s / 3], ['CENTRE', 0], ['SOUTH', -s / 3]]) pin(-half + 0.04 * s, z, `<span class="tag k sector">${name}</span>`)
   pin(-s / 3, 0.37 * s, '<span class="tag sector">YOUR SECTOR</span>')
   pin(0, 0.37 * s, '<span class="tag sector">NO MAN’S LAND</span>')
   pin(s / 3, 0.37 * s, '<span class="tag k sector">ENEMY SECTOR · HIDDEN</span>')
@@ -83,6 +91,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     camera.getViewMatrix().multiplyToRef(camera.getProjectionMatrix(), m)
     const g = vp.toGlobal(w, h)
     for (const p of list) {
+      if (p.off) { p.el.style.display = 'none'; continue }
       const q = Vector3.Project(p.pos, Matrix.IdentityReadOnly, m, g)
       const show = q.z > 0 && q.z < 1 && q.x > -50 && q.x < w + 50 && q.y > -50 && q.y < h + 50
       p.el.style.display = show ? '' : 'none'
@@ -90,13 +99,42 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     }
   })
 
-  // ---------- the match: your side (1) and the stand-in opponent (2) ----------
-  const enemyGun = { x: (0.28 + rnd() * 0.14) * s, z: (rnd() - 0.5) * 0.6 * s } // hidden: never drawn
-  const match = makeMatch({ seed, size, sides: [
-    { id: 1, sector: { x0: 0, x1: size / 3 }, gun: toMap(gun), buildings: mine.map(b => ({ tag: b.tag, name: b.name, ...toMap(b) })) },
-    { id: 2, sector: { x0: size * 2 / 3, x1: size }, gun: toMap(enemyGun), buildings: [] },
-  ] })
-  let myView = viewFor(match, 1, TURN_SECONDS * 1000)
+  // ---------- the match: your side (1) and the stand-in opponent (2), made when you start ----------
+  let match = null, myView = { wind: windFor(seed, 1) }
+  function begin() {
+    match = makeMatch({ seed, size, sides: [
+      { id: 1, sector: sectors[0], gun: toMap(gun), buildings: mapped().slice(1).map(q => ({ tag: q.tag, name: q.name, x: q.x, z: q.z })) },
+      { id: 2, sector: sectors[1], gun: theirs.battery, buildings: pieces().slice(1).map(p => ({ ...nameOf(p), ...theirs[p.id] })) },
+    ] })
+    newTarget()
+    const a = aimAt(toMap(gun), toMap(target), 38) // a first aim that lands short and a little right of the target, to walk in from
+    setAim({ az: Math.round(a.az * 2) / 2 + 1.5, el: 38, ch: Math.round(a.charge * Math.sqrt(0.92)) })
+    $('#sector').innerHTML = own.map(q => `<li><span>${q.name}</span><span class="m">STANDING</span></li>`).join('')
+    setPhase('aim')
+  }
+
+  // ---------- setup: pick a piece, tap where it goes ----------
+  let picked = gun
+  const NOTE = $('#setupNote').textContent
+  const say = (t, no = false) => { $('#setupNote').textContent = t || NOTE; $('#setupNote').classList.toggle('no', no) }
+  function drawPieces() {
+    $('#pieces').innerHTML = own.map(q => `<button role="radio" data-id="${q.id}" aria-checked="${q === picked}">${q.tag}</button>`).join('')
+    own.forEach(q => q.pin.el.querySelector('.tag').classList.toggle('sel', q === picked && phase === 'setup'))
+  }
+  $('#pieces').onclick = e => {
+    const b = e.target.closest('button'); if (!b) return
+    picked = own.find(q => q.id === b.dataset.id); drawPieces(); say('')
+    camera.flyTo({ x: picked.x, z: picked.z, radius: Math.max(camera.radius * 0.8, 0.25 * s) })
+  }
+  $('#startBtn').onclick = () => { drawPieces(); begin(); drawPieces() }
+  function setupTap(c) {
+    const near = own.find(q => q !== picked && Math.hypot(q.x - c.x, q.z - c.z) < 100)
+    if (near) { picked = near; drawPieces(); say(''); return } // a tap on another piece picks it
+    const why = whyNot(terrain, sectors[0], picked, c.x + half, c.z + half, mapped())
+    if (why) return say(`${picked.name}: ${why}.`, true)
+    place(picked, c.x, c.z)
+    say(`${picked.name} moved. Pick another, or START.`)
+  }
 
   // ---------- wind, in the top band: the arrow turns with the map, as the compass does ----------
   const windEl = $('#wind'), windArrow = $('#wind svg'), windSpeed = $('#windSpeed')
@@ -184,11 +222,6 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     if (e.target.closest('[data-fly]')) camera.flyTo({ x: target.x, z: target.z, radius: 0.35 * s })
   })
 
-  { // a first aim that lands short and a little right of the target, to walk in from
-    newTarget()
-    const a = aimAt(toMap(gun), toMap(target), 38)
-    setAim({ az: Math.round(a.az * 2) / 2 + 1.5, el: 38, ch: Math.round(a.charge * Math.sqrt(0.92)) })
-  }
 
   // ---------- the shell camera: large, only while shells fly ----------
   const shellCam = new FreeCamera('shell', at(0, 0, 400), scene)
@@ -211,18 +244,20 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   shellCamera(false)
 
   // ---------- the round ----------
-  let phase = 'aim', turn = 1, secs = TURN_SECONDS, flights = [], holding = 0
-  const PHASE = { aim: 'ORDERS', locked: 'ORDER IN', resolve: 'SHELLS IN FLIGHT', report: 'DAMAGE REPORT' }
+  let phase = 'setup', turn = 1, secs = TURN_SECONDS, flights = [], holding = 0
+  const PHASE = { setup: 'SETUP', aim: 'ORDERS', locked: 'ORDER IN', resolve: 'SHELLS IN FLIGHT', report: 'DAMAGE REPORT' }
   const report = $('#report')
   const pill = t => { $('#pill').textContent = t; $('#pill').hidden = !t }
   const openPanel = on => { panel.classList.toggle('closed', !on); $('#aimBtn').hidden = on || phase !== 'aim' }
-  const openReport = on => { report.classList.toggle('closed', !on); $('#reportBtn').hidden = on || phase === 'resolve' }
+  const openReport = on => { report.classList.toggle('closed', !on); $('#reportBtn').hidden = on || phase === 'resolve' || phase === 'setup' }
   function setPhase(p) {
     phase = p
     $('#phase').textContent = PHASE[p]
     openPanel(p === 'aim')
-    $('#intel').hidden = p === 'resolve'
+    $('#setup').hidden = p !== 'setup'
+    $('#intel').hidden = p === 'resolve' || p === 'setup'
     $('#nextBtn').hidden = p !== 'report'
+    if (p === 'setup') { pill(''); openReport(false); drawPieces() }
     if (p === 'aim') {
       secs = TURN_SECONDS; pill(''); openReport(false); shellCamera(false)
       myView = viewFor(match, 1, secs * 1000) // the screen is your side's controller: it reads your view…
@@ -320,14 +355,19 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     const li = (n, text, cls = '') => `<li class="${cls}" data-augmented-ui="tl-clip"><span>${n}</span><span>${text}</span></li>`
     $('#bdr').innerHTML = li(String(shot.n).padStart(2, '0'), `Your shot, ${settings(shot.order)}: ${told[0].toUpperCase() + told.slice(1)} ${flew}`, hit ? 'hit' : '')
       + theirs.map(x => {
-        const near = mine.map(b => ({ b, d: Math.hypot(x.impact.x - half - b.x, x.impact.z - half - b.z) })).sort((a, b) => a.d - b.d)[0]
+        const near = own.map(b => ({ b, d: Math.hypot(x.impact.x - half - b.x, x.impact.z - half - b.z) })).sort((a, b) => a.d - b.d)[0]
         return li('!!', `Incoming: a crater ${Math.round(near.d)} m from ${near.b.tag}. Nothing lost.`)
       }).join('')
     $('#bdrTurn').textContent = turn
     if (hit) { target.mesh.isVisible = false; setTimeout(newTarget, 50) }
   }
 
-  $('#sector').innerHTML = [gun, ...mine].map(b => `<li><span>${b.name}</span><span class="m">STANDING</span></li>`).join('')
-  setPhase('aim')
+  setPhase('setup')
   centre(1)
+
+  // a tap on the map, in map metres
+  function tap(x, z) {
+    if (phase === 'setup') setupTap(fromMap({ x, z }))
+  }
+  return { tap }
 }
