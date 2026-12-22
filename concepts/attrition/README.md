@@ -23,6 +23,62 @@ It keeps the genre’s mechanics, not any one game’s name, art or look.
 - **Big, quiet front.** A wide map you have to search, not a small arena where everyone is in view.
 - **Plays anywhere.** A normal browser, on a phone or a mid-range laptop. No install, no account, no login.
 
+## Setting: two nations, three theaters
+
+**Everything in Attrition is invented.** The nations, people, symbols and events are fiction, not based on real events, people or facts, and any resemblance is coincidental. The game says so on its splash screen.
+
+There are always two nations. Three theaters are planned: **desert**, snow and jungle. Only the desert is being made.
+
+### The desert theater
+
+Two invented Arab nations, each told apart by its own symbols, colours and uniform cut. Neither is drawn by face, beard or religious dress, nobody wears a balaclava, and their divide is political, not religious. Both casts are equally human and equally absurd: the war wastes both.
+
+| | The Emirate of Qasr | The Republic of the Dunes |
+| --- | --- | --- |
+| In short | Rich, high-tech, short of people | Poor, numerous, zealous |
+| Later advantages (none in the game yet) | More budget; fewer troops, lower morale | More troops, better morale; no access to the top of the tech tree |
+| Colours | Pale sand, teal, gold | Olive, rust red, off-white |
+| Emblem (placeholder) | A gold tower (qasr: a palace or fort) | A spade over a dune: they dig in |
+| Uniform | Crisp pale-sand camouflage, teal berets, gold insignia; tablets, headsets, sunglasses | Worn olive drab, red neck scarves and armbands, mismatched and patched kit; pencils, binoculars, megaphones |
+| Tone | Polished and overconfident; every shell has a price | Loud and sincere; every setback is a glorious victory |
+
+The advantages above are for later. For now each side is one battery, a barracks and a fuel depot per segment, and the same rules.
+
+### The cast
+
+Each side has the same roles, so the dialog system can treat them alike. The names are placeholders.
+
+| Role | Speaks when | Emirate of Qasr | Republic of the Dunes |
+| --- | --- | --- | --- |
+| Fire-control officer | Aiming: the crew's solution, the bracket, "drop 1°, we're long" | Lt. Yusuf Nasser, young, precise, trusts his tablet more than his eyes | Old Rashid, a grey-moustached veteran gunner who works the solution with a pencil and a wet finger in the wind |
+| Intelligence officer | The Battle Damage Report | Maj. Leila Haddad, dry and sardonic, reads every loss as a line item | Comrade Samira, a zealous young officer with a notebook, who spins every report into a victory |
+| Drill instructor | The tutorial, including how the front's stalemate works | Sgt. Maj. Karim, by the book, a whistle, endlessly disappointed | Sgt. Hamza, loud and cheerful, proud of his spade |
+| Quartermaster | The fuel depot: what it does, what losing it means | Mr. Adel, a fussy accountant who knows what every shell cost | Auntie Noor, a scrounger who makes fuel out of anything |
+| Barracks sergeant | The barracks and the front: emplacements, replacements, collapse | Sgt. Tariq, a tired conscript sergeant, low on men and morale | Sgt. Bilal, a big sergeant with an endless queue of volunteers |
+| Commander | Story and briefings, later | Prince-General Mansour, all medals, seen only on a video call | Chairman Zayd, a megaphone and a wall of posters |
+
+The first three are needed first. The quartermaster and barracks sergeant explain their structures in the dialog system. The commanders wait for the story.
+
+**Art.** Flat vector portraits, big readable faces, in the spirit of stock "soldier avatar" sets but our own. Reference images are references only: never traced or used to train. Each character gets a master portrait and a set of expressions (neutral, talking, pleased, alarmed, grim). They are generated in boterie (`studio/characters/attrition/plan.md` there). Flags and emblems are drawn by hand as SVG, since image models garble symbols.
+
+### Dialog
+
+- **Lines live in a script file**, triggered by game events (round start, impact, hit, a structure lost, a segment collapsing), with values filled in ("{distance} m long").
+- **HTML over the canvas**, in the current style: portrait, name, text, tap to advance. It **blocks** for the tutorial and the report, and is **non-blocking** (a short line beside the map) during aiming.
+- **Placeholder portraits** until the generated art arrives.
+- **Your side speaks; the enemy's cast** appears later, in cut-ins and the story.
+- **Voices** start as text. Gibberish voices or real voices are decided with the sound design.
+
+### Smoke and fire
+
+Smoke and fire are particle systems, not physics:
+
+- **Recent craters smoke**, in columns that rise and thin out over a few rounds: a record of where the fighting has been.
+- **A destroyed fuel depot burns**: flames, a black column of smoke, the odd flare-up.
+- **Phones:** a cap on the number of columns, and simpler ones far away.
+
+Havok comes later, for buildings collapsing (slice 6, Feel).
+
 ## Core loop: command the battery
 
 You command one artillery battery; its crew aims. Each round lasts 30 s.
@@ -287,6 +343,7 @@ From small to big, one slice at a time. Each slice ends with something you can p
 | 1 · One gun, solo | Ballistics with wind in a shared module with no Babylon; the controller's view and order; live shell track played back fast; craters; numbered impacts with the settings that fired them; exact values and fine steps. Built 2026-12-22 | Walking three shots onto a marked spot feels good |
 | 2 · Command the battery | The interface rework (battery and structure panels, the large shell camera, the centre button, no preset bar); setup of the battery and a barracks and depot per segment; tap to target with free azimuth; crew gunnery with XP, the stationary bonus and luck; the override; SHOOT and SHOOT-AND-MOVE, with depots gating movement; fog cleared along shell paths; against a hidden, static enemy layout | Finding and destroying a hidden layout with your crew feels good |
 | 2b · Playable | A splash screen (the title, then Tutorial or Sandbox; Match once slice 3 exists). A first tutorial that teaches only the map: pan, pinch, turn, tilt, the compass, the centre button; each step waits until you've done it. The full tutorial waits until the round settles | Someone who has never seen Attrition finds their way around the map without help |
+| 2c · Voices and smoke | The dialog system with placeholder portraits: the fire-control officer while aiming, the intelligence officer presenting the report, the drill instructor in the tutorial; the quartermaster and barracks sergeant explaining their structures. Smoke rising from recent craters and burning fuel depots. Generated portraits replace the placeholders as boterie delivers them | The game talks to you, and the map shows where the fighting has been |
 | 3 · The front | The hex strips of the three segments; barracks placing emplacements; emplacements fighting by themselves, decided at resolve and animated all the time; collapse and flanking; both ways to lose; the enemy battery commanded by the built-in AI, with the same crew code, in a Web Worker; the rules run headless in Node | A whole match against the computer is worth finishing |
 | 4 · Two players | The match room: two seats, simultaneous rounds, everything resolved on the server, each side sees only what it may; the server builds every controller's view | A full match between two people, on two phones |
 | 5 · AI and bots | Built-in AI in the room, one per difficulty; outside bots over WebSocket; match logs; the step interface for training | A match against AI is a fair fight at each difficulty, and a bot written outside the repo can play a match |
