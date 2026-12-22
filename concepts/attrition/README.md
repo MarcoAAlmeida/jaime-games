@@ -96,7 +96,7 @@ So the ground was rebuilt in three steps: the heights live on the GPU as a textu
 
 Turns are simultaneous: every side sets up its shot at the same time, and all shells fly together when the last side commits or the timer runs out. With 2–6 sides, taking turns one at a time would leave most players waiting most of the time.
 
-- **Seats:** 2 to 6 sides. Each seat is a person or an AI. Teams come later.
+- **Seats:** 2 to 6 sides. Each seat is played by a controller: a person, a built-in AI or an outside bot (see Controllers below). Teams come later.
 - **Turn timer:** 30 s by default, adjustable per match. A side that runs out of time fires with its current settings.
 - **Joining:** the usual jaime-games flow. Create a match, share the link or QR code, and fill empty seats with AI. Nobody needs an account or a login.
 - **Reconnecting:** the match lives in its room, so a closed tab rejoins where it left off.
@@ -109,6 +109,54 @@ Turns are simultaneous: every side sets up its shot at the same time, and all sh
 4. They move or hide after firing, once moving exists.
 
 Difficulty is set by three numbers: the size of the first error, how fast it shrinks, and how well wind is read. An easy AI walks its shots in slowly; a hard one is on target by its third round. The AI never sees through the fog.
+
+## Controllers: every seat plugs in the same way
+
+A seat is played by a **controller**, and a person is just one kind. Each turn a controller gets its side's **view** and must return an **order** before the timer runs out; a controller that doesn't answer fires with its last order.
+
+```js
+// the view: only what this side may know, never the hidden data
+view = {
+  turn: 7, timeLeftMs: 30000, wind: { speed: 6, dir: 45 },
+  map: { seed: 74732, size: 10240, craters: [/* … */] },  // the terrain isn't secret
+  me: { gun: { x, z, alive }, buildings: [/* … */] },
+  myShots: [{ n: 4, aim: { az, el, charge }, impact: { x, z }, result: 'hit:depot' }],
+  incoming: [{ impact: { x, z }, lost: 'F2' }],            // under fog, only craters
+  enemies: [{ side: 2, buildingsLost: 1, gunFound: false }],
+}
+// the order: what the gun does this turn; later also ammunition, moves, drones
+order = { az: 42.5, el: 38, charge: 72 }
+```
+
+Setting up is a turn of its own: a controller gets the map and its sector, and answers with a layout (where the gun and each building go).
+
+**Kinds of controller, one interface:**
+
+- **A person:** the screen turns the sliders into an order.
+- **A built-in AI** in JavaScript, run in a Web Worker: in the browser at first, in the match room once it exists. The bracketing gun crew above is the first one; each difficulty is a set of parameters or a separate module.
+- **An outside bot** that joins a match over a WebSocket, as a phone does: written in Python, Java or anything else, or an LLM such as Claude reading the view as JSON and replying with an order. "Bring your own AI" matches are a natural showcase for jaime.stream.
+
+**Fair by construction.** A controller only ever gets the view a person on that seat would get. From slice 3 the server builds every view, so no controller can see through fog, however it is written. The view and order are versioned, so old bots keep working as the game grows.
+
+**Training AI models.** The same contract makes Attrition a training ground, for machine learning as well as for scripted AI:
+
+- **A headless simulator.** The rules, ballistics and terrain live in shared modules with no Babylon and no browser, so a match runs in Node without drawing, thousands of turns a second, from a seed. The same seed and orders always give the same match.
+- **A step interface** in the usual reinforcement-learning shape: reset with a seed, step with an order, get the next view, a reward and whether the match is over. A thin Python wrapper over it fits Gymnasium, so standard libraries (Stable-Baselines3, RLlib) can train against it.
+- **Match logs.** Every match, a person's included, can be saved as view, order and outcome per turn: data for supervised learning and imitation.
+- **Rewards** come from the rules: damage dealt and taken, the match won or lost, shots spent.
+
+What each technique would learn:
+
+| Technique | What it learns here |
+| --- | --- |
+| Regression (linear models, gradient boosting, small networks) | The firing solution: from target distance, height difference and wind to azimuth, elevation and charge |
+| Bayesian optimisation or a Kalman filter | Smarter bracketing: where the next shot should go, given where the last ones landed |
+| Clustering and probability maps | Where the enemy probably put its buildings, from the craters that hit and missed |
+| Imitation learning | Playing like the people in the logs |
+| Reinforcement learning (PPO, DQN) | The whole game: layout, target choice and aim, against built-in AIs or against itself |
+| LLMs | Reading the view as text and reasoning about it, with no training at all |
+
+A trained model then plays as a controller like any other: exported to ONNX and run in the Web Worker or the room, or served from outside as a bot.
 
 ## Later: shell camera, drones, missiles
 
@@ -166,12 +214,12 @@ From small to big, one slice at a time. Each slice ends with something you can p
 | Slice | What it adds | Gate |
 | --- | --- | --- |
 | 0 · Desert sandbox | A seeded desert heightmap (dunes, ridges, a dry riverbed), low-poly and flat-shaded, seen from above; pan and pinch-zoom; tap to drop a crater | Panning feels good on a phone; the same seed gives the same map; the largest smooth map size is measured |
-| 1 · One gun, solo | Place a gun; azimuth, elevation and charge; ballistics with wind; live shell track; craters; numbered impacts on the minimap | Walking three shots onto a marked spot feels good |
-| 2 · Hidden layout, solo | Lay out your gun and buildings Battleship-style; a hidden enemy layout to find; hit or miss in a first Battle Damage Report; out when the gun or all buildings are destroyed | A whole solo match is worth finishing |
-| 3 · Two players | The match room: two seats, simultaneous turns, shots computed on the server, each side sees only its own layout | A full match between two people, on two phones |
-| 4 · AI and more seats | Bracketing AI in empty seats; up to 6 sides | A match against AI is a fair fight at each difficulty |
+| 1 · One gun, solo | Place a gun; azimuth, elevation and charge; ballistics with wind, in a shared module with no Babylon; live shell track; craters; numbered impacts on the tactical map; the view and order of a controller, which the screen already uses | Walking three shots onto a marked spot feels good |
+| 2 · Hidden layout, solo | Lay out your gun and buildings Battleship-style; a hidden enemy layout to find; hit or miss in a first Battle Damage Report; out when the gun or all buildings are destroyed; the first built-in AI controller (bracketing, in a Web Worker) fires back; the rules run headless in Node | A whole match against the computer is worth finishing |
+| 3 · Two players | The match room: two seats, simultaneous turns, shots computed on the server, each side sees only its own layout; the server builds every controller's view | A full match between two people, on two phones |
+| 4 · AI and more seats | Built-in AI controllers in the room, one per difficulty; outside bots over WebSocket; up to 6 sides; match logs; the step interface for training | A match against AI is a fair fight at each difficulty, and a bot written outside the repo can play a match |
 | 5 · Feel | Shell camera, sound, collapsing buildings and debris (Havok), scorched ground, wind you can see | A match is fun to watch, not only to play |
 | 6 · Fog of war | Sight lines, fading last-known markers, a muzzle flash that gives a gun away, enemy shells that show only their crater | Nothing hidden is in the data a player’s browser receives |
 | Later | Recon and strike drones, missiles, counter-battery radar, moving guns, supply, ammunition types, research | One addition per slice |
 
-Slices 0 to 2 need no server: the enemy layout in slice 2 is made in the browser, which is fine for solo play. The room arrives in slice 3, and from then on the server holds every hidden layout.
+Slices 0 to 2 need no server: the enemy layout and its AI in slice 2 run in the browser, which is fine for solo play, even though a browser AI could peek. The room arrives in slice 3, and from then on the server holds every hidden layout.
