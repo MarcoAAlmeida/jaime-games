@@ -1,15 +1,13 @@
-// The tactical screen: the map stays full screen, and a turn runs
-//   aim:     the aiming dock is open, the turn timer runs
-//   locked:  your shot is in; the stand-in opponent takes a moment
-//   resolve: the panels close, the view pulls back, every shell flies (fast playback)
-//   report:  the damage report opens; NEXT TURN starts the next one
-// Your gun and buildings sit in the left third, the enemy in the right third.
-// Each turn the screen builds your side's view (src/controller.js), turns
-// the sliders into an order, and the turn is resolved from the orders alone:
-// src/ballistics.js flies every shell, with the turn's wind. The opponent is
-// still a stand-in, firing through an order from its own view; under fog you
-// only ever see where its shells land. Positions here are centred on the map
-// (−half..half); the shared modules use map metres (0..size).
+// The tactical screen: the map stays full screen, and a round runs
+//   aim:     the battery panel is open, the round's timer runs
+//   locked:  your order is in; the stand-in opponent takes a moment
+//   resolve: the panels close and every shell flies (fast playback), with a large shell camera
+//   report:  closing the shell camera, or its shell landing, opens the damage report; NEXT ROUND starts the next
+// Your battery and buildings sit in the left third, the enemy in the right third.
+// Each round the screen builds your side's view (src/controller.js), turns
+// the battery panel into an order, and the round is resolved from the orders
+// alone. Positions here are centred on the map (−half..half); the shared
+// modules use map metres (0..size).
 import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector.js'
 import { Color3 } from '@babylonjs/core/Maths/math.color.js'
 import { Viewport } from '@babylonjs/core/Maths/math.viewport.js'
@@ -25,6 +23,7 @@ import { makeMatch, viewFor, resolveTurn, standIn, toOrder, CRATER } from './con
 const TURN_SECONDS = 30
 const TARGET_W = 160, TARGET_D = 100 // metres: the marked target's footprint, east-west and north-south
 const RECENT = 3 // the last few impacts show their settings on the map
+const HOLD = 1200 // ms the shell camera stays on the impact before the report opens
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
 
@@ -34,13 +33,14 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   const groundY = (x, z) => heightAt(terrain, Math.min(size, Math.max(0, x + half)), Math.min(size, Math.max(0, z + half)))
   const at = (x, z, up = 0) => new Vector3(x, groundY(x, z) + up, z)
   const toMap = p => ({ x: p.x + half, z: p.z + half }), fromMap = p => ({ x: p.x - half, z: p.z - half })
+  const km = m => m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`
 
   // ---------- things on the map ----------
   const mat = (hex) => { const m = new StandardMaterial(hex, scene); m.disableLighting = true; m.emissiveColor = Color3.FromHexString(hex); return m }
   const box = (x, z, w, d, h, m) => { const b = CreateBox('b', { width: w, depth: d, height: h }, scene); b.position = at(x, z, h / 2); b.material = m; return b }
-  const own = mat('#9cc3d9'), lost = mat('#4d5b63'), enemy = mat('#d6313b')
+  const own = mat('#9cc3d9'), enemy = mat('#d6313b')
   const s = size
-  const gun = { name: 'Gun', x: -0.36 * s, z: -0.02 * s }
+  const gun = { name: 'Battery', x: -0.36 * s, z: -0.02 * s }
   const mine = [
     { name: 'Fuel depot F1', tag: 'F1', x: -0.42 * s, z: 0.09 * s },
     { name: 'Fuel depot F2', tag: 'F2', x: -0.28 * s, z: 0.11 * s },
@@ -52,7 +52,8 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   function newTarget() {
     target.x = (0.22 + rnd() * 0.22) * s; target.z = (rnd() - 0.5) * 0.6 * s
     target.mesh.position = at(target.x, target.z, 7); target.mesh.isVisible = true
-    pins.target.move(target.x, target.z); pins.target.el.querySelector('.tag').textContent = 'TARGET'
+    pins.target.move(target.x, target.z)
+    drawIntel(); showTarget()
   }
   // the sector borders, draped over the ground
   for (const x of [-s / 6, s / 6]) {
@@ -69,8 +70,8 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     list.push(p); return p
   }
   const pins = {
-    gun: pin(gun.x, gun.z, '<span class="tag b">GUN</span>'),
-    target: pin(0, 0, '<span class="tag o">TARGET</span>'),
+    gun: pin(gun.x, gun.z, '<span class="tag b">BATTERY</span>'),
+    target: pin(0, 0, '<span class="tag r">TARGET</span>'),
   }
   mine.forEach(b => { b.pin = pin(b.x, b.z, `<span class="tag b">${b.tag}</span>`) })
   pin(-s / 3, 0.37 * s, '<span class="tag sector">YOUR SECTOR</span>')
@@ -88,7 +89,6 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       if (show) p.el.style.translate = `${q.x}px ${q.y}px`
     }
   })
-  newTarget()
 
   // ---------- the match: your side (1) and the stand-in opponent (2) ----------
   const enemyGun = { x: (0.28 + rnd() * 0.14) * s, z: (rnd() - 0.5) * 0.6 * s } // hidden: never drawn
@@ -111,25 +111,25 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   })
   showWind(myView.wind)
 
-  // ---------- preset views ----------
+  // ---------- the centre button, beside the compass: the whole map in view ----------
   const { far } = camera.limits
-  const PRESETS = {
-    'Map': { x: 0, z: 0, radius: far },
-    'Oblique': { x: 0, z: -0.12 * s, radius: far * 0.7, tilt: 0.95 },
-    'My sector': { x: -s / 3, z: 0, radius: 0.5 * s, tilt: 0.15 },
-    'No man’s land': { x: 0, z: 0, radius: 0.5 * s, tilt: 0.15, wide: true },
-    'Enemy sector': { x: s / 3, z: 0, radius: 0.5 * s, tilt: 0.15 },
-  }
-  const views = $('#views')
-  views.innerHTML = Object.entries(PRESETS).map(([n, p]) =>
-    `<button data-p="${n}" class="${p.wide ? 'wide' : ''}" aria-pressed="false">${n.toUpperCase()}</button>`).join('')
-  const showPreset = n => $$('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.p === n))
-  function view(n, ms) { camera.flyTo({ ...PRESETS[n], ms }); showPreset(n) }
-  views.addEventListener('click', e => { const b = e.target.closest('button'); if (b) view(b.dataset.p) })
-  canvas.addEventListener('pointerdown', () => showPreset(null)) // a gesture leaves the preset
-  canvas.addEventListener('wheel', () => showPreset(null))
+  const centre = ms => camera.flyTo({ x: 0, z: 0, radius: far, ms })
+  $('#centreBtn').onclick = () => centre()
 
-  // ---------- aiming: sliders, steps of 0.01 and 0.1, or an exact value typed in, as on a firing table ----------
+  // ---------- the battery panel ----------
+  const panel = $('#battery')
+  function showTarget() {
+    const d = Math.hypot(target.x - gun.x, target.z - gun.z)
+    $('#tgt').textContent = `Marked target · ${km(d)}`
+    $('#tgt').classList.add('set')
+  }
+  $('#crew').textContent = 'Not yet: you aim the gun yourself'
+  $('#bracket').textContent = '–'
+  $('#overrideBtn').setAttribute('aria-pressed', 'true'); $('#overrideBtn').textContent = 'ON'; $('#overrideBtn').disabled = true
+  $('#sliders').hidden = false
+  $('[data-mode="shoot-and-move"]').disabled = true
+
+  // the override: sliders, steps of 0.01 and 0.1, or an exact value typed in, as on a firing table
   const aim = { az: 90, el: 38, ch: 70 }
   const LIMIT = { az: [0, 360], el: [1, 85], ch: [5, 100] }
   const fmt = { az: v => v.toFixed(2).padStart(6, '0'), el: v => v.toFixed(2), ch: v => v.toFixed(2) }
@@ -137,8 +137,8 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     const [lo, hi] = LIMIT[k]
     return Math.round((k === 'az' ? ((v % 360) + 360) % 360 : Math.min(hi, Math.max(lo, v))) * 100) / 100
   }
-  const sliders = $$('#fire input[type=range]')
-  const exact = k => $(`#fire input.exact[data-k=${k}]`)
+  const sliders = $$('#battery input[type=range]')
+  const exact = k => $(`#battery input.exact[data-k=${k}]`)
   function paint(i) {
     i.style.setProperty('--p', (i.value - i.min) / (i.max - i.min) * 100 + '%')
     const e = exact(i.dataset.k)
@@ -146,19 +146,19 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   }
   sliders.forEach(i => { i.oninput = () => { aim[i.dataset.k] = +i.value; paint(i) } })
   function setAim(a) { Object.assign(aim, a); sliders.forEach(i => { i.value = aim[i.dataset.k]; paint(i) }) }
-  $$('#fire input.exact').forEach(e => {
+  $$('#battery input.exact').forEach(e => {
     const k = e.dataset.k
-    e.onfocus = () => { $('#fire').classList.add('typing'); e.select() }
+    e.onfocus = () => { panel.classList.add('typing'); e.select() }
     e.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === 'Escape') { if (ev.key === 'Escape') e.value = fmt[k](aim[k]); e.blur() } }
     e.onblur = () => {
-      $('#fire').classList.remove('typing')
+      panel.classList.remove('typing')
       const v = parseFloat(e.value.replace(',', '.'))
       if (Number.isFinite(v)) setAim({ [k]: keep(k, v) })
       e.value = fmt[k](aim[k])
     }
   })
   // − and + step by 0.01, −− and ++ by 0.1; hold one down and it repeats
-  $$('#fire .step').forEach(btn => {
+  $$('#battery .step').forEach(btn => {
     const k = btn.dataset.k, by = +btn.dataset.by
     let wait = 0, again = 0
     const nudge = () => setAim({ [k]: keep(k, aim[k] + by) })
@@ -170,26 +170,27 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, stop)
     btn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nudge() } })
   })
-  { // a first aim that lands short and a little right of the target, to walk in from
-    const a = aimAt(toMap(gun), toMap(target), 38)
-    setAim({ az: Math.round(a.az * 2) / 2 + 1.5, el: 38, ch: Math.round(a.charge * Math.sqrt(0.92)) })
-  }
   const orderNow = () => toOrder({ az: aim.az, el: aim.el, charge: aim.ch })
   const settings = o => `${fmt.az(o.az)}° · ${fmt.el(o.el)}° · ${fmt.ch(o.charge)}%`
 
-  // the shot log: your last impacts with what fired them; tap one to aim with it again
-  const log = $('#log'), said = {} // shot number → how it fell, for the screen only
-  function drawLog() {
-    const mineShots = myView.myShots.slice(-RECENT).reverse()
-    log.innerHTML = mineShots.map(sh => `<li><button data-n="${sh.n}"><b>${sh.n}</b><span>${settings(sh.aim)}</span><span class="k">${said[sh.n] ?? ''}</span></button></li>`).join('')
+  // ---------- one panel per detected structure ----------
+  function drawIntel() {
+    $('#intel').innerHTML = `<div class="card glass aimed" data-augmented-ui="tl-clip border">
+      <div class="head"><span>MARKED TARGET</span><span class="k">STANDING</span></div>
+      <p>A practice target, ${km(Math.hypot(target.x - gun.x, target.z - gun.z))} from your battery.</p>
+      <button data-fly>SHOW IT</button></div>`
   }
-  log.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return
-    const sh = match.sides[0].shots.find(x => x.n === +b.dataset.n)
-    if (sh) setAim({ az: sh.aim.az, el: sh.aim.el, ch: sh.aim.charge })
+  $('#intel').addEventListener('click', e => {
+    if (e.target.closest('[data-fly]')) camera.flyTo({ x: target.x, z: target.z, radius: 0.35 * s })
   })
 
-  // ---------- shell camera ----------
+  { // a first aim that lands short and a little right of the target, to walk in from
+    newTarget()
+    const a = aimAt(toMap(gun), toMap(target), 38)
+    setAim({ az: Math.round(a.az * 2) / 2 + 1.5, el: 38, ch: Math.round(a.charge * Math.sqrt(0.92)) })
+  }
+
+  // ---------- the shell camera: large, only while shells fly ----------
   const shellCam = new FreeCamera('shell', at(0, 0, 400), scene)
   shellCam.minZ = 2; shellCam.maxZ = size * 4; shellCam.fov = 0.9
   let camOn = false
@@ -200,37 +201,40 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   }
   function shellCamera(on) {
     camOn = on; $('#shell').hidden = !on
+    layer.hidden = on // the labels belong to the map, not to the shell's view
     scene.activeCameras = on ? [camera, shellCam] : [camera]
     scene.cameraToUseForPointers = camera
     placeShellView()
   }
-  $('#shellClose').onclick = () => shellCamera(false)
+  // dismissing it lands every shell now and opens the damage report
+  $('#shellClose').onclick = () => { if (flights.length) finish(true); else toReport() }
   shellCamera(false)
 
-  // ---------- the turn ----------
-  let phase = 'aim', turn = 1, shots = 0, secs = TURN_SECONDS, flights = []
-  const PHASE = { aim: 'AIMING', locked: 'SHOT LOCKED', resolve: 'SHELLS IN FLIGHT', report: 'DAMAGE REPORT' }
-  const fire = $('#fire'), report = $('#report')
+  // ---------- the round ----------
+  let phase = 'aim', turn = 1, secs = TURN_SECONDS, flights = [], holding = 0
+  const PHASE = { aim: 'ORDERS', locked: 'ORDER IN', resolve: 'SHELLS IN FLIGHT', report: 'DAMAGE REPORT' }
+  const report = $('#report')
   const pill = t => { $('#pill').textContent = t; $('#pill').hidden = !t }
-  const openFire = on => { fire.classList.toggle('closed', !on); $('#aimBtn').hidden = on || phase !== 'aim' }
-  const openReport = on => { report.classList.toggle('closed', !on); $('#reportBtn').hidden = on }
+  const openPanel = on => { panel.classList.toggle('closed', !on); $('#aimBtn').hidden = on || phase !== 'aim' }
+  const openReport = on => { report.classList.toggle('closed', !on); $('#reportBtn').hidden = on || phase === 'resolve' }
   function setPhase(p) {
     phase = p
     $('#phase').textContent = PHASE[p]
-    openFire(p === 'aim')
+    openPanel(p === 'aim')
+    $('#intel').hidden = p === 'resolve'
     $('#nextBtn').hidden = p !== 'report'
     if (p === 'aim') {
       secs = TURN_SECONDS; pill(''); openReport(false); shellCamera(false)
       myView = viewFor(match, 1, secs * 1000) // the screen is your side's controller: it reads your view…
-      showWind(myView.wind); drawLog()
+      showWind(myView.wind)
     }
-    if (p === 'locked') { pill('SHOT LOCKED · WAITING FOR THE OPPONENT'); openReport(false); setTimeout(() => setPhase('resolve'), 1200) }
-    if (p === 'resolve') { pill('ALL SHELLS IN FLIGHT'); view('Map'); launch() }
-    if (p === 'report') { pill(''); openReport(true) }
+    if (p === 'locked') { pill('ORDER IN · WAITING FOR THE OPPONENT'); openReport(false); setTimeout(() => setPhase('resolve'), 1200) }
+    if (p === 'resolve') { pill(''); openReport(false); launch() }
+    if (p === 'report') { pill(''); shellCamera(false); openReport(true) }
   }
   $('#fireBtn').onclick = () => phase === 'aim' && setPhase('locked')
-  $('#aimHide').onclick = () => openFire(false)
-  $('#aimBtn').onclick = () => openFire(true)
+  $('#aimHide').onclick = () => openPanel(false)
+  $('#aimBtn').onclick = () => openPanel(true)
   $('#reportBtn').onclick = () => openReport(true)
   $('#report .band').onclick = () => openReport(false)
   $('#nextBtn').onclick = () => { turn++; $('#turnN').textContent = turn; setPhase('aim') }
@@ -238,7 +242,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     if (phase !== 'aim') { $('#clock').textContent = '–:––'; return }
     secs = Math.max(0, secs - 1)
     $('#clock').textContent = '0:' + String(secs).padStart(2, '0')
-    if (!secs) setPhase('locked') // out of time: fire with the current settings
+    if (!secs) setPhase('locked') // out of time: the order stands as it is
   }, 1000)
 
   const shellMat = mat('#feb168'), trackColor = Color3.FromHexString('#feb168')
@@ -249,18 +253,17 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     const dx = Math.max(0, Math.abs(impact.x - half - target.x) - TARGET_W / 2), dz = Math.max(0, Math.abs(impact.z - half - target.z) - TARGET_D / 2)
     return Math.hypot(dx, dz) <= CRATER.radius ? 'hit:target' : null
   }
-  let turnResult = null
+  let turnResult = null, landed = null
   function launch() {
-    // …and turns the sliders into its order; the stand-in answers from its own view
+    // …and turns the panel into its order; the stand-in answers from its own view
     const orders = { 1: orderNow(), 2: standIn(viewFor(match, 2), rnd) }
     turnResult = resolveTurn(match, terrain, orders, judge)
     const mineShot = turnResult.shots.find(x => x.side === 1)
-    shots = mineShot.n
     const shell = CreateSphere('shell', { diameter: 40 }, scene); shell.material = shellMat
     const path = pts(mineShot.track)
     CreateLines('track', { points: path }, scene).color = trackColor
     flights = [{ pts: path, playback: mineShot.playback, shell, t: 0, shot: mineShot }]
-    $('#camShot').textContent = shots
+    $('#camShot').textContent = mineShot.n
     shellCamera(true)
   }
   scene.onBeforeRenderObservable.add(() => {
@@ -278,13 +281,23 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       shellCam.setTarget(ahead)
     }
     if (f.t < 1) return
-    f.shell.dispose(); flights = []
-    land(f.shot)
+    finish()
   })
+  // every shell has landed (or the camera was dismissed): the craters, then the report
+  function finish(now = false) {
+    const f = flights[0]
+    flights = []
+    if (f) { f.shell.dispose(); land(f.shot) }
+    clearTimeout(holding)
+    holding = setTimeout(toReport, now ? 0 : HOLD)
+  }
+  function toReport() { clearTimeout(holding); if (phase === 'resolve') setPhase('report') }
 
   const pinsShot = []
   function land(shot) {
-    for (const range of turnResult.dug) ground.update(range) // every crater of the turn appears as the shells land
+    if (landed === shot) return
+    landed = shot
+    for (const range of turnResult.dug) ground.update(range) // every crater of the round appears as the shells land
     const record = match.sides[0].shots.find(x => x.n === shot.n)
     const hit = record.result === 'hit:target'
     let told
@@ -294,7 +307,6 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       const m = miss(toMap(gun), toMap(target), shot.impact)
       told = `${Math.round(Math.abs(m.long))} m ${m.long > 0 ? 'long' : 'short'}, ${Math.round(Math.abs(m.right))} m ${m.right > 0 ? 'right' : 'left'}.`
     }
-    said[shot.n] = hit ? 'hit' : told.replace(/\.$/, '')
     if (shot.impact) {
       const c = fromMap(shot.impact)
       pinsShot.push(pin(c.x, c.z, `<span><i>${shot.n}</i></span><em>${settings(shot.order)}</em>`, `pin hitmark recent${hit ? ' hit' : ''}`))
@@ -313,10 +325,9 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       }).join('')
     $('#bdrTurn').textContent = turn
     if (hit) { target.mesh.isVisible = false; setTimeout(newTarget, 50) }
-    setPhase('report')
   }
 
   $('#sector').innerHTML = [gun, ...mine].map(b => `<li><span>${b.name}</span><span class="m">STANDING</span></li>`).join('')
   setPhase('aim')
-  view('Map', 1)
+  centre(1)
 }

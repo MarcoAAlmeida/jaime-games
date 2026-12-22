@@ -44,36 +44,46 @@
 
     <header id="status" class="ui">
       <div class="title">ATTRITION</div>
-      <div class="stats"><span>TURN <span id="turnN">1</span></span><span class="o" id="phase">AIMING</span><span>⏱ <span id="clock">0:30</span></span><span id="wind" class="wind"><svg viewBox="-8 -8 16 16" width="15" height="15" aria-hidden="true"><path d="M0 -7 L5 4 L0 1.5 L-5 4 Z"/></svg><span id="windSpeed">–</span></span></div>
+      <div class="stats"><span>ROUND <span id="turnN">1</span></span><span class="o" id="phase">AIMING</span><span>⏱ <span id="clock">0:30</span></span><span id="wind" class="wind"><svg viewBox="-8 -8 16 16" width="15" height="15" aria-hidden="true"><path d="M0 -7 L5 4 L0 1.5 L-5 4 Z"/></svg><span id="windSpeed">–</span></span></div>
     </header>
-    <nav id="views" class="ui glass" data-augmented-ui="tl-clip tr-clip br-clip bl-clip border" aria-label="Preset views"></nav>
+    <button id="centreBtn" class="ui" aria-label="Centre the map"><svg viewBox="-20 -20 40 40" width="40" height="40" aria-hidden="true"><circle r="18" class="dial"/><circle r="6" class="mark"/><path d="M0 -14 V-9 M0 14 V9 M-14 0 H-9 M14 0 H9" class="mark"/></svg></button>
 
-    <section id="fire" class="ui glass" data-augmented-ui="tr-clip border" aria-label="Aim and fire">
-      <div class="band">FIRE · YOUR GUN<button id="aimHide" aria-label="Hide the aiming panel">▾ MAP</button></div>
-      <div class="sliders">
-        <div class="slider"><span class="row"><b>Azimuth</b><span class="val"><button class="step" data-k="az" data-by="-0.1" aria-label="Azimuth minus 0.1">−−</button><button class="step" data-k="az" data-by="-0.01" aria-label="Azimuth minus 0.01">−</button><input class="exact" data-k="az" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Azimuth, degrees"><i>°</i><button class="step" data-k="az" data-by="0.01" aria-label="Azimuth plus 0.01">+</button><button class="step" data-k="az" data-by="0.1" aria-label="Azimuth plus 0.1">++</button></span></span><input type="range" data-k="az" min="0" max="360" step="0.01" aria-label="Azimuth"></div>
-        <div class="slider"><span class="row"><b>Elevation</b><span class="val"><button class="step" data-k="el" data-by="-0.1" aria-label="Elevation minus 0.1">−−</button><button class="step" data-k="el" data-by="-0.01" aria-label="Elevation minus 0.01">−</button><input class="exact" data-k="el" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Elevation, degrees"><i>°</i><button class="step" data-k="el" data-by="0.01" aria-label="Elevation plus 0.01">+</button><button class="step" data-k="el" data-by="0.1" aria-label="Elevation plus 0.1">++</button></span></span><input type="range" data-k="el" min="1" max="85" step="0.01" aria-label="Elevation"></div>
-        <div class="slider"><span class="row"><b>Charge</b><span class="val"><button class="step" data-k="ch" data-by="-0.1" aria-label="Charge minus 0.1">−−</button><button class="step" data-k="ch" data-by="-0.01" aria-label="Charge minus 0.01">−</button><input class="exact" data-k="ch" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Charge, percent"><i>%</i><button class="step" data-k="ch" data-by="0.01" aria-label="Charge plus 0.01">+</button><button class="step" data-k="ch" data-by="0.1" aria-label="Charge plus 0.1">++</button></span></span><input type="range" data-k="ch" min="5" max="100" step="0.01" aria-label="Charge"></div>
+    <section id="battery" class="ui glass" data-augmented-ui="tr-clip border" aria-label="Your battery">
+      <div class="band"><span>BATTERY</span><span class="k" id="batState"></span><button id="aimHide" aria-label="Hide the battery panel">▾ MAP</button></div>
+      <div class="rows">
+        <div class="line"><b>Target</b><span id="tgt" class="k">none</span></div>
+        <div class="line mode"><b>Order</b><span class="seg" role="radiogroup" aria-label="Order">
+          <button data-mode="shoot" role="radio" aria-checked="true">SHOOT</button><button data-mode="shoot-and-move" role="radio" aria-checked="false">SHOOT &amp; MOVE</button></span></div>
+        <div class="line" id="moveLine" hidden><b>Move</b><span id="moveTo" class="k"></span></div>
+        <div class="line"><b>Crew</b><span id="crew" class="k"></span></div>
+        <div class="line"><b>Bracket</b><span class="meter"><i id="bracketBar"></i></span><span id="bracket" class="k"></span></div>
+        <div class="line"><b>Override</b><button id="overrideBtn" class="toggle" aria-pressed="false">OFF</button><span id="crewAz" class="k"></span></div>
       </div>
-      <ol id="log" aria-label="Your last shots: tap one to aim with it again"></ol>
+      <div class="sliders" id="sliders" hidden>
+        <div class="slider" data-k="az"><span class="row"><b>Azimuth</b><span class="val"><button class="step" data-k="az" data-by="-0.1" aria-label="Azimuth minus 0.1">−−</button><button class="step" data-k="az" data-by="-0.01" aria-label="Azimuth minus 0.01">−</button><input class="exact" data-k="az" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Azimuth, degrees"><i>°</i><button class="step" data-k="az" data-by="0.01" aria-label="Azimuth plus 0.01">+</button><button class="step" data-k="az" data-by="0.1" aria-label="Azimuth plus 0.1">++</button></span></span><input type="range" data-k="az" min="0" max="360" step="0.01" aria-label="Azimuth"></div>
+        <div class="slider" data-k="el"><span class="row"><b>Elevation</b><span class="val"><button class="step" data-k="el" data-by="-0.1" aria-label="Elevation minus 0.1">−−</button><button class="step" data-k="el" data-by="-0.01" aria-label="Elevation minus 0.01">−</button><input class="exact" data-k="el" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Elevation, degrees"><i>°</i><button class="step" data-k="el" data-by="0.01" aria-label="Elevation plus 0.01">+</button><button class="step" data-k="el" data-by="0.1" aria-label="Elevation plus 0.1">++</button></span></span><input type="range" data-k="el" min="1" max="85" step="0.01" aria-label="Elevation"></div>
+        <div class="slider" data-k="ch"><span class="row"><b>Charge</b><span class="val"><button class="step" data-k="ch" data-by="-0.1" aria-label="Charge minus 0.1">−−</button><button class="step" data-k="ch" data-by="-0.01" aria-label="Charge minus 0.01">−</button><input class="exact" data-k="ch" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Charge, percent"><i>%</i><button class="step" data-k="ch" data-by="0.01" aria-label="Charge plus 0.01">+</button><button class="step" data-k="ch" data-by="0.1" aria-label="Charge plus 0.1">++</button></span></span><input type="range" data-k="ch" min="5" max="100" step="0.01" aria-label="Charge"></div>
+      </div>
       <div class="side">
-        <div id="note">Walk your shots onto the marked target.</div>
-        <button id="fireBtn" data-augmented-ui="tl-clip br-clip border">FIRE</button>
+        <div id="note"></div>
+        <button id="fireBtn" data-augmented-ui="tl-clip br-clip border">SHOOT</button>
       </div>
     </section>
-    <button id="aimBtn" class="ui glass" data-augmented-ui="tl-clip br-clip border" hidden>▴ AIM</button>
+    <button id="aimBtn" class="ui glass" data-augmented-ui="tl-clip br-clip border" hidden>▴ BATTERY</button>
+
+    <aside id="intel" class="ui" aria-label="Detected structures"></aside>
 
     <section id="report" class="ui glass closed" data-augmented-ui="tl-clip border" aria-label="Battle damage report">
-      <div class="band"><span>DAMAGE REPORT · TURN <span id="bdrTurn">1</span></span><span>✕</span></div>
+      <div class="band"><span>DAMAGE REPORT · ROUND <span id="bdrTurn">1</span></span><span>✕</span></div>
       <ul id="bdr"></ul>
       <div class="sub">YOUR SECTOR</div>
       <ul id="sector"></ul>
-      <button id="nextBtn" data-augmented-ui="tl-clip br-clip" hidden>NEXT TURN ▸</button>
+      <button id="nextBtn" data-augmented-ui="tl-clip br-clip" hidden>NEXT ROUND ▸</button>
     </section>
     <button id="reportBtn" class="ui glass" data-augmented-ui="tl-clip br-clip border">REPORT ◂</button>
 
-    <section id="shell" class="ui" data-augmented-ui="tl-clip l-rect border" aria-label="Shell camera" hidden>
-      <div class="band"><span>SHELL CAM · SHOT <span id="camShot">1</span></span><button id="shellClose" aria-label="Close the shell camera">✕</button></div>
+    <section id="shell" class="ui" data-augmented-ui="tl-clip br-clip border" aria-label="Shell camera" hidden>
+      <div class="band"><span>SHELL CAM · SHOT <span id="camShot">1</span></span><button id="shellClose" aria-label="Close the shell camera and open the damage report">REPORT ✕</button></div>
       <div id="shellView"></div>
     </section>
     <div id="pill" class="ui glass" data-augmented-ui="tl-clip br-clip border" hidden></div>
