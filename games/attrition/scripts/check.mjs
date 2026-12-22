@@ -9,6 +9,7 @@ import { sectorsFor, seededLayout, segmentOf, bandOf, KINDS } from '../src/layou
 import { crewAim, outlook, CREW } from '../src/crew.js'
 import { random } from '../src/terrain.js'
 import { FRONT, cellsFor } from '../src/front.js'
+import { aiOrder, aiMemory, DIFFICULTY } from '../src/ai.js'
 
 const sum = t => t.height.reduce((a, h, i) => (a + h * ((i % 97) + 1)) % 1e9, 0)
 const a = makeTerrain(seedFrom('dunes'), 1024, 8), b = makeTerrain(seedFrom('dunes'), 1024, 8)
@@ -228,6 +229,33 @@ assert.deepEqual(toOrder({ mode: 'shoot', target: { x: 1.234, z: 5 }, move: { x:
   const e2 = shelled.front.emplacements.find(x => x.side === 2 && x.hp > 0)
   assert.ok(struck(shelled, { x: e2.x + 30, z: e2.z }).some(h => h.id === e2.id && h.kind === 'emplacement'), 'a shell\'s blast reaches an emplacement it lands on')
   assert.ok(!struck(shelled, { x: e2.x, z: e2.z + FRONT.size.d / 2 + CRATER.radius + 5 }).some(h => h.id === e2.id), 'and not one out of its reach')
+}
+
+// ---------- the AI ----------
+// a whole match, AI against AI, from its views alone: it ends, and the same seed ends it the same way
+{
+  const size = 10240, seed = seedFrom('s3'), t0 = makeTerrain(seed, size, 8), sec = sectorsFor(size)
+  const layouts = sec.map(x => seededLayout(seed, t0, x))
+  const play = () => {
+    const t = makeTerrain(seed, size, 8) // fresh ground: craters dig into it
+    const m = makeMatch({ seed, size, sides: sec.map((x, i) => ({ id: x.side, sector: x, layout: layouts[i], xp: DIFFICULTY[['normal', 'hard'][i]].xp })) })
+    const mem = { 1: aiMemory('normal'), 2: aiMemory('hard') }, log = []
+    while (!m.outcome && m.round <= 80) {
+      const orders = { 1: aiOrder(viewFor(m, 1), mem[1]), 2: aiOrder(viewFor(m, 2), mem[2]) }
+      log.push(JSON.stringify(orders))
+      resolveRound(m, t, orders)
+    }
+    return { outcome: m.outcome, log }
+  }
+  const one = play(), two = play()
+  assert.ok(one.outcome, `an AI-against-AI match ends (${one.log.length} rounds)`)
+  assert.deepEqual(two.outcome, one.outcome, 'and the same seed ends it the same way')
+  assert.deepEqual(two.log, one.log, 'with the same orders every round')
+  // it reads only its view: the enemy's layout isn't in it, and its first shot isn't at it
+  const m = makeMatch({ seed, size, sides: sec.map((x, i) => ({ id: x.side, sector: x, layout: layouts[i] })) })
+  const o = aiOrder(viewFor(m, 2), aiMemory('easy'))
+  assert.ok(o.target && o.target.x < size / 3, 'the AI aims into the enemy sector')
+  assert.ok(Object.values(layouts[0]).every(p => Math.hypot(p.x - o.target.x, p.z - o.target.z) > 1), 'not at a hidden piece it can\'t know')
 }
 
 // ---------- crew gunnery ----------
