@@ -25,3 +25,10 @@ and how long the map took to make.
 
 `npm run dev -w games/attrition` serves it on port 5176, also to phones on
 the local network.
+
+## Screen mock
+
+`public/mock/index.html` (live at `/attrition/mock/`) is a throwaway mock of the
+tactical screen: a full-screen map and a turn that runs aim, resolve, report.
+It is one plain page that loads Babylon.js and augmented-ui from a CDN, kept
+apart from the game's own code; slice 1 builds the real screen from it.
