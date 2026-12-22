@@ -43,13 +43,28 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--orange); ou
 .slider { display: block; }
 .slider .row { display: flex; justify-content: space-between; }
 .slider b { font-weight: 600; }
-.slider output { color: var(--orange); font: 700 14px var(--mono); }
+.slider .val { color: var(--orange); font: 700 14px var(--mono); }
+/* the value is a field: tap it and type an exact number */
+.exact { width: 5.2ch; padding: 0 2px; border: 0; border-bottom: 1px dashed #feb16880; background: none; color: inherit; font: inherit; text-align: right; }
+.exact:focus { outline: none; background: #feb16833; border-bottom-style: solid; }
+/* while typing on a phone, the dock moves up, out of the keyboard's way */
+@media (pointer: coarse) { #fire.typing { bottom: auto; top: calc(var(--t) + 40px); } }
+/* the wind in the top band: an arrow that turns with the map, and its speed */
+.wind { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); }
+.wind svg { fill: var(--orange); }
+/* the shot log: the last impacts with what fired them; tap one to aim with it again */
+#log { grid-column: 1; margin: 2px 0 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+#log:empty { display: none; }
+#log button { width: 100%; display: grid; grid-template-columns: 22px auto 1fr; gap: 8px; align-items: baseline; text-align: left; padding: 2px 6px; background: #0d0a09aa; font: 600 12px var(--mono); }
+#log button:hover { background: #feb16822; }
+#log b { color: var(--orange); }
+#log .k { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
 input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 26px; background: transparent; margin: 0; touch-action: pan-x; }
 input[type=range]::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(90deg, var(--orange) var(--p, 50%), #3d322c var(--p, 50%)); }
 input[type=range]::-moz-range-track { height: 6px; background: linear-gradient(90deg, var(--orange) var(--p, 50%), #3d322c var(--p, 50%)); }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 24px; margin-top: -9px; background: var(--ink); clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%); }
 input[type=range]::-moz-range-thumb { width: 16px; height: 24px; border: 0; border-radius: 0; background: var(--ink); clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%); }
-#fire .side { display: flex; flex-direction: column; gap: 8px; }
+#fire .side { grid-column: 2; grid-row: 2 / span 2; display: flex; flex-direction: column; gap: 8px; }
 #note { font-size: 12.5px; color: var(--mute); line-height: 1.3; }
 #fireBtn { margin-top: auto; height: 74px; width: 100%; color: #fff; background: var(--red); font: 700 18px var(--hud); letter-spacing: .12em; --aug-tl: 16px; --aug-br: 16px; }
 #aimBtn { left: var(--l); bottom: var(--b); padding: 10px 18px; font: 700 13px var(--hud); letter-spacing: .12em; color: var(--orange); --aug-tl: 10px; --aug-br: 10px; }
@@ -89,6 +104,11 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 24px; border: 0; bord
 .hitmark span { display: grid; place-items: center; width: 22px; height: 22px; rotate: 45deg; background: var(--orange); border: 2px solid #000; }
 .hitmark span i { rotate: -45deg; font: 700 11px var(--mono); font-style: normal; color: #1d1410; }
 .hitmark.hit span { background: var(--red); } .hitmark.hit span i { color: #fff; }
+/* the last few impacts show the settings that fired them */
+.hitmark em { display: none; position: absolute; left: 30px; top: 50%; translate: 0 -50%; padding: 1px 6px; font: 600 10.5px var(--mono); font-style: normal; background: #16110fd8; color: var(--ink); white-space: nowrap; }
+.hitmark.recent em { display: block; }
+/* the marked target's tag stays above the impacts around it */
+.pin:has(.tag.o) { z-index: 2; }
 
 /* hand-held: smaller, and the views move to the bottom-right column */
 @media (max-height: 520px) {
@@ -102,6 +122,9 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 24px; border: 0; bord
   #note { display: none; }
   #fireBtn { height: 54px; font-size: 14px; }
   #fire .band { font-size: 10px; }
+  #log li:not(:first-child) { display: none; }
+  #log button { font-size: 11px; grid-template-columns: 16px 1fr; gap: 0 6px; }
+  #log .k { grid-column: 2; text-align: left; }
   #report { width: 250px; top: calc(var(--t) + 42px); max-height: calc(100% - var(--t) - var(--b) - 50px); }
   #shell { right: calc(var(--r) + 116px); width: 240px; }
   #shellView { height: 110px; }

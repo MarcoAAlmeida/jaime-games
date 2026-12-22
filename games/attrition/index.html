@@ -44,17 +44,18 @@
 
     <header id="status" class="ui">
       <div class="title">ATTRITION</div>
-      <div class="stats"><span>TURN <span id="turnN">1</span></span><span class="o" id="phase">AIMING</span><span>⏱ <span id="clock">0:30</span></span></div>
+      <div class="stats"><span>TURN <span id="turnN">1</span></span><span class="o" id="phase">AIMING</span><span>⏱ <span id="clock">0:30</span></span><span id="wind" class="wind"><svg viewBox="-8 -8 16 16" width="15" height="15" aria-hidden="true"><path d="M0 -7 L5 4 L0 1.5 L-5 4 Z"/></svg><span id="windSpeed">–</span></span></div>
     </header>
     <nav id="views" class="ui glass" data-augmented-ui="tl-clip tr-clip br-clip bl-clip border" aria-label="Preset views"></nav>
 
     <section id="fire" class="ui glass" data-augmented-ui="tr-clip border" aria-label="Aim and fire">
-      <div class="band">FIRE · YOUR GUN <span class="k">no wind yet</span><button id="aimHide" aria-label="Hide the aiming panel">▾ MAP</button></div>
+      <div class="band">FIRE · YOUR GUN<button id="aimHide" aria-label="Hide the aiming panel">▾ MAP</button></div>
       <div class="sliders">
-        <label class="slider"><span class="row"><b>Azimuth</b><output></output></span><input type="range" data-k="az" min="0" max="360" step="0.5"></label>
-        <label class="slider"><span class="row"><b>Elevation</b><output></output></span><input type="range" data-k="el" min="1" max="85" step="0.5"></label>
-        <label class="slider"><span class="row"><b>Charge</b><output></output></span><input type="range" data-k="ch" min="5" max="100" step="1"></label>
+        <div class="slider"><span class="row"><b>Azimuth</b><span class="val"><input class="exact" data-k="az" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Azimuth, degrees">°</span></span><input type="range" data-k="az" min="0" max="360" step="0.1" aria-label="Azimuth"></div>
+        <div class="slider"><span class="row"><b>Elevation</b><span class="val"><input class="exact" data-k="el" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Elevation, degrees">°</span></span><input type="range" data-k="el" min="1" max="85" step="0.1" aria-label="Elevation"></div>
+        <div class="slider"><span class="row"><b>Charge</b><span class="val"><input class="exact" data-k="ch" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="Charge, percent">%</span></span><input type="range" data-k="ch" min="5" max="100" step="0.1" aria-label="Charge"></div>
       </div>
+      <ol id="log" aria-label="Your last shots: tap one to aim with it again"></ol>
       <div class="side">
         <div id="note">Walk your shots onto the marked target.</div>
         <button id="fireBtn" data-augmented-ui="tl-clip br-clip border">FIRE</button>
