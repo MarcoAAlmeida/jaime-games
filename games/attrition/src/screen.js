@@ -4,7 +4,7 @@
 //   locked:  your order is in; the stand-in opponent takes a moment
 //   resolve: the panels close and every shell flies (fast playback), with a large shell camera
 //   report:  closing the shell camera, or its shell landing, opens the damage report; NEXT ROUND starts the next
-//   over:    a battery is destroyed: you won, lost or drew; play the same map again or a new one
+//   over:    a battery is destroyed or a whole front collapsed: you won, lost or drew; play the same map again or a new one
 // Your sector is the left third, the enemy's the right third; its layout is
 // hidden, from the seed. The map's thirds north to south are the segments.
 // Each round the screen builds your side's view (src/controller.js), turns
@@ -26,6 +26,7 @@ import { aimAt, miss, windFor } from './ballistics.js'
 import { sectorsFor, seededLayout, pieces, nameOf, whyNot, segmentOf, KINDS } from './layout.js'
 import { makeMatch, viewFor, resolveRound, standIn, toOrder, moveFor, MOVE, FOG } from './controller.js'
 import { outlook, levelFor } from './crew.js'
+import { makeFrontView } from './frontview.js'
 
 const TURN_SECONDS = 30
 const RECENT = 3 // the last few impacts show their settings on the map
@@ -94,6 +95,10 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   pin(-s / 3, 0.45 * s, '<span class="tag sector">YOUR SECTOR</span>')
   pin(0, 0.45 * s, '<span class="tag sector">NO MAN’S LAND</span>')
   pin(s / 3, 0.45 * s, '<span class="tag k sector">ENEMY SECTOR · HIDDEN</span>')
+  // the front across no man's land (src/frontview.js): shown once the match starts
+  const frontView = makeFrontView({ scene, camera, size, at, pin })
+  for (const l of Object.values(frontView.labels)) l.off = true
+  const showFront = f => { frontView.update(f); for (const l of Object.values(frontView.labels)) l.off = false }
   // the order on the map: where the battery aims, and where it goes
   const aimPin = pin(0, 0, '<span class="tag r">✛ TARGET</span>'), movePin = pin(0, 0, '<span class="tag b">MOVE ▸</span>')
   aimPin.off = movePin.off = true
@@ -416,6 +421,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     if (p === 'aim') {
       secs = TURN_SECONDS; pill(''); openReport(false); shellCamera(false)
       myView = viewFor(match, 1, secs * 1000) // the screen is your side's controller: it reads your view…
+      showFront(myView.front)
       showWind(myView.wind); drawIntel(); drawPanel(); drawOwn()
     }
     if (p === 'locked') { pill('ORDER IN · WAITING FOR THE OPPONENT'); openReport(false); drawOrderMarks(); setTimeout(() => setPhase('resolve'), 1200) }
@@ -481,10 +487,11 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     $('#pastBtn').setAttribute('aria-pressed', pastOn)
   }
   $('#pastBtn').onclick = () => { pastOn = !pastOn; showShots() }
-  let result = null, landed = false, fired = null
+  let result = null, landed = false, fired = null, before = null
   function launch() {
     // …and turns the panel into its order; the stand-in answers from its own view
     fired = { ...order }
+    before = myView.front
     const orders = { 1: orderNow(), 2: standIn(viewFor(match, 2), rnd) }
     result = resolveRound(match, terrain, orders)
     landed = false
@@ -540,6 +547,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     landed = true
     for (const range of result.dug) ground.update(range) // every crater of the round appears as the shells land
     myView = viewFor(match, 1) // what you know now
+    showFront(myView.front)
     const lines = []
     const shot = result.shots.find(x => x.side === 1)
     if (shot) {
@@ -582,11 +590,15 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       place(gun, c.x, c.z)
       if (order.move && Math.hypot(order.move.x - mv.to.x, order.move.z - mv.to.z) < 1) { order.move = null; order.mode = 'shoot' } // arrived
     }
-    // the front, until slice 3 brings it: all of a side's barracks and depots gone
-    const theirsLeft = 6 - (myView.detected || []).filter(d => d.kind !== 'battery' && !d.alive).length
-    const mineLeft = [...myView.me.barracks, ...myView.me.depots].filter(x => x.alive).length
-    if (!theirsLeft) lines.push(li('⚑', 'Enemy front collapsing (slice 3): all their barracks and fuel depots are destroyed.', 'hit'))
-    if (!mineLeft) lines.push(li('⚑', 'Your front collapsing (slice 3): all your barracks and fuel depots are destroyed.', 'hit'))
+    // the front: what it lost and gained this round, and any segment that collapsed
+    const now = new Set(myView.front.emplacements.map(e => e.id)), was = new Set(before.emplacements.map(e => e.id))
+    const out = side => before.emplacements.filter(e => e.side === side && !now.has(e.id)).length
+    const fresh = side => myView.front.emplacements.filter(e => e.side === side && !was.has(e.id)).length
+    lines.push(li('⚔', `Front: lost ${out(1)} emplacement${out(1) === 1 ? '' : 's'}, knocked out ${out(2)} of theirs; ${fresh(1)} replacement${fresh(1) === 1 ? '' : 's'} came up, ${fresh(2)} of theirs.`))
+    for (const c of result.front.collapsed) {
+      lines.push(li('⚑', c.side === 1 ? `Your ${c.segment} segment has collapsed: the enemy can push into it and fire into your flanks.`
+        : `The enemy's ${c.segment} segment has collapsed: your emplacements push into it.`, c.side === 1 ? 'hit' : 'seen'))
+    }
     if (myView.outcome) lines.unshift(li('★', `${END[myView.outcome.result]}: ${myView.outcome.reason}.`, 'hit'))
     $('#bdr').innerHTML = lines.join('')
     $('#bdrTurn').textContent = turn
@@ -605,7 +617,8 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       tag.className = `tag ${ok ? 'b' : 'k'}`
       tag.textContent = ok ? q.tag : `${q.tag} ✕`
     }
-    $('#sector').innerHTML = own.map(q => `<li><span>${q.name}</span><span class="${alive[q.id] !== false ? 'm">STANDING' : 'd">DESTROYED'}</span></li>`).join('')
+    const fronts = (myView.front?.segments || []).map(g => `<li><span>Front, ${g.segment} · ${g.mine} v ${g.theirs}</span><span class="${g.state === 'holding' ? 'm' : 'd'}">${g.state.toUpperCase()}</span></li>`)
+    $('#sector').innerHTML = fronts.join('') + own.map(q => `<li><span>${q.name}</span><span class="${alive[q.id] !== false ? 'm">STANDING' : 'd">DESTROYED'}</span></li>`).join('')
   }
 
   setPhase('setup')
@@ -619,6 +632,9 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     // a tap on (or near) a detected structure aims at it; anywhere else, at that spot
     const near = (myView.detected || []).filter(d => d.alive).map(d => ({ d, gap: Math.hypot(d.x - x, d.z - z) })).sort((a, b) => a.gap - b.gap)[0]
     if (near && near.gap < 150) return targetSeen(near.d)
+    // or an enemy emplacement on the front
+    const em = myView.front.emplacements.filter(q => q.side !== 1).map(q => ({ q, gap: Math.hypot(q.x - x, q.z - z) })).sort((a, b) => a.gap - b.gap)[0]
+    if (em && em.gap < 80) return setTarget({ x: em.q.x, z: em.q.z }, `Emplacement, ${em.q.segment}`)
     setTarget({ x, z }, 'Spot')
   }
   return { tap }

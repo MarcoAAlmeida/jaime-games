@@ -151,6 +151,13 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 24px; border: 0; bord
 .tag.r { color: #fff; background: var(--red); }
 .tag.r.aimed::before { content: '✛ '; }
 .tag.r.aimed { outline: 2px solid var(--orange); }
+/* the front's balance per segment, on the line: yours v theirs, and how it stands */
+.tag.front { font-size: 11.5px; padding: 2px 8px; border: 1px solid #feb16866; white-space: nowrap; }
+.tag.front b.b { color: var(--denim); } .tag.front b.r { color: #ff6b73; }
+.tag.front.collapsing { border-color: var(--orange); color: var(--orange); }
+.tag.front.collapsed { border-color: var(--danger); color: var(--danger); }
+.tag.front.collapsed:not(.mine) { border-color: var(--mint); color: var(--mint); }
+.tag.front.collapsing:not(.mine) { color: var(--mint); border-color: var(--mint); }
 .hitmark { transform: translate(-50%, -50%); }
 .hitmark span { display: grid; place-items: center; width: 22px; height: 22px; rotate: 45deg; background: var(--orange); border: 2px solid #000; }
 .hitmark span i { rotate: -45deg; font: 700 11px var(--mono); font-style: normal; color: #1d1410; }
