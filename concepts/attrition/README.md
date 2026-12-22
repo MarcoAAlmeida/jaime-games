@@ -4,9 +4,9 @@ Concept, drafted in the Claude Doc [Attrition: vision and plan](https://claude.a
 
 ## Pitch and pillars
 
-Attrition (a working title) is a turn-based artillery game in low-poly 3D, played in the browser by two or more sides, human or AI. It takes the classic 90s artillery-duel loop (aim, set the charge, fire, watch the arc, crater the ground) and puts it in a front-line war of attrition. You can’t see the enemy until you find them, and every shot leaves its mark on the map.
+Attrition (a working title) is a turn-based artillery game in low-poly 3D, played in the browser, one side against another: for now a person against an AI. It takes the classic 90s artillery-duel loop (aim, set the charge, fire, watch the arc, crater the ground) and puts it in a front-line war of attrition. You can’t see the enemy until you find them, and every shot leaves its mark on the map.
 
-Each side starts by hiding its battery and a few buildings in its own sector, as in Battleship, then shells the other’s.
+The front is a stalemate that fights by itself: across three segments, gun emplacements trade fire without end, fed by each side's barracks. You command one artillery battery behind it. Its crew aims for you; you choose what it shoots and where it goes. Break the enemy's barracks, depots or battery and the stalemate tips.
 
 It keeps the genre’s mechanics, not any one game’s name, art or look.
 
@@ -16,34 +16,76 @@ It keeps the genre’s mechanics, not any one game’s name, art or look.
 
 **Pillars**
 
-- **The arc is the game.** Direction, elevation and charge, with gravity, wind and terrain doing the rest. A good shot feels earned.
+- **The arc is the game.** Direction, elevation and charge, with gravity, wind and terrain doing the rest. Your crew walks its shots in, and you can see it happen; a good shot feels earned.
+- **The front never stops.** The stalemate is always fighting on screen. Your battery is what can tip it.
 - **You fight what you can see.** Fog of war is the core tension. Information is something you buy with turns: spotting, recon drones, and the flash of a shot that gives your gun away.
 - **The land remembers.** Craters, scorched ground, collapsed banks, burnt forest. By turn 30 the no man’s land looks like a no man’s land.
 - **Big, quiet front.** A wide map you have to search, not a small arena where everyone is in view.
 - **Plays anywhere.** A normal browser, on a phone or a mid-range laptop. No install, no account, no login.
 
-## Core loop: one gun, aim, fire, watch
+## Core loop: command the battery
 
-The first playable has one weapon, a towed howitzer, with three inputs and one result: where the shell lands.
+You command one artillery battery; its crew aims. Each round lasts 30 s.
 
-1. **Aim.** Azimuth (0–360°), elevation (0–85°) and charge (0–100%). Use sliders (touch or mouse) or arrow keys, with exact numbers shown. You can type a value, as on a real firing table.
-2. **Fire.** The shell flies a ballistic arc with gravity and wind. There is no air drag at first; drag comes later.
-3. **Watch.** Your shell’s track is drawn live and its crater appears where it lands, seen or not. Any gun can reach any point, so on a 10 km map a long shot is about a minute in the air (some 380 m/s at the muzzle). The physics runs in real seconds, but the flight plays back fast, about 8–10 times real speed, so even the longest shot lands within about 6 seconds on screen. Every shell in the turn lands in that window, and the turn timer does not run while shells fly. A Battle Damage Report then tells you whether you hit something, and what.
-4. **Result.** A crater is cut into the terrain. A gun or building inside the blast radius is destroyed: one hit kills in v0, with no hit points. Damage models come later. Your own can be hit too.
-5. **Remember.** Each of your impacts stays on the tactical map as a numbered marker with the settings that fired it. You walk shots onto a target the way real gunners do: “last one 80 m long, drop 1°”.
+1. **Setup (before round 1).** Place your battery, and a barracks and a fuel depot in each of your three segments (see The front). You can rearrange them until the match starts.
+2. **Choose a target.** Tap a detected target to point the battery at it. The azimuth comes free; the crew works out elevation and charge (see Crew gunnery). Every round is a shot.
+3. **Give an order.** **SHOOT**: fire from where the battery stands. **SHOOT-AND-MOVE**: fire, then move toward a point you choose on the map. The battery moves slowly, and only inside a segment whose fuel depot stands.
+4. **Override, if you like.** Until the round's time runs out you can set the crew's elevation and charge yourself, by sliders, steps or typed values, as on a firing table.
+5. **Resolve.** All shells fly together. The physics runs in real seconds, but the flight plays back fast, about 8–10 times real speed, so even the longest shot (about a minute in the air, some 380 m/s at the muzzle) lands within about 6 seconds on screen. The front's fighting is decided in the same step. A moving battery counts as being where it started the round: if the enemy's shot was good enough, it doesn't get away. Its new position takes effect at the end of the round.
+6. **Report.** Craters are cut into the terrain. A gun, emplacement or building inside the blast radius is destroyed: one hit kills in v0. The Battle Damage Report tells you what your shot did, what you lost, and how each segment of the front stands.
+7. **Remember.** Each of your impacts stays on the tactical map as a numbered marker with the settings that fired it.
 
-**Win condition (v0):** a side is out when its gun is destroyed, or when all its buildings are. The last side left wins. If the last sides go out on the same turn, the match is a draw. Later modes can add other ways to win, such as outlasting the enemy’s supply.
+**Wind** changes every round and is shown as an arrow and a speed. It affects every shot; how well a crew accounts for it is what experience buys.
 
-**Wind** changes every turn and is shown as an arrow and a speed. It is the main source of skill beyond geometry.
+**Ways to lose:**
+
+- **Your battery is destroyed.** The match is over: with nothing to oppose it, the enemy will find your barracks, and the front will fall.
+- **All three segments of the front collapse.**
+
+The match then ends; the map doesn't change hands. If both sides lose in the same round, it is a draw.
+
+## Crew gunnery
+
+The crew solves the shot, and you can see it walking its shells in: each shot at the same spot lands closer than the last. It is the same bracketing as the AI's (see Players, turns and AI), so your crew and the enemy's are the same code.
+
+- **The first shot's miss** grows with distance, and with wind the crew failed to account for.
+- **Experience (XP)** raises the chance that the crew accounts for the wind correctly, and how fast the bracket closes.
+- **Staying put helps.** A battery that was stationary last round gets a better solution (about 50% better to start with; to tune). Moving resets the bracket.
+- **A stationary battery always hits a fixed spot within a number of shots**, fewer as XP rises: once its miss is smaller than the blast radius, it hits.
+- **Luck.** Any shot, moving or not, has a slim chance to hit anyway, smaller with distance.
+- **An override** replaces the crew's elevation and charge with yours for that shot.
+
+Every number here is a parameter, tuned by simulating many rounds headless before anyone plays them.
+
+## The front: a stalemate that fights itself
+
+The front runs across the map in three segments: **north, centre and south**. Each segment's front is a strip of hexagonal cells (about 250 m across, a few cells deep each side of the line; to tune), half yours and half the enemy's. Hexes keep ranges and fields of fire even in every direction.
+
+- **Barracks**, one per segment, place gun emplacements on your half of that segment's strip at a set interval, wherever they like. Emplacements are not yours to command.
+- **Gun emplacements** fire at the enemy's emplacements in range, including those in the neighbouring segments. They take damage and are eventually knocked out.
+- **The stalemate.** While both barracks of a segment stand, losses are replaced and the segment holds, fighting for ever.
+- **Collapse.** If a barracks is destroyed, its segment gets no more replacements and is eventually overwhelmed. The enemy's barracks may then place emplacements on your half of that segment too, and from there fire into the flanks of your other segments.
+- **Fuel depots**, one per segment, let your battery move inside that segment. Destroy the enemy's depot and its battery is stuck; once you've pinpointed it, it is almost over.
+
+So your battery can help hold the line by shelling emplacements, but its strategic use is to hunt the enemy's barracks, fuel depots and battery.
+
+**Decided at resolve, animated all the time.** The front's fight is decided in the resolve step, with the shells, by the same simulation. Between resolves it animates continuously, so there is always a sense of an ongoing battle. First animations will be crude; the simulation comes first and has to be sound.
+
+**Readable at a glance.** Each segment shows its balance (emplacements on each side, and whether it is holding or collapsing), so the front can be played by its status, not only watched.
+
+## Interface
+
+- **The map fills the screen**, moved by gestures (pan, pinch, twist, two-finger tilt; wheel and right-drag on a desktop). No preset-views bar. A button beside the compass centres the map.
+- **The top band** stays across the top, see-through: the name, round, phase, timer and wind.
+- **Panels, not docks.** One panel commands the battery: target, SHOOT or SHOOT-AND-MOVE, the override, XP, moving or stationary, how far the bracket has closed. Each detected structure (barracks, fuel depot, gun) has its own panel: what you know about it, and "target this".
+- **Override steps:** − and + are the small step, −− and ++ the large one.
+- **The shell camera** is large, and shows only while shells fly. Dismissing it brings up the Battle Damage Report.
 
 ## The world
 
 Each match is played on a map generated from a seed, so the same seed always gives the same map. A seed can be shared, replayed and tested.
 
-**Layout.** Each side gets a home sector. A no man’s land band about 2 km wide runs between them. With three or more sides the sectors sit around a shared middle. Before turn 1, each side lays out its own sector without seeing the others, as in Battleship:
-
-- **The battery**: one gun, placed where the player likes.
-- **A few buildings**, such as fuel depots and barracks, arranged as the player likes. How many, and their sizes, are to tune once it is playable.
+**Layout.** Two sides face each other across the map. Each has a home sector; the front's three segments (north, centre, south) run between them (see The front). Before round 1, each side lays out its own sector without seeing the other's, as in Battleship: its battery, and a barracks and a fuel depot per segment.
 
 Water and steep slopes can’t be built on.
 
@@ -63,7 +105,8 @@ Water and steep slopes can’t be built on.
 
 **Fog of war**
 
-- You can pan over the whole map from above, and craters always show. Only the enemy’s gun and buildings are hidden: you see them only where your own have a clear view, out to a set range.
+- You can pan over the whole map from above, and craters always show. The front's emplacements are in plain view of both sides. The enemy's battery, barracks and fuel depots are hidden.
+- **A shell clears the fog along its path**, and the shell camera gives hints of what lies below it. For now that is how targets get detected; spotting and recon come later.
 - Elsewhere, what you have seen appears as last-known markers that fade over time.
 - Firing reveals you. A muzzle flash shows the enemy roughly where you are, for a few turns. Every shot trades information for damage.
 - **Enemy shells show only their crater.** Seeing their full flight track, which leads back to the gun, is an enhancement to unlock much later through research.
@@ -94,19 +137,19 @@ So the ground was rebuilt in three steps: the heights live on the GPU as a textu
 
 ## Players, turns and AI
 
-Turns are simultaneous: every side sets up its shot at the same time, and all shells fly together when the last side commits or the timer runs out. With 2–6 sides, taking turns one at a time would leave most players waiting most of the time.
+Rounds are simultaneous: both sides give their orders at the same time, and everything resolves together when both have committed or the timer runs out.
 
-- **Seats:** 2 to 6 sides. Each seat is played by a controller: a person, a built-in AI or an outside bot (see Controllers below). Teams come later.
+- **Seats:** one against one. Each side is played by a controller: a person, a built-in AI or an outside bot (see Controllers below). For now it is a person against the AI. More players may join later through other unit types or extra emplacements (see Later).
 - **Turn timer:** 30 s by default, adjustable per match. A side that runs out of time fires with its current settings.
 - **Joining:** the usual jaime-games flow. Create a match, share the link or QR code, and fill empty seats with AI. Nobody needs an account or a login.
 - **Reconnecting:** the match lives in its room, so a closed tab rejoins where it left off.
 
-**AI opponents** play like a gun crew: they bracket.
+**AI opponents** command a battery as you do, and their crew brackets like yours:
 
 1. They pick a target from what their side can see, or from last-known markers.
 2. They fire a first estimate with a deliberate error.
 3. They watch their own impact and correct, halving the miss each time.
-4. They move or hide after firing, once moving exists.
+4. They SHOOT-AND-MOVE when they think they've been found.
 
 Difficulty is set by three numbers: the size of the first error, how fast it shrinks, and how well wind is read. An easy AI walks its shots in slowly; a hard one is on target by its third round. The AI never sees through the fog.
 
@@ -119,24 +162,25 @@ A seat is played by a **controller**, and a person is just one kind. Each turn a
 view = {
   turn: 7, timeLeftMs: 30000, wind: { speed: 6, dir: 45 },
   map: { seed: 74732, size: 10240, craters: [/* … */] },  // the terrain isn't secret
-  me: { gun: { x, z, alive }, buildings: [/* … */] },
+  me: { battery: { x, z, xp, moving, alive }, barracks: [/* per segment */], depots: [/* … */] },
+  front: [{ segment: 'north', mine: 7, theirs: 6, state: 'holding' }, /* centre, south */],
+  detected: [{ id: 'b2', kind: 'barracks', x, z }],          // what fog has let you see
   myShots: [{ n: 4, aim: { az, el, charge }, impact: { x, z }, result: 'hit:depot' }],
   incoming: [{ impact: { x, z }, lost: 'F2' }],            // under fog, only craters
-  enemies: [{ side: 2, buildingsLost: 1, gunFound: false }],
 }
-// the order: what the gun does this turn; later also ammunition, moves, drones
-order = { az: 42.5, el: 38, charge: 72 }
+// the order: what the battery does this round; later also ammunition and drones
+order = { mode: 'shoot-and-move', target: { x, z }, move: { x, z }, override: { el: 38, charge: 72 } }
 ```
 
-Setting up is a turn of its own: a controller gets the map and its sector, and answers with a layout (where the gun and each building go).
+Setting up is a turn of its own: a controller gets the map and its sector, and answers with a layout (where the battery and each barracks and depot go). Emplacements are placed by the barracks, by rules, not by any controller.
 
 **Kinds of controller, one interface:**
 
-- **A person:** the screen turns the sliders into an order.
+- **A person:** the screen turns taps on the map and the battery panel into an order.
 - **A built-in AI** in JavaScript, run in a Web Worker: in the browser at first, in the match room once it exists. The bracketing gun crew above is the first one; each difficulty is a set of parameters or a separate module.
 - **An outside bot** that joins a match over a WebSocket, as a phone does: written in Python, Java or anything else, or an LLM such as Claude reading the view as JSON and replying with an order. "Bring your own AI" matches are a natural showcase for jaime.stream.
 
-**Fair by construction.** A controller only ever gets the view a person on that seat would get. From slice 3 the server builds every view, so no controller can see through fog, however it is written. The view and order are versioned, so old bots keep working as the game grows.
+**Fair by construction.** A controller only ever gets the view a person on that seat would get. From slice 4 the server builds every view, so no controller can see through fog, however it is written. The view and order are versioned, so old bots keep working as the game grows.
 
 **Training AI models.** The same contract makes Attrition a training ground, for machine learning as well as for scripted AI:
 
@@ -165,9 +209,9 @@ Attrition does not need a physics engine. Physics engines solve contacts (rigid 
 - **Bodies and flight models.** Every moving thing is a body with a position and a velocity, and a flight model that says how it moves: ballistic (shells, with gravity and wind, drag later), splitting (MIRVs), gliding (glide bombs), waypoints with speed and turn limits (drones), thrust with a fuel budget and guidance (missiles), proportional navigation (interceptors). A new kind of weapon is a new flight model, a few dozen lines.
 - **One fixed-step integrator** moves every body, in fixed steps of simulated time (about 1/50 s). An environment gives it gravity, the wind and the ground (the heightmap); events report impacts, fuzes, intercepts and fuel running out. Intercept checks use a spatial grid, so they don't grow with the square of the number of bodies.
 - **A pure function.** `simulate(state, orders, until)` takes the match state (bodies, craters, wind, the random-number state) and returns the new state, the tracks and the events. No clock, no I/O: whoever runs it gets the same answer.
-- **The same function, several hosts.** In the browser (a Web Worker) for the sandbox, the tutorial and solo play; in Node for tests, bot-against-bot matches and training; in the match room for every multiplayer match. Node and Durable Objects both run V8.
+- **The same function, several hosts.** In the browser (a Web Worker) for the sandbox, the tutorial and solo play; in Node for tests, bot-against-bot matches and training; in the match room for every match between people. Node and Durable Objects both run V8.
 
-**The match room is the source of truth.** From slice 3 each match is a Durable Object (PartyServer, `rooms/`):
+**The match room is the source of truth.** From slice 4 each match is a Durable Object (PartyServer, `rooms/`):
 
 1. **Aim.** Players and bots send orders; the room stores them. A Durable Object alarm ends the turn when the timer runs out.
 2. **Resolve.** The room runs the simulation once, from launch until everything has landed or expired: a few hundred bodies over a minute of flight is a few milliseconds.
@@ -189,15 +233,18 @@ Each addition either buys information or spends it, which keeps fog of war at th
 | Strike drone | Flies to a point you choose and hits precisely, with no ballistics to solve | Slow, so it may arrive after the target has moved; small warhead; limited stock |
 | Missile | Long range, large blast, guided to a fixed point | Very limited stock; the launch reveals the launcher at long range |
 | Counter-battery radar | Back-traces an enemy shell to its gun | Must be placed and protected; it turns every enemy shot into intel |
-| Moving guns (shoot and scoot) | Relocate a gun a short way after firing | Costs a turn, during which the gun can’t fire |
 | Supply and attrition | Each side has limited shells and builds more each turn | Turns long matches into an economy, the attrition war of the theme |
 | Ammunition types | Each shell behaves differently: napalm that runs downhill and pools (faked, no liquid simulation), multiple re-entry vehicles that split over the target, gliding bombs | Far in the future; each type needs its own counter and its own cost |
 | Intercept phase | When a defender's radar detects certain kinds of incoming projectiles, the resolution pauses and the defender gets a short window to fire interceptors at them; then it resumes (the fixed step makes the pause exact) | High cost, tied to the tech tree; only some projectiles can be intercepted |
 | Research (tech tree) | Spends resources to unlock enhancements, such as seeing the full flight track of enemy shells | Uses resources the front also needs; far in the future, after the slices in the plan |
 
+| Named units | Batteries get names and keep their XP across maps and missions, growing more useful over time | Unit management, like the tech tree, is far in the future |
+| More players | Extra gun emplacements or other unit types that further people can command in the same match | After 1v1 plays well |
+| Campaign | Moving on to another map or mission after a match | Way in the future |
+
 **Story.** The tutorial may grow into a storyline, with characters on each side. Attrition is only beginning; that waits until the game itself is playable.
 
-All but research, ammunition types and the intercept phase are in the plan below, as slice 5 (the shell camera) and the later slices.
+Supply, drones, missiles and counter-battery radar are the later slices in the plan below; research, ammunition types, the intercept phase, named units, more players and the campaign wait beyond them.
 
 ## Similar games
 
@@ -237,13 +284,14 @@ From small to big, one slice at a time. Each slice ends with something you can p
 | Slice | What it adds | Gate |
 | --- | --- | --- |
 | 0 · Desert sandbox | A seeded desert heightmap (dunes, ridges, a dry riverbed), low-poly and flat-shaded, seen from above; pan and pinch-zoom; tap to drop a crater | Panning feels good on a phone; the same seed gives the same map; the largest smooth map size is measured |
-| 1 · One gun, solo | Place a gun; azimuth, elevation and charge; ballistics with wind, in a shared module with no Babylon; live shell track played back fast; craters; numbered impacts on the tactical map; the view and order of a controller, which the screen already uses | Walking three shots onto a marked spot feels good |
-| 1b · Playable | A splash screen (the title, then Tutorial or Sandbox; Match once slice 2 exists). A first tutorial that teaches only the map: pan, pinch, turn, tilt, the compass, the preset views; each step waits until you've done it. It runs in the browser. The full tutorial (aim, fire, read the report, walk shots in) waits until the turn cycle settles over the next slices | Someone who has never seen Attrition finds their way around the map without help |
-| 2 · Hidden layout, solo | Lay out your gun and buildings Battleship-style; a hidden enemy layout to find; hit or miss in a first Battle Damage Report; out when the gun or all buildings are destroyed; the first built-in AI controller (bracketing, in a Web Worker) fires back; the rules run headless in Node | A whole match against the computer is worth finishing |
-| 3 · Two players | The match room: two seats, simultaneous turns, shots computed on the server, each side sees only its own layout; the server builds every controller's view | A full match between two people, on two phones |
-| 4 · AI and more seats | Built-in AI controllers in the room, one per difficulty; outside bots over WebSocket; up to 6 sides; match logs; the step interface for training | A match against AI is a fair fight at each difficulty, and a bot written outside the repo can play a match |
-| 5 · Feel | Shell camera, sound, collapsing buildings and debris (Havok), scorched ground, wind you can see | A match is fun to watch, not only to play |
-| 6 · Fog of war | Sight lines, fading last-known markers, a muzzle flash that gives a gun away, enemy shells that show only their crater | Nothing hidden is in the data a player’s browser receives |
-| Later | Recon and strike drones, missiles, counter-battery radar, moving guns, supply, ammunition types, research | One addition per slice |
+| 1 · One gun, solo | Ballistics with wind in a shared module with no Babylon; the controller's view and order; live shell track played back fast; craters; numbered impacts with the settings that fired them; exact values and fine steps. Built 2026-12-22 | Walking three shots onto a marked spot feels good |
+| 2 · Command the battery | The interface rework (battery and structure panels, the large shell camera, the centre button, no preset bar); setup of the battery and a barracks and depot per segment; tap to target with free azimuth; crew gunnery with XP, the stationary bonus and luck; the override; SHOOT and SHOOT-AND-MOVE, with depots gating movement; fog cleared along shell paths; against a hidden, static enemy layout | Finding and destroying a hidden layout with your crew feels good |
+| 2b · Playable | A splash screen (the title, then Tutorial or Sandbox; Match once slice 3 exists). A first tutorial that teaches only the map: pan, pinch, turn, tilt, the compass, the centre button; each step waits until you've done it. The full tutorial waits until the round settles | Someone who has never seen Attrition finds their way around the map without help |
+| 3 · The front | The hex strips of the three segments; barracks placing emplacements; emplacements fighting by themselves, decided at resolve and animated all the time; collapse and flanking; both ways to lose; the enemy battery commanded by the built-in AI, with the same crew code, in a Web Worker; the rules run headless in Node | A whole match against the computer is worth finishing |
+| 4 · Two players | The match room: two seats, simultaneous rounds, everything resolved on the server, each side sees only what it may; the server builds every controller's view | A full match between two people, on two phones |
+| 5 · AI and bots | Built-in AI in the room, one per difficulty; outside bots over WebSocket; match logs; the step interface for training | A match against AI is a fair fight at each difficulty, and a bot written outside the repo can play a match |
+| 6 · Feel | Sound, collapsing buildings and debris (Havok), a livelier front, scorched ground, wind you can see | A match is fun to watch, not only to play |
+| 7 · Fog of war | Sight lines, fading last-known markers, a muzzle flash that gives a battery away, enemy shells that show only their crater | Nothing hidden is in the data a player’s browser receives |
+| Later | Recon and strike drones, missiles, counter-battery radar, supply | One addition per slice |
 
-Slices 0 to 2 need no server: the enemy layout and its AI in slice 2 run in the browser, which is fine for solo play, even though a browser AI could peek. The room arrives in slice 3, and from then on the server holds every hidden layout.
+Slices 0 to 3 need no server: the enemy layout, its front and its AI run in the browser, which is fine for solo play, even though a browser AI could peek. The room arrives in slice 4, and from then on the server holds every hidden layout.
