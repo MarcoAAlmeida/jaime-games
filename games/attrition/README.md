@@ -3,14 +3,15 @@
 Turn-based artillery on a desert front you can scar. The concept and the
 plan are in [concepts/attrition/README.md](../../concepts/attrition/README.md).
 
-## Now: slices 2 and 2b, command the battery, and playable
+## Now: slice 3, the front (on slices 2 and 2b: the battery, and playable)
 
 A seeded desert seen from above, full screen, with slice 0's gestures (pan,
 pinch, twist to turn, two-finger tilt, the compass, and a button beside it
 that centres the map) and the tactical screen over it.
 
-- **Splash.** While the map is made, the title, then TUTORIAL, SANDBOX, and
-  MATCH (greyed out until slice 3).
+- **Splash.** While the map is made, the title, then TUTORIAL, SANDBOX (the
+  enemy battery holds its fire) and MATCH against the built-in AI, easy,
+  normal or hard.
 - **Tutorial: the map.** Six steps, each waiting until you have done it:
   drag, pinch (or the wheel), twist (or right-drag sideways), two-finger tilt
   (or right-drag up and down), the compass, the centre button. SKIP or the
@@ -44,10 +45,25 @@ that centres the map) and the tactical screen over it.
   camera while yours flies; dismissing it opens the damage report: your
   shot, what it hit, what the fog showed, what you lost, where the battery
   went.
-- **The end.** Destroying the enemy battery wins; losing yours loses; both in
-  one round is a draw. Destroying all their barracks and depots shows "front
-  collapsing (slice 3)". The opponent is still a stand-in that shoots at
-  random into your sector, through the same crew.
+- **The front.** Across the middle of no man's land each segment has a strip
+  of hexes, 250 m across, four deep on each side of the line. Each barracks
+  places gun emplacements on its half of its segment (five each at the start,
+  one more a round, up to six); they fire at the nearest enemy emplacement
+  within 1.5 km, neighbouring segments too, and three hits knock one out (so
+  does a shell of yours). While both barracks stand a segment holds. Without
+  its barracks it gets no replacements and collapses when its last
+  emplacement falls; the enemy then pushes onto that half and fires into the
+  flanks. The front is always visible to both sides; each segment's balance
+  is on the line ("6 v 5 · HOLDING"), tracers fly across it all the time,
+  and the report says what it lost and gained. Every number is in `FRONT`.
+- **The AI** commands the enemy battery in a match, in a Web Worker, from its
+  side's view alone and with the same crew. It shoots at what it has
+  detected (battery first) and otherwise hunts; normal and hard hunt where
+  the layout puts things and move when a shell lands near them, easy
+  searches at random and stays put. Its crew starts green, seasoned or elite.
+- **The end.** You lose when your battery is destroyed or all three of your
+  segments have collapsed, and win when that happens to the enemy; both in
+  one round is a draw.
 
 On a phone held sideways, the first touch goes full screen; installed to the
 home screen (the manifest), it starts full screen. iPhone Safari can't, so it
@@ -58,7 +74,7 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 - `?cell=` metres between height samples (default 8).
 - `?reveal` shows the enemy's layout on the map (grey tags with a ?), to try things out without the hunt.
 - `?xp=` your crew's starting experience (0 green, 6 trained, 15 seasoned, 28 veteran, 45 elite), to try the levels.
-- `?play=sandbox` straight into the game, past the splash (SAME MAP and NEW MAP add it).
+- `?play=sandbox` or `?play=match` straight into the game, past the splash (SAME MAP and NEW MAP keep it); `?ai=easy|normal|hard` the AI in a match.
 - `?debug` slice 0's readout (seed, frame rate, tiles, triangles, timings), and a tap drops a crater.
 
 | File | What |
@@ -72,13 +88,17 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 | `src/ballistics.js` | shells on the simulation, the wind for each round, a first solution, a solution walked in on the real ground, how far a shot missed |
 | `src/layout.js` | what a side lays out: the pieces, the segments, where a piece may stand, a layout from the seed |
 | `src/crew.js` | crew gunnery: the bracketing model, XP levels, the stationary bonus, the sure shot, luck; every number in `CREW` |
-| `src/controller.js` | the controller contract (version 2): each side's view, its order, a round resolved from the orders alone (gunnery, one simulation, damage, fog, movement, the outcome), and the stand-in opponent |
+| `src/controller.js` | the controller contract (version 3): each side's view, its order, a round resolved from the orders alone (gunnery, one simulation, damage, fog, the front, movement, the outcome) |
+| `src/front.js` | the front's rules: the hex strip, emplacements placed, firing and knocked out, segments holding, collapsing and collapsed; every number in `FRONT`. No Babylon, no DOM |
+| `src/ai.js` | the built-in AI: an order from its side's view, at a difficulty (`DIFFICULTY`). No Babylon, no DOM |
+| `src/aiworker.js` | the AI's seat in the browser, a Web Worker |
+| `src/frontview.js` | the front on screen: the strip, emplacements, each segment's balance, tracers |
 | `src/screen.js`, `src/screen.css` | the tactical screen: status and wind, setup, the battery panel, detected-structure panels, the damage report, the shell camera, the end, labels pinned to the ground, and the round |
 | `src/tutorial.js` | the first tutorial: six steps that teach the map, each watching the camera until you have done it |
 | `src/fullscreen.js` | full screen with no button |
 | `src/main.js` | the page: engine, the splash, the debug readout, the URL parameters |
 | `public/manifest.webmanifest` | installed to the home screen: full screen, landscape |
-| `scripts/check.mjs` | runs with `npm run check`: same seed, same map; a crater digs and scorches; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; bodies fly the same together or alone; a headless match ends the same from the same seed and orders, and a view holds nothing hidden; movement needs a depot; a moving battery is hit where it started; a path detects only what it flew over; a stationary crew hits within N at every level; win, lose, draw |
+| `scripts/check.mjs` | runs with `npm run check`: same seed, same map; a crater digs and scorches; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; bodies fly the same together or alone; a headless match ends the same from the same seed and orders, and a view holds nothing hidden; movement needs a depot; a moving battery is hit where it started; a path detects only what it flew over; the front holds with its barracks, collapses without, and losing it all loses; an AI-against-AI match ends, the same way from the same seed; a stationary crew hits within N at every level; win, lose, draw |
 | `scripts/tune.mjs` | `npm run tune -w games/attrition [-- trials seed]`: many crews walk shells in at each XP level, stationary and moving; prints the shots they needed |
 
 `npm run dev -w games/attrition` serves it on port 5176, also to phones on
