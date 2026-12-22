@@ -1,6 +1,6 @@
 // The tactical screen: the map stays full screen, and a round runs
 //   setup:   before round 1, lay out your battery, barracks and fuel depots
-//   aim:     the battery panel is open, the round's timer runs
+//   aim:     the battery panel is open, the round's timer runs: pick a target, SHOOT or SHOOT-AND-MOVE, override if you like
 //   locked:  your order is in; the stand-in opponent takes a moment
 //   resolve: the panels close and every shell flies (fast playback), with a large shell camera
 //   report:  closing the shell camera, or its shell landing, opens the damage report; NEXT ROUND starts the next
@@ -20,29 +20,29 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js'
 import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder.js'
 import { heightAt, random } from './terrain.js'
 import { aimAt, miss, windFor } from './ballistics.js'
-import { sectorsFor, seededLayout, pieces, nameOf, whyNot, KINDS } from './layout.js'
-import { makeMatch, viewFor, resolveTurn, standIn, toOrder, CRATER } from './controller.js'
+import { sectorsFor, seededLayout, pieces, nameOf, whyNot, segmentOf, KINDS } from './layout.js'
+import { makeMatch, viewFor, resolveRound, standIn, toOrder, moveFor, MOVE } from './controller.js'
 
 const TURN_SECONDS = 30
-const TARGET_W = 160, TARGET_D = 100 // metres: the marked target's footprint, east-west and north-south
 const RECENT = 3 // the last few impacts show their settings on the map
 const HOLD = 1200 // ms the shell camera stays on the impact before the report opens
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
 
 export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
-  const size = terrain.size, half = size / 2
+  const size = terrain.size, half = size / 2, s = size
   const rnd = random(seed ^ 0x5eed)
   const groundY = (x, z) => heightAt(terrain, Math.min(size, Math.max(0, x + half)), Math.min(size, Math.max(0, z + half)))
   const at = (x, z, up = 0) => new Vector3(x, groundY(x, z) + up, z)
   const toMap = p => ({ x: p.x + half, z: p.z + half }), fromMap = p => ({ x: p.x - half, z: p.z - half })
   const km = m => m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`
+  const deg = v => `${v.toFixed(2).padStart(6, '0')}°`
+  const bearing = (a, b) => ((Math.atan2(b.x - a.x, b.z - a.z) * 180 / Math.PI) + 360) % 360
 
   // ---------- things on the map ----------
   const mat = (hex) => { const m = new StandardMaterial(hex, scene); m.disableLighting = true; m.emissiveColor = Color3.FromHexString(hex); return m }
   const box = (x, z, w, d, h, m) => { const b = CreateBox('b', { width: w, depth: d, height: h }, scene); b.position = at(x, z, h / 2); b.material = m; return b }
-  const ownMat = mat('#9cc3d9'), enemy = mat('#d6313b')
-  const s = size
+  const ownMat = mat('#9cc3d9'), lostMat = mat('#4d5b63')
   // your sector: the pieces you lay out, starting from the seed's layout (src/layout.js)
   const sectors = sectorsFor(size)
   const start = seededLayout(seed, terrain, sectors[0])
@@ -57,16 +57,9 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   function place(q, x, z) { q.x = x; q.z = z; q.mesh.position = at(x, z, KINDS[q.kind].h / 2); q.pin.move(x, z) }
   // the enemy's, from the seed too, and hidden: never drawn
   const theirs = seededLayout(seed, terrain, sectors[1])
-  const target = { x: 0, z: 0, mesh: box(0, 0, TARGET_W, TARGET_D, 14, enemy) }
-  function newTarget() {
-    target.x = (0.22 + rnd() * 0.22) * s; target.z = (rnd() - 0.5) * 0.6 * s
-    target.mesh.position = at(target.x, target.z, 7); target.mesh.isVisible = true
-    pins.target.move(target.x, target.z); pins.target.off = false
-    drawIntel(); showTarget()
-  }
   // the sector borders and the segments' edges, draped over the ground
   const drape = (pts, hex) => { CreateLines('border', { points: pts }, scene).color = Color3.FromHexString(hex) }
-  const along = [], across = []
+  const along = []
   for (let v = -half; v <= half; v += terrain.cell * 4) along.push(v)
   for (const x of [-s / 6, s / 6]) drape(along.map(z => at(x, z, 3)), '#16110f')
   for (const z of [-s / 6, s / 6]) drape(along.map(x => at(x, z, 3)), '#6b5a4c')
@@ -78,13 +71,15 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     const p = { el, pos: at(x, z, 2), move(nx, nz) { p.pos = at(nx, nz, 2) } }
     list.push(p); return p
   }
-  const pins = { target: pin(0, 0, '<span class="tag r">TARGET</span>') }
-  pins.target.off = true; target.mesh.isVisible = false // the practice target shows once the match starts
   own.forEach(q => { q.pin = pin(q.x, q.z, `<span class="tag b">${q.tag}</span>`) })
   for (const [name, z] of [['NORTH', s / 3], ['CENTRE', 0], ['SOUTH', -s / 3]]) pin(-half + 0.04 * s, z, `<span class="tag k sector">${name}</span>`)
-  pin(-s / 3, 0.37 * s, '<span class="tag sector">YOUR SECTOR</span>')
-  pin(0, 0.37 * s, '<span class="tag sector">NO MAN’S LAND</span>')
-  pin(s / 3, 0.37 * s, '<span class="tag k sector">ENEMY SECTOR · HIDDEN</span>')
+  pin(-s / 3, 0.45 * s, '<span class="tag sector">YOUR SECTOR</span>')
+  pin(0, 0.45 * s, '<span class="tag sector">NO MAN’S LAND</span>')
+  pin(s / 3, 0.45 * s, '<span class="tag k sector">ENEMY SECTOR · HIDDEN</span>')
+  // the order on the map: where the battery aims, and where it goes
+  const aimPin = pin(0, 0, '<span class="tag r">✛ TARGET</span>'), movePin = pin(0, 0, '<span class="tag b">MOVE ▸</span>')
+  aimPin.off = movePin.off = true
+  let moveLine = null
   const vp = new Viewport(0, 0, 1, 1), m = new Matrix()
   scene.onAfterRenderObservable.add(() => {
     const w = canvas.clientWidth, h = canvas.clientHeight
@@ -101,15 +96,12 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
 
   // ---------- the match: your side (1) and the stand-in opponent (2), made when you start ----------
   let match = null, myView = { wind: windFor(seed, 1) }
+  const xpStart = Math.max(0, Number(new URLSearchParams(location.search).get('xp')) || 0)
   function begin() {
     match = makeMatch({ seed, size, sides: [
-      { id: 1, sector: sectors[0], gun: toMap(gun), buildings: mapped().slice(1).map(q => ({ tag: q.tag, name: q.name, x: q.x, z: q.z })) },
-      { id: 2, sector: sectors[1], gun: theirs.battery, buildings: pieces().slice(1).map(p => ({ ...nameOf(p), ...theirs[p.id] })) },
+      { id: 1, sector: sectors[0], layout: Object.fromEntries(mapped().map(q => [q.id, { x: q.x, z: q.z }])), xp: xpStart },
+      { id: 2, sector: sectors[1], layout: theirs },
     ] })
-    newTarget()
-    const a = aimAt(toMap(gun), toMap(target), 38) // a first aim that lands short and a little right of the target, to walk in from
-    setAim({ az: Math.round(a.az * 2) / 2 + 1.5, el: 38, ch: Math.round(a.charge * Math.sqrt(0.92)) })
-    $('#sector').innerHTML = own.map(q => `<li><span>${q.name}</span><span class="m">STANDING</span></li>`).join('')
     setPhase('aim')
   }
 
@@ -126,7 +118,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     picked = own.find(q => q.id === b.dataset.id); drawPieces(); say('')
     camera.flyTo({ x: picked.x, z: picked.z, radius: Math.max(camera.radius * 0.8, 0.25 * s) })
   }
-  $('#startBtn').onclick = () => { drawPieces(); begin(); drawPieces() }
+  $('#startBtn').onclick = () => { begin(); drawPieces() }
   function setupTap(c) {
     const near = own.find(q => q !== picked && Math.hypot(q.x - c.x, q.z - c.z) < 100)
     if (near) { picked = near; drawPieces(); say(''); return } // a tap on another piece picks it
@@ -154,27 +146,18 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   const centre = ms => camera.flyTo({ x: 0, z: 0, radius: far, ms })
   $('#centreBtn').onclick = () => centre()
 
-  // ---------- the battery panel ----------
+  // ---------- the battery panel: the round's order ----------
+  // order: target and move in map metres; arm: what the next tap on the map sets
   const panel = $('#battery')
-  function showTarget() {
-    const d = Math.hypot(target.x - gun.x, target.z - gun.z)
-    $('#tgt').textContent = `Marked target · ${km(d)}`
-    $('#tgt').classList.add('set')
-  }
-  $('#crew').textContent = 'Not yet: you aim the gun yourself'
-  $('#bracket').textContent = '–'
-  $('#overrideBtn').setAttribute('aria-pressed', 'true'); $('#overrideBtn').textContent = 'ON'; $('#overrideBtn').disabled = true
-  $('#sliders').hidden = false
-  $('[data-mode="shoot-and-move"]').disabled = true
+  const order = { mode: 'shoot', target: null, targetName: '', move: null, override: false }
+  let arm = 'target'
+  const battery = () => myView.me.battery // map metres, as the view has it
 
-  // the override: sliders, steps of 0.01 and 0.1, or an exact value typed in, as on a firing table
-  const aim = { az: 90, el: 38, ch: 70 }
-  const LIMIT = { az: [0, 360], el: [1, 85], ch: [5, 100] }
-  const fmt = { az: v => v.toFixed(2).padStart(6, '0'), el: v => v.toFixed(2), ch: v => v.toFixed(2) }
-  const keep = (k, v) => { // within the limits (azimuth goes round), to a hundredth
-    const [lo, hi] = LIMIT[k]
-    return Math.round((k === 'az' ? ((v % 360) + 360) % 360 : Math.min(hi, Math.max(lo, v))) * 100) / 100
-  }
+  // the override: elevation and charge by sliders, steps of 0.01 and 0.1, or an exact value typed in
+  const aim = { el: 40, ch: 60 }
+  const LIMIT = { el: [1, 85], ch: [5, 100] }
+  const fmt = { el: v => v.toFixed(2), ch: v => v.toFixed(2) }
+  const keep = (k, v) => Math.round(Math.min(LIMIT[k][1], Math.max(LIMIT[k][0], v)) * 100) / 100 // within the limits, to a hundredth
   const sliders = $$('#battery input[type=range]')
   const exact = k => $(`#battery input.exact[data-k=${k}]`)
   function paint(i) {
@@ -208,20 +191,96 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, stop)
     btn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nudge() } })
   })
-  const orderNow = () => toOrder({ az: aim.az, el: aim.el, charge: aim.ch })
-  const settings = o => `${fmt.az(o.az)}° · ${fmt.el(o.el)}° · ${fmt.ch(o.charge)}%`
+  // the override starts from the last shot at this target, or from the plotted range with no wind
+  function overrideFrom() {
+    const last = [...myView.myShots].reverse().find(x => x.target && order.target && x.target.x === order.target.x && x.target.z === order.target.z)
+    if (last) return setAim({ el: last.aim.el, ch: last.aim.charge })
+    const a = aimAt(battery(), order.target, 40)
+    setAim({ el: 40, ch: Math.round(a.charge * 100) / 100 })
+  }
+  $('#overrideBtn').onclick = () => {
+    if (!order.target) return
+    order.override = !order.override
+    if (order.override) overrideFrom()
+    drawPanel()
+  }
+  $$('#battery .seg button').forEach(b => b.onclick = () => {
+    if (b.disabled) return
+    order.mode = b.dataset.mode
+    arm = order.mode === 'shoot-and-move' && !order.move ? 'move' : 'target'
+    drawPanel()
+  })
+  $('#moveBtn').onclick = () => { arm = arm === 'move' ? 'target' : 'move'; drawPanel() }
+
+  function setTarget(p, name) { // map metres
+    order.target = { x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100 }
+    order.targetName = name
+    if (order.override) overrideFrom()
+    drawPanel()
+  }
+  function setMove(p) {
+    order.move = { x: Math.round(p.x), z: Math.round(p.z) }
+    arm = 'target'
+    drawPanel()
+  }
+  const fuelHere = () => myView.me.depots.find(d => d.segment === segmentOf(size, battery().z))?.alive
+  function drawPanel() {
+    const b = battery()
+    const tgt = $('#tgt')
+    if (order.target) {
+      const d = Math.hypot(order.target.x - b.x, order.target.z - b.z)
+      tgt.textContent = `${order.targetName} · ${km(d)} · ${deg(bearing(b, order.target))}`
+      $('#crewAz').textContent = `Azimuth ${deg(bearing(b, order.target))} from the target`
+    } else {
+      tgt.textContent = arm === 'target' ? 'None: tap the map, or a detected structure' : 'None'
+      $('#crewAz').textContent = ''
+    }
+    tgt.classList.toggle('set', !!order.target)
+    const fuel = fuelHere()
+    const sm = $('[data-mode="shoot-and-move"]')
+    sm.disabled = !fuel
+    if (!fuel && order.mode === 'shoot-and-move') order.mode = 'shoot'
+    sm.title = fuel ? '' : `No fuel: the ${segmentOf(size, b.z)} depot is lost`
+    $$('#battery .seg button').forEach(x => x.setAttribute('aria-checked', x.dataset.mode === order.mode))
+    $('#moveLine').hidden = order.mode !== 'shoot-and-move'
+    if (order.move) {
+      const mv = moveFor(match, 1, order.move)
+      const left = Math.hypot(order.move.x - b.x, order.move.z - b.z)
+      $('#moveTo').textContent = arm === 'move' ? 'Tap the map where the battery goes'
+        : `${km(left)} away · ${Math.max(1, Math.ceil(left / MOVE.speed))} round${left > MOVE.speed ? 's' : ''}` + (mv.blocked ? ` · ${mv.blocked}` : '')
+    } else $('#moveTo').textContent = 'Tap the map where the battery goes'
+    $('#moveBtn').setAttribute('aria-pressed', arm === 'move')
+    $('#overrideBtn').setAttribute('aria-pressed', order.override); $('#overrideBtn').textContent = order.override ? 'ON' : 'OFF'
+    $('#overrideBtn').disabled = !order.target
+    $('#sliders').hidden = !order.override
+    $('#crew').textContent = 'Works out elevation and charge'
+    $('#bracket').textContent = '–'
+    const fires = !!order.target, moves = order.mode === 'shoot-and-move' && !!order.move
+    $('#fireBtn').innerHTML = fires && moves ? 'SHOOT<br>&amp; MOVE' : fires ? 'SHOOT' : moves ? 'MOVE' : 'HOLD'
+    $('#note').textContent = !b.alive ? 'Your battery is destroyed.' : !fires ? 'No target: the battery holds its fire.' : ''
+    drawOrderMarks()
+  }
+  function drawOrderMarks() {
+    aimPin.off = !order.target
+    if (order.target) { const c = fromMap(order.target); aimPin.move(c.x, c.z) }
+    const moving = order.mode === 'shoot-and-move' && order.move && phase === 'aim'
+    movePin.off = !moving
+    moveLine?.dispose(); moveLine = null
+    if (moving) {
+      const a = fromMap(battery()), c = fromMap(order.move)
+      movePin.move(c.x, c.z)
+      const pts = []
+      for (let i = 0; i <= 24; i++) { const u = i / 24; pts.push(at(a.x + (c.x - a.x) * u, a.z + (c.z - a.z) * u, 6)) }
+      moveLine = CreateLines('move', { points: pts }, scene); moveLine.color = Color3.FromHexString('#9cc3d9')
+    }
+  }
+  const orderNow = () => toOrder({ mode: order.mode, target: order.target, move: order.move, override: order.override ? { el: aim.el, charge: aim.ch } : null })
+  const settings = a => `${deg(a.az)} · ${a.el.toFixed(2)}° · ${a.charge.toFixed(2)}%`
 
   // ---------- one panel per detected structure ----------
   function drawIntel() {
-    $('#intel').innerHTML = `<div class="card glass aimed" data-augmented-ui="tl-clip border">
-      <div class="head"><span>MARKED TARGET</span><span class="k">STANDING</span></div>
-      <p>A practice target, ${km(Math.hypot(target.x - gun.x, target.z - gun.z))} from your battery.</p>
-      <button data-fly>SHOW IT</button></div>`
+    $('#intel').innerHTML = ''
   }
-  $('#intel').addEventListener('click', e => {
-    if (e.target.closest('[data-fly]')) camera.flyTo({ x: target.x, z: target.z, radius: 0.35 * s })
-  })
-
 
   // ---------- the shell camera: large, only while shells fly ----------
   const shellCam = new FreeCamera('shell', at(0, 0, 400), scene)
@@ -261,9 +320,9 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     if (p === 'aim') {
       secs = TURN_SECONDS; pill(''); openReport(false); shellCamera(false)
       myView = viewFor(match, 1, secs * 1000) // the screen is your side's controller: it reads your view…
-      showWind(myView.wind)
+      showWind(myView.wind); drawIntel(); drawPanel(); drawOwn()
     }
-    if (p === 'locked') { pill('ORDER IN · WAITING FOR THE OPPONENT'); openReport(false); setTimeout(() => setPhase('resolve'), 1200) }
+    if (p === 'locked') { pill('ORDER IN · WAITING FOR THE OPPONENT'); openReport(false); drawOrderMarks(); setTimeout(() => setPhase('resolve'), 1200) }
     if (p === 'resolve') { pill(''); openReport(false); launch() }
     if (p === 'report') { pill(''); shellCamera(false); openReport(true) }
   }
@@ -282,24 +341,26 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
 
   const shellMat = mat('#feb168'), trackColor = Color3.FromHexString('#feb168')
   const pts = track => track.map(([x, y, z]) => new Vector3(x - half, y, z - half))
-  // a hit: the blast reaches the target's footprint
-  const judge = (side, impact) => {
-    if (side !== 1) return null
-    const dx = Math.max(0, Math.abs(impact.x - half - target.x) - TARGET_W / 2), dz = Math.max(0, Math.abs(impact.z - half - target.z) - TARGET_D / 2)
-    return Math.hypot(dx, dz) <= CRATER.radius ? 'hit:target' : null
-  }
-  let turnResult = null, landed = null
+  let result = null, landed = false, fired = null
   function launch() {
     // …and turns the panel into its order; the stand-in answers from its own view
+    fired = { ...order }
     const orders = { 1: orderNow(), 2: standIn(viewFor(match, 2), rnd) }
-    turnResult = resolveTurn(match, terrain, orders, judge)
-    const mineShot = turnResult.shots.find(x => x.side === 1)
-    const shell = CreateSphere('shell', { diameter: 40 }, scene); shell.material = shellMat
-    const path = pts(mineShot.track)
-    CreateLines('track', { points: path }, scene).color = trackColor
-    flights = [{ pts: path, playback: mineShot.playback, shell, t: 0, shot: mineShot }]
-    $('#camShot').textContent = mineShot.n
-    shellCamera(true)
+    result = resolveRound(match, terrain, orders)
+    landed = false
+    const mineShot = result.shots.find(x => x.side === 1)
+    flights = []
+    if (mineShot) { // only your own shell is followed; under fog the enemy's shows only its crater
+      const shell = CreateSphere('shell', { diameter: 40 }, scene); shell.material = shellMat
+      const path = pts(mineShot.track)
+      CreateLines('track', { points: path }, scene).color = trackColor
+      flights = [{ pts: path, playback: mineShot.playback, shell, t: 0 }]
+      $('#camShot').textContent = mineShot.n
+      shellCamera(true)
+    } else {
+      pill('NO SHOT THIS ROUND')
+      holding = setTimeout(() => { land(); toReport() }, 1500)
+    }
   }
   scene.onBeforeRenderObservable.add(() => {
     placeShellView()
@@ -322,44 +383,75 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   function finish(now = false) {
     const f = flights[0]
     flights = []
-    if (f) { f.shell.dispose(); land(f.shot) }
+    if (f) f.shell.dispose()
+    land()
     clearTimeout(holding)
     holding = setTimeout(toReport, now ? 0 : HOLD)
   }
   function toReport() { clearTimeout(holding); if (phase === 'resolve') setPhase('report') }
 
   const pinsShot = []
-  function land(shot) {
-    if (landed === shot) return
-    landed = shot
-    for (const range of turnResult.dug) ground.update(range) // every crater of the round appears as the shells land
-    const record = match.sides[0].shots.find(x => x.n === shot.n)
-    const hit = record.result === 'hit:target'
-    let told
-    if (!shot.impact) told = 'lost off the map.'
-    else if (hit) told = 'hit. The marked target is destroyed; a new one is marked.'
-    else {
-      const m = miss(toMap(gun), toMap(target), shot.impact)
-      told = `${Math.round(Math.abs(m.long))} m ${m.long > 0 ? 'long' : 'short'}, ${Math.round(Math.abs(m.right))} m ${m.right > 0 ? 'right' : 'left'}.`
+  const li = (n, text, cls = '') => `<li class="${cls}" data-augmented-ui="tl-clip"><span>${n}</span><span>${text}</span></li>`
+  const cap = t => t[0].toUpperCase() + t.slice(1)
+  // the miss is measured along the line from where the battery fired
+  const fromBattery = sh => ({ x: sh.track[0][0], z: sh.track[0][2] })
+  function land() {
+    if (landed) return
+    landed = true
+    for (const range of result.dug) ground.update(range) // every crater of the round appears as the shells land
+    myView = viewFor(match, 1) // what you know now
+    const lines = []
+    const shot = result.shots.find(x => x.side === 1)
+    if (shot) {
+      const record = myView.myShots.find(x => x.n === shot.n)
+      const enemyHits = record.hits.filter(h => h.side !== 1), ownHits = record.hits.filter(h => h.side === 1)
+      let told
+      if (!shot.impact) told = 'lost off the map.'
+      else {
+        const mm = miss(fromBattery(shot), shot.order.target, shot.impact)
+        told = `${Math.round(Math.abs(mm.long))} m ${mm.long > 0 ? 'long' : 'short'}, ${Math.round(Math.abs(mm.right))} m ${mm.right > 0 ? 'right' : 'left'} of the target.`
+        if (enemyHits.length) told += ` Destroyed: enemy ${enemyHits.map(h => h.name.toLowerCase()).join(', ')}.`
+        if (ownHits.length) told += ` It hit your own ${ownHits.map(h => h.name.toLowerCase()).join(', ')}.`
+      }
+      const by = shot.order.override ? 'your override' : 'the crew'
+      const flew = `${Math.round(shot.seconds)} s in the air, wind ${result.wind.speed.toFixed(1)} m/s.`
+      lines.push(li(String(shot.n).padStart(2, '0'), `Shot at ${fired.targetName.toLowerCase()}, ${settings(shot.aim)} (${by}): ${cap(told)} ${flew}`, record.hits.length ? 'hit' : ''))
+      if (shot.impact) {
+        const c = fromMap(shot.impact)
+        pinsShot.push(pin(c.x, c.z, `<span><i>${shot.n}</i></span><em>${settings(shot.aim)}</em>`, `pin hitmark recent${enemyHits.length ? ' hit' : ''}`))
+        pinsShot.slice(0, -RECENT).forEach(p => p.el.classList.remove('recent'))
+      }
+    } else lines.push(li('––', 'No target given: the battery held its fire.'))
+    // theirs lands too; under fog you see only the crater, and what you lost
+    for (const x of myView.incoming.filter(i => i.round === result.round)) {
+      const c = fromMap(x.impact)
+      const near = own.map(q => ({ q, d: Math.hypot(c.x - q.x, c.z - q.z) })).sort((a, b) => a.d - b.d)[0]
+      lines.push(li('!!', x.lost.length ? `Incoming: lost ${x.lost.map(n => n.toLowerCase()).join(', ')}.` : `Incoming: a crater ${Math.round(near.d)} m from ${near.q.tag}. Nothing lost.`, x.lost.length ? 'hit' : ''))
     }
-    if (shot.impact) {
-      const c = fromMap(shot.impact)
-      pinsShot.push(pin(c.x, c.z, `<span><i>${shot.n}</i></span><em>${settings(shot.order)}</em>`, `pin hitmark recent${hit ? ' hit' : ''}`))
-      pinsShot.slice(0, -RECENT).forEach(p => p.el.classList.remove('recent'))
+    // the round ends: the battery stands at its new place
+    const mv = result.moves[1]
+    if (mv) {
+      lines.push(li('▸', mv.moved > 0.5 ? `The battery moved ${Math.round(mv.moved)} m${mv.blocked ? `, then stopped: ${mv.blocked}` : ''}.` : `The battery couldn't move: ${mv.blocked || 'it is where it was sent'}.`))
+      const c = fromMap(mv.to)
+      place(gun, c.x, c.z)
+      if (order.move && Math.hypot(order.move.x - mv.to.x, order.move.z - mv.to.z) < 1) { order.move = null; order.mode = 'shoot' } // arrived
     }
-    const w = turnResult.wind
-    const flew = `${Math.round(shot.seconds)} s in the air, wind ${w.speed.toFixed(1)} m/s.`
-    $('#note').textContent = `Shot ${shot.n} (${settings(shot.order)}): ${told}`
-    // theirs lands too; under fog you see only the crater
-    const theirs = match.sides[0].incoming.filter(x => x.turn === record.turn)
-    const li = (n, text, cls = '') => `<li class="${cls}" data-augmented-ui="tl-clip"><span>${n}</span><span>${text}</span></li>`
-    $('#bdr').innerHTML = li(String(shot.n).padStart(2, '0'), `Your shot, ${settings(shot.order)}: ${told[0].toUpperCase() + told.slice(1)} ${flew}`, hit ? 'hit' : '')
-      + theirs.map(x => {
-        const near = own.map(b => ({ b, d: Math.hypot(x.impact.x - half - b.x, x.impact.z - half - b.z) })).sort((a, b) => a.d - b.d)[0]
-        return li('!!', `Incoming: a crater ${Math.round(near.d)} m from ${near.b.tag}. Nothing lost.`)
-      }).join('')
+    $('#bdr').innerHTML = lines.join('')
     $('#bdrTurn').textContent = turn
-    if (hit) { target.mesh.isVisible = false; setTimeout(newTarget, 50) }
+    drawOwn()
+    drawOrderMarks()
+  }
+
+  function drawOwn() {
+    const alive = { battery: myView.me.battery.alive }
+    for (const x of [...myView.me.barracks, ...myView.me.depots]) alive[x.id] = x.alive
+    for (const q of own) {
+      const ok = alive[q.id] !== false, tag = q.pin.el.querySelector('.tag')
+      q.mesh.material = ok ? ownMat : lostMat
+      tag.className = `tag ${ok ? 'b' : 'k'}`
+      tag.textContent = ok ? q.tag : `${q.tag} ✕`
+    }
+    $('#sector').innerHTML = own.map(q => `<li><span>${q.name}</span><span class="${alive[q.id] !== false ? 'm">STANDING' : 'd">DESTROYED'}</span></li>`).join('')
   }
 
   setPhase('setup')
@@ -367,7 +459,10 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
 
   // a tap on the map, in map metres
   function tap(x, z) {
-    if (phase === 'setup') setupTap(fromMap({ x, z }))
+    if (phase === 'setup') return setupTap(fromMap({ x, z }))
+    if (phase !== 'aim' || !battery().alive) return
+    if (arm === 'move') return setMove({ x, z })
+    setTarget({ x, z }, 'Spot')
   }
   return { tap }
 }

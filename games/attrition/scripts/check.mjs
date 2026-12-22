@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import { makeTerrain, seedFrom, crater, heightAt } from '../src/terrain.js'
 import { fire, windFor, aimAt, solve, shell, LONGEST } from '../src/ballistics.js'
 import { simulate } from '../src/sim.js'
-import { makeMatch, viewFor, resolveTurn, standIn, toOrder } from '../src/controller.js'
+import { makeMatch, viewFor, resolveRound, standIn, toOrder, moveFor, MOVE, CRATER } from '../src/controller.js'
+import { sectorsFor, seededLayout, segmentOf, bandOf, KINDS } from '../src/layout.js'
 import { random } from '../src/terrain.js'
 
 const sum = t => t.height.reduce((a, h, i) => (a + h * ((i % 97) + 1)) % 1e9, 0)
@@ -87,28 +88,57 @@ assert.notDeepEqual(windFor(seedFrom('dunes'), 1), windFor(seedFrom('dunes'), 2)
 assert.deepEqual(windFor(seedFrom('dunes'), 7), windFor(seedFrom('dunes'), 7), 'and is the seed\'s, every time')
 
 // ---------- the controller's view and order ----------
-// a headless match: you fire three orders, the stand-in answers from its view alone
-function headless() {
-  const seed = seedFrom('dunes'), size = 4096, t = makeTerrain(seed, size, 8), rnd = random(seed ^ 0x5eed)
-  const m = makeMatch({ seed, size, sides: [
-    { id: 1, sector: { x0: 0, x1: size / 3 }, gun: { x: 600, z: 2000 }, buildings: [{ tag: 'F1', name: 'Fuel depot', x: 400, z: 2600 }] },
-    { id: 2, sector: { x0: 2 * size / 3, x1: size }, gun: { x: 3500, z: 1900 }, buildings: [{ tag: 'X', name: 'Depot', x: 3600, z: 2500 }] },
-  ] })
-  const views = []
-  for (const o of [{ az: 80, el: 40, charge: 50 }, { az: 85.5, el: 38, charge: 52 }, { az: 84, el: 41.5, charge: 51 }]) {
+// a headless match on a seeded map, with both layouts from the seed
+function headless(seedText = 'dunes', rounds = 4) {
+  const seed = seedFrom(seedText), size = 4096, t = makeTerrain(seed, size, 8), rnd = random(seed ^ 0x5eed)
+  const sec = sectorsFor(size)
+  const m = makeMatch({ seed, size, sides: sec.map(x => ({ id: x.side, sector: x, layout: seededLayout(seed, t, x) })) })
+  const views = [], results = []
+  for (let r = 0; r < rounds; r++) {
     views.push(viewFor(m, 1, 30000))
-    resolveTurn(m, t, { 1: o, 2: standIn(viewFor(m, 2), rnd) })
+    const mine = { mode: r % 2 ? 'shoot-and-move' : 'shoot', target: { x: 3300 + r * 40, z: 2000 }, move: { x: 900, z: 2600 } }
+    results.push(resolveRound(m, t, { 1: mine, 2: standIn(viewFor(m, 2), rnd) }))
   }
-  return { m, views, end: viewFor(m, 1) }
+  return { m, t, views, results, end: viewFor(m, 1) }
 }
 const h1 = headless(), h2 = headless()
 assert.deepEqual(h1.end, h2.end, 'a headless match from the same seed and orders ends the same')
-assert.equal(h1.end.myShots.length, 3, 'each order fired one shell')
-assert.equal(h1.end.incoming.length, 3, 'and the stand-in fired three back')
-assert.ok(h1.end.incoming.every(i => Object.keys(i).join() === 'turn,impact,lost'), 'incoming shells show only their crater')
-assert.ok(!JSON.stringify(h1.end).includes('"Depot"') && !JSON.stringify(h1.end).includes('3500'), 'a view holds nothing of the enemy\'s layout')
-assert.deepEqual(h1.views[1].wind, windFor(seedFrom('dunes'), 2), 'the view carries the turn\'s wind')
-assert.deepEqual(toOrder({ az: 361.27, el: 90, charge: -4 }), { az: 1.27, el: 85, charge: 0 }, 'an order stays within the gun\'s limits')
+assert.deepEqual(h1.results.map(r => r.shots.map(x => x.impact)), h2.results.map(r => r.shots.map(x => x.impact)), 'and every round of it lands the same')
+assert.equal(h1.end.myShots.length, 4, 'each order fired one shell')
+assert.equal(h1.end.incoming.length, 4, 'and the stand-in fired four back')
+assert.ok(h1.end.incoming.every(i => Object.keys(i).join() === 'round,impact,lost'), 'incoming shells show only their crater, and what you lost')
+{
+  const enemy = h1.m.sides[1].structures, text = JSON.stringify(h1.views[0])
+  assert.ok(enemy.every(x => !text.includes(`"x":${x.x},`) && !text.includes(`"z":${x.z},`)), 'a view holds nothing of the enemy\'s layout')
+}
+assert.deepEqual(h1.views[1].wind, windFor(seedFrom('dunes'), 2), 'the view carries the round\'s wind')
+assert.deepEqual(toOrder({ mode: 'shoot', target: { x: 1.234, z: 5 }, move: { x: 1, z: 1 }, override: { el: 90, charge: -4 } }),
+  { mode: 'shoot', target: { x: 1.23, z: 5 }, move: null, override: { el: 85, charge: 0 } }, 'an order is kept within the gun\'s limits, and SHOOT has no move')
+
+// moving: only inside a segment whose fuel depot stands, and hit where it started
+{
+  const seed = seedFrom('dunes'), size = 4096, t = makeTerrain(seed, size, 8), sec = sectorsFor(size)
+  const fresh = () => makeMatch({ seed, size, sides: sec.map(x => ({ id: x.side, sector: x, layout: seededLayout(seed, t, x) })) })
+  const m = fresh(), b = m.sides[0].structures[0], seg = segmentOf(size, b.z)
+  const free = moveFor(m, 1, { x: b.x + 1000, z: b.z })
+  assert.ok(free.moved > 240 && !free.blocked, `a battery with fuel moves up to ${MOVE.speed} m a round (${free.moved.toFixed(0)} m)`)
+  m.sides[0].structures.find(x => x.id === `depot-${seg}`).alive = false
+  const stuck = moveFor(m, 1, { x: b.x + 1000, z: b.z })
+  assert.ok(stuck.moved === 0 && stuck.blocked, `without its segment's depot it doesn't move (${stuck.blocked})`)
+  const m2 = fresh(), b2 = m2.sides[0].structures[0], seg2 = segmentOf(size, b2.z), band = bandOf(size, seg2)
+  const up = seg2 !== 'north', other = { south: 'centre', centre: 'north', north: 'centre' }[seg2], toward = up ? band.z1 + 400 : band.z0 - 400
+  m2.sides[0].structures.find(x => x.id === `depot-${other}`).alive = false
+  b2.z = up ? band.z1 - 60 : band.z0 + 60
+  const edge = moveFor(m2, 1, { x: b2.x, z: toward })
+  assert.ok(edge.blocked && segmentOf(size, edge.to.z) === seg2, `it stops at the edge of a segment with no depot (${edge.blocked})`)
+  // a battery that moves is hit where it started the round
+  const m3 = fresh(), b3 = m3.sides[0].structures[0], start3 = { x: b3.x, z: b3.z }
+  const r3 = resolveRound(m3, t, { 1: { mode: 'shoot-and-move', target: { x: 3500, z: 2000 }, move: { x: b3.x + 1000, z: b3.z } }, 2: { mode: 'shoot', target: start3, override: null } })
+  const theirShot = r3.shots.find(x => x.side === 2), k = KINDS.battery
+  const reach = Math.hypot(Math.max(0, Math.abs(theirShot.impact.x - start3.x) - k.w / 2), Math.max(0, Math.abs(theirShot.impact.z - start3.z) - k.d / 2))
+  if (reach <= CRATER.radius) assert.ok(!b3.alive && !r3.moves[1].moved, 'a shell on where the battery started destroys it, and it doesn\'t get away')
+  else assert.ok(b3.alive && r3.moves[1].moved > 0, 'a battery the shell missed moves on')
+}
 
 console.log(`attrition: ok, heights ${lo.toFixed(1)} to ${hi.toFixed(1)} m, riverbed ${(bed * 100).toFixed(1)}% of the map; `
   + `6 km shot ${s1.seconds.toFixed(0)} s (plays ${s1.playback.toFixed(1)} s), lob ${lob.seconds.toFixed(0)} s (plays ${lob.playback.toFixed(1)} s), `

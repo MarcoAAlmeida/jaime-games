@@ -1,110 +1,204 @@
 // Every seat is played by a controller: a person, a built-in AI or an
-// outside bot. Each turn a controller gets its side's view and returns an
-// order; the turn is resolved from the orders alone. No Babylon and no DOM,
+// outside bot. Each round a controller gets its side's view and returns an
+// order; the round is resolved from the orders alone. No Babylon and no DOM,
 // so a match also runs headless in Node, and later on the server.
 //
-// Positions are map metres (0..size), as in terrain.js and ballistics.js.
+// Positions are map metres (0..size), as in terrain.js, sim.js and layout.js.
 //
 //   view = {
-//     version, side, turn, timeLeftMs, wind: { speed, dir },
-//     map: { seed, size, craters: [{ x, z }] },          // the terrain isn't secret
-//     sectors: [{ side, x0, x1 }],                       // the home sectors, also public
-//     me: { gun: { x, z, alive }, buildings: [{ tag, name, x, z, alive }] },
-//     myShots: [{ n, turn, aim: { az, el, charge }, impact: { x, z } | null, seconds, result }],
-//     incoming: [{ turn, impact: { x, z }, lost: null }], // under fog, only craters
-//     enemies: [{ side, buildingsLost, gunFound }],
+//     version, side, round, timeLeftMs, wind: { speed, dir },
+//     map: { seed, size, craters: [{ x, z }] },              // the terrain isn't secret
+//     sectors: [{ side, x0, x1, rear }],                     // the home sectors, also public
+//     me: { battery: { x, z, alive, xp, moving, bracket }, barracks: [{ id, segment, x, z, alive }], depots: [...] },
+//     myShots: [{ n, round, target, aim: { az, el, charge }, override, impact: { x, z } | null, seconds, result, hits }],
+//     incoming: [{ round, impact: { x, z }, lost: [names] }], // under fog, only craters, and what you lost
 //   }
-//   order = { az, el, charge }   // degrees, degrees, percent
+//   order = { mode: 'shoot' | 'shoot-and-move', target: { x, z } | null, move: { x, z } | null,
+//             override: { el, charge } | null }              // degrees, percent
 //
-// A controller that doesn't answer fires with its last order.
-import { fire, windFor, aimAt } from './ballistics.js'
+// The crew turns an order into a firing solution: the azimuth comes free
+// from the target, the crew works out elevation and charge, and an override
+// replaces those two. A side whose controller doesn't answer repeats its
+// last order. A battery that moves fires from where it started the round,
+// is hit there, and stands at its new place when the round ends; it moves
+// only inside a segment whose fuel depot stands.
+import { windFor, solve, shell, playbackFor } from './ballistics.js'
+import { simulate } from './sim.js'
 import { crater } from './terrain.js'
+import { pieces, nameOf, KINDS, segmentOf } from './layout.js'
 
-export const CONTRACT = 1 // the view and order's version, so old bots keep working
+export const CONTRACT = 2 // the view and order's version, so old bots keep working
 export const CRATER = { radius: 40, depth: 9 } // metres: the blast reaches this far, and the crater it leaves
+export const MOVE = { speed: 250, margin: 50 } // metres a battery moves in a round; how far it keeps inside its sector
 
 const round2 = v => Math.round(v * 100) / 100
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 
-/** An order from any numbers: kept within the gun's limits, to a hundredth. */
-export function toOrder({ az, el, charge }) {
+/** An order from anything: a known mode, points and override to a hundredth, the override within the gun's limits. */
+export function toOrder(o = {}) {
+  const mode = o.mode === 'shoot-and-move' ? 'shoot-and-move' : 'shoot'
+  const pt = p => p && Number.isFinite(+p.x) && Number.isFinite(+p.z) ? { x: round2(+p.x), z: round2(+p.z) } : null
+  const ov = o.override
   return {
-    az: round2(((Number(az) % 360) + 360) % 360),
-    el: round2(Math.min(85, Math.max(0, Number(el)))),
-    charge: round2(Math.min(100, Math.max(0, Number(charge)))),
+    mode,
+    target: pt(o.target),
+    move: mode === 'shoot-and-move' ? pt(o.move) : null,
+    override: ov && Number.isFinite(+ov.el) && Number.isFinite(+ov.charge)
+      ? { el: round2(clamp(+ov.el, 0, 85)), charge: round2(clamp(+ov.charge, 0, 100)) } : null,
   }
 }
 
-/** A new match. `sides`: [{ id, sector: { x0, x1 }, gun: { x, z }, buildings: [{ tag, name, x, z }] }]. */
+/** A new match. `sides`: [{ id, sector, layout: { [piece id]: { x, z } } (layout.js), xp }]. */
 export function makeMatch({ seed, size, sides }) {
   return {
-    seed, size, turn: 1, craters: [],
+    seed, size, round: 1, craters: [],
     sides: sides.map(s => ({
       id: s.id, sector: s.sector,
-      gun: { ...s.gun, alive: true },
-      buildings: s.buildings.map(b => ({ ...b, alive: true })),
+      structures: pieces().map(p => ({ ...p, ...nameOf(p), x: s.layout[p.id].x, z: s.layout[p.id].z, alive: true })),
+      crew: { xp: s.xp ?? 0, moved: false, bracket: null },
       shots: [], incoming: [], lastOrder: null,
     })),
   }
 }
 
-/** What side `id` may know this turn: its own things and shots, and only the craters of the others'. */
+const batteryOf = s => s.structures[0]
+const sideOf = (match, id) => match.sides.find(s => s.id === id)
+
+/** What side `id` may know this round: its own things and shots, and only the craters of the others'. */
 export function viewFor(match, id, timeLeftMs = 0) {
-  const me = match.sides.find(s => s.id === id)
+  const me = sideOf(match, id), b = batteryOf(me)
+  const mine = kind => me.structures.filter(x => x.kind === kind).map(({ id, segment, x, z, alive }) => ({ id, segment, x, z, alive }))
   return structuredClone({
-    version: CONTRACT, side: id, turn: match.turn, timeLeftMs,
-    wind: windFor(match.seed, match.turn),
+    version: CONTRACT, side: id, round: match.round, timeLeftMs,
+    wind: windFor(match.seed, match.round),
     map: { seed: match.seed, size: match.size, craters: match.craters },
     sectors: match.sides.map(s => ({ side: s.id, ...s.sector })),
-    me: { gun: me.gun, buildings: me.buildings },
+    me: {
+      battery: { x: b.x, z: b.z, alive: b.alive, xp: me.crew.xp, moving: me.crew.moved, bracket: me.crew.bracket },
+      barracks: mine('barracks'), depots: mine('depot'),
+    },
     myShots: me.shots,
     incoming: me.incoming,
-    enemies: match.sides.filter(s => s !== me).map(s => ({
-      side: s.id, buildingsLost: s.buildings.filter(b => !b.alive).length, gunFound: false,
-    })),
   })
 }
 
-/**
- * Resolves the turn from the orders ({ [side id]: order }). Every shell
- * flies over the same ground, then the turn's craters are dug, so the order
- * the sides are listed in doesn't matter. `judge(side, impact)` (optional)
- * names what a shell hit, for the shot's `result`.
- * Returns { wind, shots: [{ side, n, order, track, impact, seconds, playback }], dug: [sample ranges] }.
- */
-export function resolveTurn(match, terrain, orders, judge = () => null) {
-  const wind = windFor(match.seed, match.turn)
-  const shots = []
-  for (const s of match.sides) {
-    if (!s.gun.alive) continue
-    const order = orders[s.id] ? toOrder(orders[s.id]) : s.lastOrder
-    if (!order) continue
-    s.lastOrder = order
-    const flight = fire(terrain, s.gun, order, wind)
-    shots.push({ side: s.id, n: s.shots.length + 1, order, ...flight })
+/** The structures (any side's) the blast at `impact` reaches: its footprint within the crater's radius. */
+export function struck(match, impact) {
+  const out = []
+  for (const s of match.sides) for (const x of s.structures) {
+    if (!x.alive) continue
+    const k = KINDS[x.kind]
+    const dx = Math.max(0, Math.abs(impact.x - x.x) - k.w / 2), dz = Math.max(0, Math.abs(impact.z - x.z) - k.d / 2)
+    if (Math.hypot(dx, dz) <= CRATER.radius) out.push({ side: s.id, id: x.id, kind: x.kind, name: x.name })
   }
-  const dug = []
-  for (const shot of shots) {
-    const s = match.sides.find(x => x.id === shot.side)
-    const impact = shot.impact && { x: shot.impact.x, z: shot.impact.z }
-    s.shots.push({ n: shot.n, turn: match.turn, aim: { ...shot.order }, impact, seconds: shot.seconds, result: impact ? judge(s.id, impact) : 'lost' })
-    if (!impact) continue
-    match.craters.push(impact)
-    for (const o of match.sides) if (o !== s) o.incoming.push({ turn: match.turn, impact, lost: null })
-    dug.push(crater(terrain, impact.x, impact.z, CRATER.radius, CRATER.depth))
-  }
-  match.turn++
-  return { wind, shots, dug }
+  return out
 }
 
 /**
- * The stand-in opponent until slice 2's bracketing crew: it fires somewhere
- * into another side's sector, at a first-guess solution with no wind
- * correction. It reads only its view, so it can't see anyone's buildings.
+ * Where side `id`'s battery gets to on its way to `to` in one round: at most
+ * MOVE.speed metres, inside its sector, and only through segments whose
+ * fuel depot stands. Returns { from, to, moved, blocked } (blocked: why it
+ * stopped short, or null). Changes nothing.
+ */
+export function moveFor(match, id, to) {
+  const s = sideOf(match, id), b = batteryOf(s), size = match.size
+  const from = { x: b.x, z: b.z }
+  const fuel = seg => s.structures.some(x => x.kind === 'depot' && x.segment === seg && x.alive)
+  if (!b.alive) return { from, to: from, moved: 0, blocked: 'the battery is destroyed' }
+  if (!fuel(segmentOf(size, b.z))) return { from, to: from, moved: 0, blocked: `no fuel: the ${segmentOf(size, b.z)} depot is lost` }
+  const goal = { x: clamp(to.x, s.sector.x0 + MOVE.margin, s.sector.x1 - MOVE.margin), z: clamp(to.z, MOVE.margin, size - MOVE.margin) }
+  const dist = Math.hypot(goal.x - from.x, goal.z - from.z), go = Math.min(dist, MOVE.speed)
+  if (go < 0.5) return { from, to: from, moved: 0, blocked: null }
+  let at = from, blocked = null
+  for (let d = Math.min(10, go); ; d = Math.min(go, d + 10)) { // walk it, so it stops short of a segment it may not enter
+    const p = { x: from.x + (goal.x - from.x) * d / dist, z: from.z + (goal.z - from.z) * d / dist }
+    if (!fuel(segmentOf(size, p.z))) { blocked = `no fuel in the ${segmentOf(size, p.z)} segment`; break }
+    at = p
+    if (d >= go) break
+  }
+  const moved = Math.hypot(at.x - from.x, at.z - from.z)
+  return { from, to: { x: round2(at.x), z: round2(at.z) }, moved, blocked }
+}
+
+/**
+ * The crew's firing solution for `order` from where the battery stands:
+ * the azimuth from the target, elevation and charge worked out (or the
+ * override's). For now the crew is exact; it learns to bracket next.
+ */
+export function gunnery(match, id, order, terrain, wind) {
+  const b = batteryOf(sideOf(match, id))
+  const sol = solve(terrain, b, order.target, wind)
+  const el = order.override ? order.override.el : sol.el, charge = order.override ? order.override.charge : sol.charge
+  return { az: round2(sol.az), el: round2(el), charge: round2(charge) }
+}
+
+/**
+ * Resolves the round from the orders ({ [side id]: order }). Every shell
+ * flies in one simulation over the same ground; hits are judged with every
+ * battery where it started the round; then the craters are dug and moving
+ * batteries reach their new places. The order the sides are listed in
+ * doesn't matter.
+ * Returns { round, wind, shots: [{ side, n, order, aim, track, impact, seconds, playback, hits }],
+ *           dug: [sample ranges], moves: { [side id]: { from, to, moved, blocked } } }.
+ */
+export function resolveRound(match, terrain, orders) {
+  const round = match.round, wind = windFor(match.seed, round)
+  const given = {}, shots = []
+  for (const s of match.sides) {
+    const order = orders[s.id] ? toOrder(orders[s.id]) : s.lastOrder
+    if (!order) continue
+    s.lastOrder = given[s.id] = order
+    const b = batteryOf(s)
+    if (!b.alive || !order.target) continue
+    shots.push({ side: s.id, n: s.shots.length + 1, order, from: { x: b.x, z: b.z }, aim: gunnery(match, s.id, order, terrain, wind) })
+  }
+  const id = f => `shot-${f.side}`
+  const run = simulate({ ground: terrain, wind, bodies: shots.map(f => shell(terrain, id(f), f.from, f.aim, { side: f.side })) })
+  for (const f of shots) {
+    const e = run.events.find(x => x.id === id(f))
+    f.track = run.tracks[id(f)]
+    f.impact = e && e.type === 'impact' ? e.at : null
+    f.seconds = e ? e.t : run.time
+    f.playback = playbackFor(f.seconds)
+  }
+  // the damage, judged before any crater changes the ground or any battery moves
+  for (const f of shots) f.hits = f.impact ? struck(match, f.impact) : []
+  for (const f of shots) for (const h of f.hits) sideOf(match, h.side).structures.find(x => x.id === h.id).alive = false
+  const dug = []
+  for (const f of shots) {
+    const s = sideOf(match, f.side), impact = f.impact && { x: f.impact.x, z: f.impact.z }
+    s.shots.push({
+      n: f.n, round, target: f.order.target, aim: { ...f.aim }, override: !!f.order.override, impact, seconds: f.seconds,
+      result: !impact ? 'lost' : f.hits.length ? 'hit' : 'miss', hits: f.hits.map(h => ({ ...h })),
+    })
+    s.crew.xp += 1 + 3 * f.hits.filter(h => h.side !== s.id).length
+    if (!impact) continue
+    match.craters.push(impact)
+    for (const o of match.sides) if (o !== s) o.incoming.push({ round, impact, lost: f.hits.filter(h => h.side === o.id).map(h => h.name) })
+    dug.push(crater(terrain, impact.x, impact.z, CRATER.radius, CRATER.depth))
+  }
+  // the round ends: moving batteries reach their new places
+  const moves = {}
+  for (const s of match.sides) {
+    const o = given[s.id], b = batteryOf(s)
+    if (o && o.mode === 'shoot-and-move' && o.move) {
+      const m = moves[s.id] = moveFor(match, s.id, o.move)
+      b.x = m.to.x; b.z = m.to.z
+      s.crew.moved = m.moved > 0.5
+    } else s.crew.moved = false
+  }
+  match.round++
+  return { round, wind, shots, dug, moves }
+}
+
+/**
+ * The stand-in opponent until slice 3's AI: it shoots somewhere into another
+ * side's sector, picked at random. It reads only its view, so it can't see
+ * anyone's buildings.
  */
 export function standIn(view, rnd) {
   const theirs = view.sectors.filter(s => s.side !== view.side)
   const sec = theirs[Math.floor(rnd() * theirs.length)]
   const size = view.map.size
-  const to = { x: sec.x0 + (0.15 + rnd() * 0.7) * (sec.x1 - sec.x0), z: (0.1 + rnd() * 0.8) * size }
-  return toOrder(aimAt(view.me.gun, to, 30 + rnd() * 20))
+  return toOrder({ mode: 'shoot', target: { x: sec.x0 + (0.1 + rnd() * 0.8) * (sec.x1 - sec.x0), z: (0.1 + rnd() * 0.8) * size } })
 }
