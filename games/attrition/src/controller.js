@@ -10,21 +10,23 @@
 //     map: { seed, size, craters: [{ x, z }] },              // the terrain isn't secret
 //     sectors: [{ side, x0, x1, rear }],                     // the home sectors, also public
 //     me: { battery: { x, z, alive, xp, moving, bracket }, barracks: [{ id, segment, x, z, alive }], depots: [...] },
-//     myShots: [{ n, round, target, aim: { az, el, charge }, override, impact: { x, z } | null, seconds, result, hits }],
+//     myShots: [{ n, round, target, aim: { az, el, charge }, override, crew: { k, level, error, windRead, lucky, sure },
+//                 impact: { x, z } | null, seconds, result, hits }],
 //     incoming: [{ round, impact: { x, z }, lost: [names] }], // under fog, only craters, and what you lost
 //   }
 //   order = { mode: 'shoot' | 'shoot-and-move', target: { x, z } | null, move: { x, z } | null,
 //             override: { el, charge } | null }              // degrees, percent
 //
-// The crew turns an order into a firing solution: the azimuth comes free
-// from the target, the crew works out elevation and charge, and an override
-// replaces those two. A side whose controller doesn't answer repeats its
+// The crew turns an order into a firing solution (src/crew.js): the azimuth
+// comes free from the target, the crew works out elevation and charge,
+// bracketing as it goes, and an override replaces those two. A side whose controller doesn't answer repeats its
 // last order. A battery that moves fires from where it started the round,
 // is hit there, and stands at its new place when the round ends; it moves
 // only inside a segment whose fuel depot stands.
-import { windFor, solve, shell, playbackFor } from './ballistics.js'
+import { windFor, shell, playbackFor } from './ballistics.js'
 import { simulate } from './sim.js'
-import { crater } from './terrain.js'
+import { crater, random } from './terrain.js'
+import { crewAim } from './crew.js'
 import { pieces, nameOf, KINDS, segmentOf } from './layout.js'
 
 export const CONTRACT = 2 // the view and order's version, so old bots keep working
@@ -120,16 +122,20 @@ export function moveFor(match, id, to) {
   return { from, to: { x: round2(at.x), z: round2(at.z) }, moved, blocked }
 }
 
-/**
- * The crew's firing solution for `order` from where the battery stands:
- * the azimuth from the target, elevation and charge worked out (or the
- * override's). For now the crew is exact; it learns to bracket next.
- */
+/** The match's random source for a side in a round: from the seed alone, so a round can be replayed. */
+export function randomFor(match, id, round = match.round) {
+  return random(((match.seed ^ Math.imul(round, 0x9e3779b1)) ^ Math.imul(id, 0x85ebca6b)) >>> 0)
+}
+
+/** The crew's firing solution for `order` from where the battery stands (src/crew.js); it keeps the crew's bracket. */
 export function gunnery(match, id, order, terrain, wind) {
-  const b = batteryOf(sideOf(match, id))
-  const sol = solve(terrain, b, order.target, wind)
-  const el = order.override ? order.override.el : sol.el, charge = order.override ? order.override.charge : sol.charge
-  return { az: round2(sol.az), el: round2(el), charge: round2(charge) }
+  const s = sideOf(match, id), b = batteryOf(s)
+  const r = crewAim(terrain, {
+    from: { x: b.x, z: b.z }, target: order.target, wind, xp: s.crew.xp, moved: s.crew.moved,
+    bracket: s.crew.bracket, rnd: randomFor(match, id), override: order.override,
+  })
+  s.crew.bracket = r.bracket
+  return r
 }
 
 /**
@@ -138,7 +144,7 @@ export function gunnery(match, id, order, terrain, wind) {
  * battery where it started the round; then the craters are dug and moving
  * batteries reach their new places. The order the sides are listed in
  * doesn't matter.
- * Returns { round, wind, shots: [{ side, n, order, aim, track, impact, seconds, playback, hits }],
+ * Returns { round, wind, shots: [{ side, n, order, aim, crew, track, impact, seconds, playback, hits }],
  *           dug: [sample ranges], moves: { [side id]: { from, to, moved, blocked } } }.
  */
 export function resolveRound(match, terrain, orders) {
@@ -150,7 +156,8 @@ export function resolveRound(match, terrain, orders) {
     s.lastOrder = given[s.id] = order
     const b = batteryOf(s)
     if (!b.alive || !order.target) continue
-    shots.push({ side: s.id, n: s.shots.length + 1, order, from: { x: b.x, z: b.z }, aim: gunnery(match, s.id, order, terrain, wind) })
+    const g = gunnery(match, s.id, order, terrain, wind)
+    shots.push({ side: s.id, n: s.shots.length + 1, order, from: { x: b.x, z: b.z }, aim: g.aim, crew: g.shot })
   }
   const id = f => `shot-${f.side}`
   const run = simulate({ ground: terrain, wind, bodies: shots.map(f => shell(terrain, id(f), f.from, f.aim, { side: f.side })) })
@@ -168,7 +175,7 @@ export function resolveRound(match, terrain, orders) {
   for (const f of shots) {
     const s = sideOf(match, f.side), impact = f.impact && { x: f.impact.x, z: f.impact.z }
     s.shots.push({
-      n: f.n, round, target: f.order.target, aim: { ...f.aim }, override: !!f.order.override, impact, seconds: f.seconds,
+      n: f.n, round, target: f.order.target, aim: { ...f.aim }, override: !!f.order.override, crew: { ...f.crew }, impact, seconds: f.seconds,
       result: !impact ? 'lost' : f.hits.length ? 'hit' : 'miss', hits: f.hits.map(h => ({ ...h })),
     })
     s.crew.xp += 1 + 3 * f.hits.filter(h => h.side !== s.id).length

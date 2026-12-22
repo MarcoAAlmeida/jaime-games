@@ -6,6 +6,7 @@ import { fire, windFor, aimAt, solve, shell, LONGEST } from '../src/ballistics.j
 import { simulate } from '../src/sim.js'
 import { makeMatch, viewFor, resolveRound, standIn, toOrder, moveFor, MOVE, CRATER } from '../src/controller.js'
 import { sectorsFor, seededLayout, segmentOf, bandOf, KINDS } from '../src/layout.js'
+import { crewAim, outlook, CREW } from '../src/crew.js'
 import { random } from '../src/terrain.js'
 
 const sum = t => t.height.reduce((a, h, i) => (a + h * ((i % 97) + 1)) % 1e9, 0)
@@ -138,6 +139,33 @@ assert.deepEqual(toOrder({ mode: 'shoot', target: { x: 1.234, z: 5 }, move: { x:
   const reach = Math.hypot(Math.max(0, Math.abs(theirShot.impact.x - start3.x) - k.w / 2), Math.max(0, Math.abs(theirShot.impact.z - start3.z) - k.d / 2))
   if (reach <= CRATER.radius) assert.ok(!b3.alive && !r3.moves[1].moved, 'a shell on where the battery started destroys it, and it doesn\'t get away')
   else assert.ok(b3.alive && r3.moves[1].moved > 0, 'a battery the shell missed moves on')
+}
+
+// ---------- crew gunnery ----------
+// a stationary battery always hits a fixed spot within its level's N shots, wind and all
+{
+  const g = flat(), from = { x: 1200, z: 5000 }
+  for (const lv of CREW.levels) for (let trial = 0; trial < 6; trial++) {
+    const rnd = random(0xc0ffee + trial * 31 + lv.xp), target = { x: 6500 + trial * 500, z: 2500 + trial * 900 }
+    let bracket = null, hitAt = 0
+    for (let n = 1; n <= lv.sure && !hitAt; n++) {
+      const wind = windFor(trial + 11, n)
+      const r = crewAim(g, { from, target, wind, xp: lv.xp, moved: false, bracket, rnd })
+      bracket = r.bracket
+      assert.equal(r.shot.k, n, 'each shot at the same spot from the same place closes the same bracket')
+      const f = fire(g, from, r.aim, wind)
+      if (Math.hypot(f.impact.x - target.x, f.impact.z - target.z) <= CRATER.radius) hitAt = n
+    }
+    assert.ok(hitAt, `a ${lv.name} crew that stays put hits within ${lv.sure} shots (trial ${trial})`)
+  }
+  // moving starts the bracket again, and the outlook says so
+  const rnd = random(5), target = { x: 7000, z: 5000 }
+  const a = crewAim(g, { from, target, wind: still, xp: 0, moved: false, bracket: null, rnd })
+  const b = crewAim(g, { from, target, wind: still, xp: 0, moved: false, bracket: a.bracket, rnd })
+  const c = crewAim(g, { from, target, wind: still, xp: 0, moved: true, bracket: b.bracket, rnd })
+  assert.deepEqual([a.shot.k, b.shot.k, c.shot.k], [1, 2, 1], 'moving resets the bracket')
+  assert.equal(outlook({ from, target, xp: 0, moved: false, bracket: b.bracket }).k, 3, 'and the outlook knows which shot comes next')
+  assert.ok(outlook({ from, target, xp: 0, moved: true, bracket: null }).expected > outlook({ from, target, xp: 0, moved: false, bracket: null }).expected, 'a stationary battery expects a better first shot')
 }
 
 console.log(`attrition: ok, heights ${lo.toFixed(1)} to ${hi.toFixed(1)} m, riverbed ${(bed * 100).toFixed(1)}% of the map; `

@@ -22,6 +22,7 @@ import { heightAt, random } from './terrain.js'
 import { aimAt, miss, windFor } from './ballistics.js'
 import { sectorsFor, seededLayout, pieces, nameOf, whyNot, segmentOf, KINDS } from './layout.js'
 import { makeMatch, viewFor, resolveRound, standIn, toOrder, moveFor, MOVE } from './controller.js'
+import { outlook, levelFor } from './crew.js'
 
 const TURN_SECONDS = 30
 const RECENT = 3 // the last few impacts show their settings on the map
@@ -37,6 +38,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   const toMap = p => ({ x: p.x + half, z: p.z + half }), fromMap = p => ({ x: p.x - half, z: p.z - half })
   const km = m => m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`
   const deg = v => `${v.toFixed(2).padStart(6, '0')}°`
+  const cap = t => t[0].toUpperCase() + t.slice(1)
   const bearing = (a, b) => ((Math.atan2(b.x - a.x, b.z - a.z) * 180 / Math.PI) + 360) % 360
 
   // ---------- things on the map ----------
@@ -253,8 +255,18 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     $('#overrideBtn').setAttribute('aria-pressed', order.override); $('#overrideBtn').textContent = order.override ? 'ON' : 'OFF'
     $('#overrideBtn').disabled = !order.target
     $('#sliders').hidden = !order.override
-    $('#crew').textContent = 'Works out elevation and charge'
-    $('#bracket').textContent = '–'
+    // the crew: its experience, whether it stayed put, and how far its bracket has closed
+    const lv = levelFor(b.xp)
+    $('#batState').textContent = `XP ${b.xp} · ${lv.name.toUpperCase()} · ${b.moving ? 'MOVED' : 'STATIONARY'}`
+    $('#crew').textContent = b.moving ? `${cap(lv.name)}; moved last round, so it starts a new bracket` : `${cap(lv.name)}; stationary, so a better solution`
+    if (order.target && !order.override) {
+      const o = outlook({ from: b, target: order.target, xp: b.xp, moved: b.moving, bracket: b.bracket })
+      $('#bracket').textContent = o.sure ? `Shot ${o.k}: sure to hit` : `Shot ${o.k} · about ${Math.round(o.expected)} m off` + (o.sureBy ? ` · sure by shot ${o.sureBy}` : ' · none while moving')
+      $('#bracketBar').style.width = (o.sure ? 100 : 100 * (1 - lv.close ** (o.k - 1))) + '%'
+    } else {
+      $('#bracket').textContent = order.override ? 'Your override: the crew only watches' : '–'
+      $('#bracketBar').style.width = '0%'
+    }
     const fires = !!order.target, moves = order.mode === 'shoot-and-move' && !!order.move
     $('#fireBtn').innerHTML = fires && moves ? 'SHOOT<br>&amp; MOVE' : fires ? 'SHOOT' : moves ? 'MOVE' : 'HOLD'
     $('#note').textContent = !b.alive ? 'Your battery is destroyed.' : !fires ? 'No target: the battery holds its fire.' : ''
@@ -392,7 +404,6 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
 
   const pinsShot = []
   const li = (n, text, cls = '') => `<li class="${cls}" data-augmented-ui="tl-clip"><span>${n}</span><span>${text}</span></li>`
-  const cap = t => t[0].toUpperCase() + t.slice(1)
   // the miss is measured along the line from where the battery fired
   const fromBattery = sh => ({ x: sh.track[0][0], z: sh.track[0][2] })
   function land() {
@@ -413,7 +424,8 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
         if (enemyHits.length) told += ` Destroyed: enemy ${enemyHits.map(h => h.name.toLowerCase()).join(', ')}.`
         if (ownHits.length) told += ` It hit your own ${ownHits.map(h => h.name.toLowerCase()).join(', ')}.`
       }
-      const by = shot.order.override ? 'your override' : 'the crew'
+      const c = shot.crew
+      const by = shot.order.override ? 'your override' : `the crew, shot ${c.k} of its bracket${c.lucky ? ', a lucky one' : c.sure ? ', sure' : ''}${c.windRead ? '' : ', wind misread'}`
       const flew = `${Math.round(shot.seconds)} s in the air, wind ${result.wind.speed.toFixed(1)} m/s.`
       lines.push(li(String(shot.n).padStart(2, '0'), `Shot at ${fired.targetName.toLowerCase()}, ${settings(shot.aim)} (${by}): ${cap(told)} ${flew}`, record.hits.length ? 'hit' : ''))
       if (shot.impact) {
