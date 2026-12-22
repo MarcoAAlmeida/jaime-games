@@ -1,0 +1,117 @@
+/* The tactical screen over the map: HTML panels cut with augmented-ui.
+   The map is always full screen; the aiming panel opens only while aiming. */
+:root {
+  --bg: #16110f; --ink: #f7efe5; --mute: #c2b3a3; --line: #8c7a6c; --orange: #feb168; --red: #d6313b;
+  --denim: #9cc3d9; --mint: #4ed8af; --danger: #ff7066;
+  --mono: "JetBrains Mono", ui-monospace, monospace; --hud: "Chakra Petch", system-ui, sans-serif;
+  --l: max(10px, env(safe-area-inset-left)); --r: max(10px, env(safe-area-inset-right));
+  --t: max(10px, env(safe-area-inset-top)); --b: max(10px, env(safe-area-inset-bottom));
+}
+body { color: var(--ink); font: 14px/1.45 var(--hud); }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; padding: 0;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.ui { position: fixed; z-index: 2; }
+.glass { background: #16110fc8; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  --aug-border-all: 1px; --aug-border-bg: #feb16899; }
+.k { color: var(--mute); } .o { color: var(--orange); } .m { color: var(--mint); } .d { color: var(--danger); } .b { color: var(--denim); }
+
+/* top-left: what turn it is and what is happening */
+#status { top: var(--t); left: var(--l); display: flex; align-items: stretch; --aug-br: 16px; }
+#status .title { padding: 6px 16px; background: var(--orange); color: #1d1410; font: 700 17px var(--hud); letter-spacing: .18em; display: flex; align-items: center; }
+#status .stats { display: flex; gap: 16px; padding: 6px 22px 6px 14px; font: 600 13px var(--mono); align-items: center; white-space: nowrap; }
+
+/* top-centre: preset views */
+#views { top: calc(var(--t) + 46px); left: 50%; transform: translateX(-50%); display: flex; padding: 3px;
+  --aug-tl: 10px; --aug-tr: 10px; --aug-bl: 10px; --aug-br: 10px; }
+#views button { padding: 6px 14px; font: 600 13px var(--hud); color: var(--mute); white-space: nowrap; }
+#views button[aria-pressed=true] { color: #1d1410; background: var(--orange); }
+
+/* slice 0's compass, top-right */
+#compass { z-index: 2; top: var(--t) !important; right: var(--r) !important; }
+
+/* bottom-left: the aiming dock, open only while aiming */
+#fire { left: var(--l); bottom: var(--b); width: 520px; padding: 12px 14px 12px 16px; display: grid;
+  grid-template-columns: 1fr 128px; gap: 6px 18px; --aug-tr: 22px; transition: transform .3s; }
+#fire.closed { transform: translateY(calc(100% + 30px)); }
+#fire .band { grid-column: 1 / -1; display: flex; gap: 10px; align-items: baseline; font: 700 12px var(--mono); letter-spacing: .14em; color: var(--orange); }
+#fire .band .k { font-weight: 400; letter-spacing: 0; }
+#fire .band button { margin-left: auto; font: 700 11px var(--mono); color: var(--mute); letter-spacing: .08em; padding: 2px 0 2px 10px; }
+.slider { display: block; }
+.slider .row { display: flex; justify-content: space-between; }
+.slider b { font-weight: 600; }
+.slider output { color: var(--orange); font: 700 14px var(--mono); }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 26px; background: transparent; margin: 0; touch-action: pan-x; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; background: linear-gradient(90deg, var(--orange) var(--p, 50%), #3d322c var(--p, 50%)); }
+input[type=range]::-moz-range-track { height: 6px; background: linear-gradient(90deg, var(--orange) var(--p, 50%), #3d322c var(--p, 50%)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 24px; margin-top: -9px; background: var(--ink); clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%); }
+input[type=range]::-moz-range-thumb { width: 16px; height: 24px; border: 0; border-radius: 0; background: var(--ink); clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%); }
+#fire .side { display: flex; flex-direction: column; gap: 8px; }
+#note { font-size: 12.5px; color: var(--mute); line-height: 1.3; }
+#fireBtn { margin-top: auto; height: 74px; width: 100%; color: #fff; background: var(--red); font: 700 18px var(--hud); letter-spacing: .12em; --aug-tl: 16px; --aug-br: 16px; }
+#aimBtn { left: var(--l); bottom: var(--b); padding: 10px 18px; font: 700 13px var(--hud); letter-spacing: .12em; color: var(--orange); --aug-tl: 10px; --aug-br: 10px; }
+
+/* right: the damage report, open in the report phase or on demand */
+#report { top: calc(var(--t) + 54px); right: var(--r); width: 282px; max-height: calc(100% - var(--t) - var(--b) - 54px); overflow: auto;
+  padding: 12px 14px; --aug-tl: 18px; transition: transform .3s; z-index: 3; }
+#report.closed { transform: translateX(calc(100% + 30px)); }
+#report .band { display: flex; justify-content: space-between; font: 700 12px var(--mono); letter-spacing: .14em; color: var(--orange); margin-bottom: 8px; cursor: pointer; }
+#report .band span:last-child { color: var(--mute); }
+#bdr { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+#bdr li { display: grid; grid-template-columns: 24px 1fr; gap: 6px; padding: 7px 10px; font-size: 13px; color: var(--mute); background: #0d0a09aa; --aug-tl: 8px; }
+#bdr li.hit { background: #d6313b33; color: var(--ink); box-shadow: inset 3px 0 0 var(--red); }
+#bdr li span:first-child { font: 700 13px var(--mono); color: var(--orange); }
+.sub { font: 700 11px var(--mono); letter-spacing: .14em; color: var(--orange); margin: 10px 0 4px; }
+#sector { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+#sector li { display: flex; flex-direction: column; padding: 5px 8px; background: #0d0a09aa; font-size: 12px; line-height: 1.2; }
+#sector li span:last-child { font: 600 11px var(--mono); }
+#nextBtn { display: block; margin-top: 14px; width: 100%; height: 46px; background: var(--orange); color: #1d1410; font: 700 15px var(--hud); letter-spacing: .14em; --aug-tl: 10px; --aug-br: 10px; }
+#reportBtn { top: var(--t); right: calc(var(--r) + 56px); padding: 8px 14px; font: 700 12px var(--mono); letter-spacing: .1em; --aug-tl: 10px; --aug-br: 10px; }
+
+/* bottom-right: the shell camera, a second Babylon camera drawn into the hole in this frame */
+#shell { right: var(--r); bottom: var(--b); width: 340px; --aug-tl: 22px; --aug-border-all: 1px; --aug-border-bg: #feb16899; --aug-l: 6px; --aug-l-extend1: 24px; }
+#shell .band { display: flex; justify-content: space-between; align-items: center; background: #16110fe0; font: 700 12px var(--mono); letter-spacing: .1em; padding: 8px 10px 8px 22px; }
+#shell .band button { color: var(--mute); padding: 0 4px; }
+#shellView { height: 186px; }
+
+/* centre: a short note on what happens now */
+#pill { top: calc(var(--t) + 98px); left: 50%; transform: translateX(-50%); padding: 9px 20px; font: 700 12px var(--mono); letter-spacing: .12em; color: var(--orange); white-space: nowrap; --aug-tl: 10px; --aug-br: 10px; }
+
+/* labels pinned to the ground */
+#pins { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+.pin { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); white-space: nowrap; }
+.tag { display: block; margin-bottom: 8px; padding: 1px 6px; font: 600 11px var(--mono); letter-spacing: .06em; background: #16110fd8; color: var(--ink); }
+.tag.b { color: var(--denim); } .tag.o { color: var(--orange); } .tag.d { color: var(--danger); } .tag.k { color: var(--mute); }
+.hitmark { transform: translate(-50%, -50%); }
+.hitmark span { display: grid; place-items: center; width: 22px; height: 22px; rotate: 45deg; background: var(--orange); border: 2px solid #000; }
+.hitmark span i { rotate: -45deg; font: 700 11px var(--mono); font-style: normal; color: #1d1410; }
+.hitmark.hit span { background: var(--red); } .hitmark.hit span i { color: #fff; }
+
+/* hand-held: smaller, and the views move to the bottom-right column */
+@media (max-height: 520px) {
+  #status .title { font-size: 13px; padding: 4px 10px; }
+  #status .stats { gap: 10px; font-size: 11px; padding: 4px 14px 4px 10px; }
+  #views { top: auto; bottom: var(--b); left: auto; right: var(--r); transform: none; flex-direction: column; }
+  #views button { padding: 5px 10px; font-size: 12px; }
+  #views .wide, .tag.sector { display: none; }
+  #fire { width: 360px; grid-template-columns: 1fr 92px; padding: 8px 10px; gap: 2px 12px; }
+  #note { display: none; }
+  #fireBtn { height: 54px; font-size: 14px; }
+  #fire .band { font-size: 10px; }
+  #report { width: 250px; top: calc(var(--t) + 50px); max-height: calc(100% - var(--t) - var(--b) - 50px); }
+  #shell { right: calc(var(--r) + 116px); width: 240px; }
+  #shellView { height: 110px; }
+  #shell .band { font-size: 10px; padding: 5px 8px 5px 18px; }
+  #pill { top: calc(var(--t) + 40px); font-size: 10px; padding: 6px 12px; }
+}
+
+/* held upright: ask for landscape */
+#turnPhone { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; text-align: center; padding: 30px;
+  background: var(--bg); color: var(--orange); font: 700 20px var(--hud); }
+@media (orientation: portrait) and (pointer: coarse) { #turnPhone { display: grid; } }
+
+/* iPhone: no full screen for pages, so point to the home screen once */
+#homeHint { left: 50%; bottom: var(--b); transform: translateX(-50%); max-width: 420px; padding: 10px 14px; font-size: 13px; z-index: 5;
+  display: flex; gap: 12px; align-items: center; --aug-tl: 10px; --aug-br: 10px; }
+#homeHint button { color: var(--orange); font: 700 12px var(--mono); }

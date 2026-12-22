@@ -1,6 +1,6 @@
-// Attrition, slice 0: the desert sandbox. A seeded map seen from above;
-// pan, zoom, and tap to drop a crater. The corner shows the seed and the
-// frame rate, to measure the largest map a phone pans smoothly.
+// Attrition: a seeded desert map seen from above, with the tactical screen
+// over it (src/screen.js). The gestures and compass are slice 0's.
+//   ?debug                   the slice 0 readout (seed, fps, tiles, timings), and tap to drop a crater
 //   ?seed=<digits or text>   the same seed always gives the same map
 //   ?size=<metres>           the square map's width (default 10240: 10 km, 40 tiles)
 //   ?cell=<metres>           the distance between height samples (default 8)
@@ -12,6 +12,16 @@ import { seedFrom, crater } from './terrain.js'
 import { makeGround, TILE } from './ground.js'
 import { makeCamera } from './camera.js'
 import { makeOverlay } from './overlay.js'
+import { makeScreen } from './screen.js'
+import { autoFullscreen } from './fullscreen.js'
+import 'augmented-ui/augmented-ui.min.css'
+import '@fontsource/chakra-petch/500.css'
+import '@fontsource/chakra-petch/600.css'
+import '@fontsource/chakra-petch/700.css'
+import '@fontsource/jetbrains-mono/400.css'
+import '@fontsource/jetbrains-mono/600.css'
+import '@fontsource/jetbrains-mono/700.css'
+import './screen.css'
 
 // each item kept on one line when the hint wraps
 const HINT = ['drag: pan', 'pinch: zoom', 'twist: turn', '2 fingers ↕: tilt', 'tap: crater', 'compass: north']
@@ -28,6 +38,8 @@ if (params.get('seed') !== seedText) {
 
 const canvas = document.getElementById('map')
 const hud = document.getElementById('hud')
+const debug = params.has('debug')
+autoFullscreen()
 const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, false)
 engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2))
 
@@ -39,7 +51,7 @@ const asked = Number(params.get('size')) || 10240
 const size = Math.min(most, Math.max(step, Math.round(asked / step) * step))
 
 const scene = new Scene(engine)
-scene.clearColor = new Color4(0.91, 0.82, 0.65, 1)
+scene.clearColor = new Color4(0.086, 0.067, 0.059, 1)
 scene.skipPointerMovePicking = true
 
 const km = size >= 10000 ? `${(size / 1000).toFixed(1)} km` : `${size} m`
@@ -53,11 +65,14 @@ worker.onmessage = ({ data: terrain }) => {
   let craters = 0
   let ground
   const camera = makeCamera(scene, canvas, terrain, (x, z) => {
+    if (!debug) return // a tap drops a crater only in the debug sandbox
     ground.update(crater(terrain, x, z))
     craters++
   })
   ground = makeGround(scene, camera, terrain)
   makeOverlay(camera)
+  makeScreen({ scene, canvas, camera, terrain, ground, seed: seedFrom(seedText) })
+  hud.hidden = !debug // the readout stays only with ?debug, once the map is made
   const ready = Math.round(performance.now() - started)
   const capped = size < Math.round(asked / step) * step ? ` (largest this GPU allows)` : ''
 
