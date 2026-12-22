@@ -26,7 +26,8 @@
 // is hit there, and stands at its new place when the round ends; it moves
 // only inside a segment whose fuel depot stands. Fog: you see the enemy's
 // structures only once a shell of yours has flown over them; each shell
-// clears the fog FOG.reveal metres either side of its path. A side whose
+// clears the fog FOG.reveal metres either side of its path, and FOG.impact
+// metres all round where it lands (the spotters see the burst). A side whose
 // battery is destroyed is out; the last side with a battery wins, and if
 // the last ones go in the same round it is a draw. (The front, and losing it
 // when all three segments collapse, come in slice 3.)
@@ -39,7 +40,7 @@ import { pieces, nameOf, KINDS, segmentOf } from './layout.js'
 export const CONTRACT = 2 // the view and order's version, so old bots keep working
 export const CRATER = { radius: 40, depth: 9 } // metres: the blast reaches this far, and the crater it leaves
 export const MOVE = { speed: 250, margin: 50 } // metres a battery moves in a round; how far it keeps inside its sector
-export const FOG = { reveal: 200 } // metres either side of a shell's path that it clears
+export const FOG = { reveal: 200, impact: 600 } // metres either side of a shell's path that it clears; metres all round its impact
 
 const round2 = v => Math.round(v * 100) / 100
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
@@ -109,10 +110,11 @@ export function struck(match, impact) {
   return out
 }
 
-/** The other sides' structures within FOG.reveal of a shell's path over the ground (its track). */
-export function seenAlong(match, id, track) {
+/** The other sides' structures within FOG.reveal of a shell's path over the ground (its track), or FOG.impact of where it landed. */
+export function seenAlong(match, id, track, impact = null) {
   const out = [], r2 = FOG.reveal * FOG.reveal
   const near = (x, z) => {
+    if (impact && Math.hypot(x - impact.x, z - impact.z) <= FOG.impact) return true
     for (let i = 1; i < track.length; i++) {
       const ax = track[i - 1][0], az = track[i - 1][2], bx = track[i][0] - ax, bz = track[i][2] - az
       const len = bx * bx + bz * bz, u = len ? Math.max(0, Math.min(1, ((x - ax) * bx + (z - az) * bz) / len)) : 0
@@ -201,7 +203,7 @@ export function resolveRound(match, terrain, orders) {
   for (const f of shots) {
     const s = sideOf(match, f.side)
     f.seen = []
-    for (const x of seenAlong(match, f.side, f.track)) {
+    for (const x of seenAlong(match, f.side, f.track, f.impact)) {
       if (s.detected.some(d => d.side === x.side && d.id === x.id)) continue
       s.detected.push({ ...x, round, n: f.n })
       f.seen.push(x)

@@ -28,9 +28,10 @@ that centres the map) and the tactical screen over it.
   moving starts the bracket again; any shot has a slim lucky chance. The
   panel shows the crew's level, whether it moved, and how far the bracket has
   closed.
-- **Fog.** A shell clears the fog 200 m either side of its path (the mint
-  strip); the enemy structures under it are detected, drawn in red and given
-  a panel.
+- **Fog.** A shell clears the fog 200 m either side of its path and 600 m
+  all round where it lands (the mint strip and circle); the enemy structures
+  under them are detected, drawn in red and given a panel. The shell camera
+  sees through the fog: whatever of the enemy's layout it flies over shows.
 - **The round** resolves every shell in one simulation, with a large shell
   camera while yours flies; dismissing it opens the damage report: your
   shot, what it hit, what the fog showed, what you lost, where the battery
@@ -47,6 +48,7 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 - `?seed=` digits or any text; the same seed always gives the same map (kept in the address).
 - `?size=` the square map's width in metres, in whole tiles of 32 cells (default 10240, 10 km, 40 tiles; capped by the GPU's largest texture, 64 km on most).
 - `?cell=` metres between height samples (default 8).
+- `?reveal` shows the enemy's layout on the map (grey tags with a ?), to try things out without the hunt.
 - `?xp=` your crew's starting experience (0 green, 6 trained, 15 seasoned, 28 veteran, 45 elite), to try the levels.
 - `?debug` slice 0's readout (seed, frame rate, tiles, triangles, timings), and a tap drops a crater.
 

@@ -60,8 +60,16 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   const gun = own[0]
   const mapped = () => own.map(q => ({ ...q, ...toMap(q) }))
   function place(q, x, z) { q.x = x; q.z = z; q.mesh.position = at(x, z, KINDS[q.kind].h / 2); q.pin.move(x, z) }
-  // the enemy's, from the seed too, and hidden: never drawn
+  // the enemy's, from the seed too. Hidden from the map until detected, but
+  // there in the world: the shell camera, flying over them, shows them
   const theirs = seededLayout(seed, terrain, sectors[1])
+  const MAP = 0x0fffffff, HIDDEN = 0x10000000 // camera layers: the map's, and what only the shell camera sees
+  const reveal = new URLSearchParams(location.search).has('reveal') // ?reveal: show the enemy layout on the map too
+  const theirMeshes = Object.fromEntries(pieces().map(p => {
+    const c = fromMap(theirs[p.id]), k = KINDS[p.kind], b = box(c.x, c.z, k.w, k.d, k.h, enemyMat)
+    b.layerMask = HIDDEN; b.isPickable = false
+    return [`2:${p.id}`, b]
+  }))
   // the sector borders and the segments' edges, draped over the ground
   const drape = (pts, hex) => { CreateLines('border', { points: pts }, scene).color = Color3.FromHexString(hex) }
   const along = []
@@ -77,6 +85,10 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     list.push(p); return p
   }
   own.forEach(q => { q.pin = pin(q.x, q.z, `<span class="tag b">${q.tag}</span>`) })
+  if (reveal) { // a look behind the fog, for trying things out: the enemy layout on the map, tagged grey
+    camera.layerMask = MAP | HIDDEN
+    pieces().forEach(p => { const c = fromMap(theirs[p.id]); pin(c.x, c.z, `<span class="tag k">${nameOf(p).tag} ?</span>`) })
+  }
   for (const [name, z] of [['NORTH', s / 3], ['CENTRE', 0], ['SOUTH', -s / 3]]) pin(-half + 0.04 * s, z, `<span class="tag k sector">${name}</span>`)
   pin(-s / 3, 0.45 * s, '<span class="tag sector">YOUR SECTOR</span>')
   pin(0, 0.45 * s, '<span class="tag sector">NO MAN’S LAND</span>')
@@ -303,7 +315,8 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       const c = fromMap(d), k = KINDS[d.kind]
       let it = seenOnMap.get(keyOf(d))
       if (!it) {
-        it = { mesh: box(c.x, c.z, k.w, k.d, k.h, enemyMat), pin: pin(c.x, c.z, `<span class="tag r">${nameOf(d).tag}</span>`) }
+        it = { mesh: theirMeshes[keyOf(d)] || box(c.x, c.z, k.w, k.d, k.h, enemyMat), pin: pin(c.x, c.z, `<span class="tag r">${nameOf(d).tag}</span>`) }
+        it.mesh.layerMask = MAP
         seenOnMap.set(keyOf(d), it)
       }
       it.mesh.material = d.alive ? enemyMat : lostMat
@@ -334,7 +347,17 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     else camera.flyTo({ x: d.x - half, z: d.z - half, radius: Math.min(camera.radius, 0.3 * s) })
   })
   // a path's cleared strip, draped over the ground: FOG.reveal either side of where the shell flew
-  function clearAlong(track) {
+  function clearAlong(track, impact) {
+    if (impact) { // and the circle round its burst, FOG.impact all round
+      const c = fromMap(impact), rings = []
+      for (let r = 0; r <= FOG.impact; r += FOG.impact / 6) {
+        const ring = []
+        for (let a = 0; a <= 360; a += 10) ring.push(at(c.x + r * Math.sin(a * Math.PI / 180), c.z + r * Math.cos(a * Math.PI / 180), 5))
+        rings.push(ring)
+      }
+      const disc = CreateRibbon('burst', { pathArray: rings }, scene)
+      disc.material = fogMat; disc.isPickable = false
+    }
     const flat = [], STEP_M = 120
     let last = null
     for (const [x, , z] of track) if (!last || Math.hypot(x - last[0], z - last[1]) >= STEP_M) flat.push(last = [x - half, z - half])
@@ -354,6 +377,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   // ---------- the shell camera: large, only while shells fly ----------
   const shellCam = new FreeCamera('shell', at(0, 0, 400), scene)
   shellCam.minZ = 2; shellCam.maxZ = size * 4; shellCam.fov = 0.9
+  shellCam.layerMask = MAP | HIDDEN // it sees what the fog keeps off the map
   let camOn = false
   function placeShellView() {
     if (!camOn) return
@@ -502,10 +526,10 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       const by = shot.order.override ? 'your override' : `the crew, shot ${c.k} of its bracket${c.lucky ? ', a lucky one' : c.sure ? ', sure' : ''}${c.windRead ? '' : ', wind misread'}`
       const flew = `${Math.round(shot.seconds)} s in the air, wind ${result.wind.speed.toFixed(1)} m/s.`
       lines.push(li(String(shot.n).padStart(2, '0'), `Shot at ${fired.targetName.toLowerCase()}, ${settings(shot.aim)} (${by}): ${cap(told)} ${flew}`, record.hits.length ? 'hit' : ''))
-      clearAlong(shot.track)
+      clearAlong(shot.track, shot.impact)
       if (shot.seen.length) {
         const names = shot.seen.map(x => myView.detected.find(d => d.side === x.side && d.id === x.id)).map(d => enemyName(d).toLowerCase())
-        lines.push(li('◉', `Under shot ${shot.n}'s path the fog cleared: ${names.join(', ')}.`, 'seen'))
+        lines.push(li('◉', `Shot ${shot.n}'s path and burst cleared the fog: ${names.join(', ')}.`, 'seen'))
       }
       if (shot.impact) {
         const c = fromMap(shot.impact)

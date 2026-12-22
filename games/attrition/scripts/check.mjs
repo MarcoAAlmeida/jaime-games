@@ -154,7 +154,9 @@ assert.deepEqual(toOrder({ mode: 'shoot', target: { x: 1.234, z: 5 }, move: { x:
   const track = r.shots[0].track, far = FOG.reveal + 1
   for (const x of m.sides[1].structures) {
     const shown = seen.some(d => d.id === x.id), d = Math.min(...track.map(p => Math.hypot(p[0] - x.x, p[2] - x.z)))
-    if (d > far + 80) assert.ok(!shown, `and nothing far from its path (${x.id}, ${Math.round(d)} m away)`)
+    const burst = Math.hypot(r.shots[0].impact.x - x.x, r.shots[0].impact.z - x.z)
+    if (burst <= FOG.impact) assert.ok(shown, `the burst shows what is round it (${x.id}, ${Math.round(burst)} m from it)`)
+    else if (d > far + 80) assert.ok(!shown, `and nothing far from its path or burst (${x.id}, ${Math.round(d)} m away)`)
   }
   assert.ok(seen.every(d => d.side === 2 && d.round === 1 && d.n === 1), 'each sighting says when and by which shot')
   assert.ok(!JSON.stringify(viewFor(m, 2).detected).includes('barracks-centre'), 'and the enemy\'s view is its own')
