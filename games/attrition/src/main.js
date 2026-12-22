@@ -4,9 +4,11 @@
 //   ?seed=<digits or text>   the same seed always gives the same map
 //   ?size=<metres>           the square map's width (default 10240: 10 km, 40 tiles)
 //   ?cell=<metres>           the distance between height samples (default 8)
-//   ?play=sandbox            straight into the game, past the splash (SAME MAP and NEW MAP add it)
+//   ?play=sandbox|match      straight into the game, past the splash (SAME MAP and NEW MAP keep it)
+//   ?ai=easy|normal|hard     the AI's difficulty in a match (default normal)
 // The splash covers the map while it is made, then offers the tutorial
-// (src/tutorial.js), the sandbox, and (slice 3) a match.
+// (src/tutorial.js), the sandbox (the enemy holds its fire) and a match
+// against the built-in AI (src/ai.js) at a difficulty.
 // The map is made in a worker (src/worker.js) and drawn by src/ground.js.
 import { Engine } from '@babylonjs/core/Engines/engine.js'
 import { Scene } from '@babylonjs/core/scene.js'
@@ -44,7 +46,7 @@ const canvas = document.getElementById('map')
 const hud = document.getElementById('hud')
 const debug = params.has('debug')
 const splash = document.getElementById('splash')
-if (debug || params.get('play') === 'sandbox') splash.hidden = true
+if (debug || ['sandbox', 'match'].includes(params.get('play'))) splash.hidden = true
 autoFullscreen()
 const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, false)
 engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2))
@@ -82,10 +84,18 @@ worker.onmessage = ({ data: terrain }) => {
   hud.hidden = !debug // the readout stays only with ?debug, once the map is made
   // the splash's choices, now that there is a map to show
   const home = () => camera.flyTo({ x: 0, z: 0, radius: camera.limits.far * 0.55 })
-  tour = makeTutorial({ camera, scene, onDone: home })
+  const play = (mode, ai) => { // kept in the address, so SAME MAP and NEW MAP play the same way
+    const q = new URLSearchParams(location.search); q.set('play', mode)
+    if (ai) q.set('ai', ai); else q.delete('ai')
+    history.replaceState(null, '', `${location.pathname}?${q}`)
+    splash.hidden = true
+  }
+  tour = makeTutorial({ camera, scene, onDone: () => { play('sandbox'); home() } })
   document.getElementById('tutorialBtn').onclick = () => { splash.hidden = true; tour.start() }
-  document.getElementById('sandboxBtn').onclick = () => { splash.hidden = true }
-  for (const id of ['tutorialBtn', 'sandboxBtn']) document.getElementById(id).disabled = false
+  document.getElementById('sandboxBtn').onclick = () => play('sandbox')
+  document.getElementById('matchBtn').onclick = () => { document.getElementById('levels').hidden = false }
+  document.querySelectorAll('#levels [data-level]').forEach(b => { b.onclick = () => play('match', b.dataset.level) })
+  for (const id of ['tutorialBtn', 'sandboxBtn', 'matchBtn']) document.getElementById(id).disabled = false
   document.getElementById('splashNote').textContent = `Map ${seedText} · ${km} across`
   const ready = Math.round(performance.now() - started)
   const capped = size < Math.round(asked / step) * step ? ` (largest this GPU allows)` : ''

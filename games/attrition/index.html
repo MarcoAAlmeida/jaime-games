@@ -44,7 +44,7 @@
 
     <header id="status" class="ui">
       <div class="title">ATTRITION</div>
-      <div class="stats"><span>ROUND <span id="turnN">1</span></span><span class="o" id="phase">AIMING</span><span>⏱ <span id="clock">0:30</span></span><span id="wind" class="wind"><svg viewBox="-8 -8 16 16" width="15" height="15" aria-hidden="true"><path d="M0 -7 L5 4 L0 1.5 L-5 4 Z"/></svg><span id="windSpeed">–</span></span></div>
+      <div class="stats"><span id="vs" class="k"></span><span>ROUND <span id="turnN">1</span></span><span class="o" id="phase">AIMING</span><span>⏱ <span id="clock">0:30</span></span><span id="wind" class="wind"><svg viewBox="-8 -8 16 16" width="15" height="15" aria-hidden="true"><path d="M0 -7 L5 4 L0 1.5 L-5 4 Z"/></svg><span id="windSpeed">–</span></span></div>
     </header>
     <button id="centreBtn" class="ui" aria-label="Centre the map"><svg viewBox="-20 -20 40 40" width="40" height="40" aria-hidden="true"><circle r="18" class="dial"/><circle r="6" class="mark"/><path d="M0 -14 V-9 M0 14 V9 M-14 0 H-9 M14 0 H9" class="mark"/></svg></button>
 
@@ -104,7 +104,11 @@
         <div class="row">
           <button id="tutorialBtn" disabled>TUTORIAL</button>
           <button id="sandboxBtn" disabled>SANDBOX ▸</button>
-          <button id="matchBtn" disabled title="Comes with the front, in slice 3">MATCH · SOON</button>
+          <button id="matchBtn" disabled>MATCH ▸</button>
+        </div>
+        <div class="row" id="levels" hidden>
+          <span class="k">AGAINST THE AI:</span>
+          <button data-level="easy">EASY</button><button data-level="normal">NORMAL</button><button data-level="hard">HARD</button>
         </div>
         <p id="splashNote" class="k">Making the map…</p>
       </div>

@@ -1,7 +1,7 @@
 // The tactical screen: the map stays full screen, and a round runs
 //   setup:   before round 1, lay out your battery, barracks and fuel depots
 //   aim:     the battery panel is open, the round's timer runs: pick a target, SHOOT or SHOOT-AND-MOVE, override if you like
-//   locked:  your order is in; the stand-in opponent takes a moment
+//   locked:  your order is in; in a match the AI, in its worker, decides its own (in the sandbox the enemy holds fire)
 //   resolve: the panels close and every shell flies (fast playback), with a large shell camera
 //   report:  closing the shell camera, or its shell landing, opens the damage report; NEXT ROUND starts the next
 //   over:    a battery is destroyed or a whole front collapsed: you won, lost or drew; play the same map again or a new one
@@ -21,10 +21,11 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js'
 import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder.js'
 import { CreateGreasedLine } from '@babylonjs/core/Meshes/Builders/greasedLineBuilder.js'
 import { CreateRibbon } from '@babylonjs/core/Meshes/Builders/ribbonBuilder.js'
-import { heightAt, random } from './terrain.js'
+import { heightAt } from './terrain.js'
 import { aimAt, miss, windFor } from './ballistics.js'
 import { sectorsFor, seededLayout, pieces, nameOf, whyNot, segmentOf, KINDS } from './layout.js'
-import { makeMatch, viewFor, resolveRound, standIn, toOrder, moveFor, MOVE, FOG } from './controller.js'
+import { makeMatch, viewFor, resolveRound, toOrder, moveFor, MOVE, FOG } from './controller.js'
+import { DIFFICULTY } from './ai.js'
 import { outlook, levelFor } from './crew.js'
 import { makeFrontView } from './frontview.js'
 
@@ -36,7 +37,6 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 
 export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   const size = terrain.size, half = size / 2, s = size
-  const rnd = random(seed ^ 0x5eed)
   const groundY = (x, z) => heightAt(terrain, Math.min(size, Math.max(0, x + half)), Math.min(size, Math.max(0, z + half)))
   const at = (x, z, up = 0) => new Vector3(x, groundY(x, z) + up, z)
   const toMap = p => ({ x: p.x + half, z: p.z + half }), fromMap = p => ({ x: p.x - half, z: p.z - half })
@@ -120,10 +120,20 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   // ---------- the match: your side (1) and the stand-in opponent (2), made when you start ----------
   let match = null, myView = { wind: windFor(seed, 1) }
   const xpStart = Math.max(0, Number(new URLSearchParams(location.search).get('xp')) || 0)
+  // the opponent: in a match the built-in AI (src/ai.js) in a Web Worker, at ?ai= easy, normal or hard;
+  // in the sandbox the enemy battery holds its fire (the front still fights)
+  let ai = null, level = 'normal'
   function begin() {
+    const q = new URLSearchParams(location.search)
+    if (q.get('play') === 'match') {
+      level = DIFFICULTY[q.get('ai')] ? q.get('ai') : 'normal'
+      ai = new Worker(new URL('./aiworker.js', import.meta.url), { type: 'module' })
+      ai.postMessage({ level })
+    }
+    $('#vs').textContent = ai ? `VS AI · ${level.toUpperCase()}` : 'SANDBOX'
     match = makeMatch({ seed, size, sides: [
       { id: 1, sector: sectors[0], layout: Object.fromEntries(mapped().map(q => [q.id, { x: q.x, z: q.z }])), xp: xpStart },
-      { id: 2, sector: sectors[1], layout: theirs },
+      { id: 2, sector: sectors[1], layout: theirs, xp: ai ? DIFFICULTY[level].xp : 0 },
     ] })
     setPhase('aim')
   }
@@ -424,7 +434,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       showFront(myView.front)
       showWind(myView.wind); drawIntel(); drawPanel(); drawOwn()
     }
-    if (p === 'locked') { pill('ORDER IN · WAITING FOR THE OPPONENT'); openReport(false); drawOrderMarks(); setTimeout(() => setPhase('resolve'), 1200) }
+    if (p === 'locked') { pill(ai ? 'ORDER IN · THE ENEMY IS DECIDING' : 'ORDER IN'); openReport(false); drawOrderMarks(); askEnemy() }
     if (p === 'resolve') { pill(''); openReport(false); launch() }
     if (p === 'report') { pill(''); shellCamera(false); openReport(true); if (myView.outcome) showEnd() }
     if (p !== 'resolve') shots.forEach(x => { x.flying = false }) // the shell has landed: it is the last shot now
@@ -440,7 +450,21 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     $('#end').hidden = false
     $('#nextBtn').textContent = 'MATCH OVER ▸'
   }
-  const restart = seedText => { const q = new URLSearchParams(location.search); q.set('seed', seedText); q.set('play', 'sandbox'); location.search = q.toString() }
+  const restart = seedText => { const q = new URLSearchParams(location.search); q.set('seed', seedText); q.set('play', q.get('play') || 'sandbox'); location.search = q.toString() }
+  // the enemy's order for the round: the AI's answer, at least a moment after yours (or, if it never answers, its last order again)
+  let enemyOrder = null
+  function askEnemy() {
+    enemyOrder = null
+    const ask = turn, t0 = performance.now(), go = () => { if (phase === 'locked' && turn === ask) setPhase('resolve') }
+    if (!ai) return setTimeout(go, 700)
+    const late = setTimeout(go, 5000)
+    ai.onmessage = ({ data }) => {
+      if (data.ask !== ask) return
+      enemyOrder = data.order; clearTimeout(late)
+      setTimeout(go, Math.max(0, 900 - (performance.now() - t0)))
+    }
+    ai.postMessage({ view: viewFor(match, 2), ask })
+  }
   $('#lookBtn').onclick = () => { $('#end').hidden = true }
   $('#againBtn').onclick = () => restart(new URLSearchParams(location.search).get('seed'))
   $('#newBtn').onclick = () => restart(String(Math.floor(Math.random() * 1e6)))
@@ -492,7 +516,8 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     // …and turns the panel into its order; the stand-in answers from its own view
     fired = { ...order }
     before = myView.front
-    const orders = { 1: orderNow(), 2: standIn(viewFor(match, 2), rnd) }
+    const orders = { 1: orderNow() }
+    if (ai && enemyOrder) orders[2] = enemyOrder
     result = resolveRound(match, terrain, orders)
     landed = false
     const mineShot = result.shots.find(x => x.side === 1)
