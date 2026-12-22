@@ -158,6 +158,26 @@ What each technique would learn:
 
 A trained model then plays as a controller like any other: exported to ONNX and run in the Web Worker or the room, or served from outside as a bot.
 
+## Flight simulation and the source of truth
+
+Attrition does not need a physics engine. Physics engines solve contacts (rigid bodies colliding, stacking, joints); Attrition's moving things almost never touch each other. A shell, a drone or a missile is a point that flies under rules, and what matters are events: it reaches the ground, it comes within fuze range, an interceptor gets close, it runs out of fuel. That is a **flight simulation**, our own and small.
+
+- **Bodies and flight models.** Every moving thing is a body with a position and a velocity, and a flight model that says how it moves: ballistic (shells, with gravity and wind, drag later), splitting (MIRVs), gliding (glide bombs), waypoints with speed and turn limits (drones), thrust with a fuel budget and guidance (missiles), proportional navigation (interceptors). A new kind of weapon is a new flight model, a few dozen lines.
+- **One fixed-step integrator** moves every body, in fixed steps of simulated time (about 1/50 s). An environment gives it gravity, the wind and the ground (the heightmap); events report impacts, fuzes, intercepts and fuel running out. Intercept checks use a spatial grid, so they don't grow with the square of the number of bodies.
+- **A pure function.** `simulate(state, orders, until)` takes the match state (bodies, craters, wind, the random-number state) and returns the new state, the tracks and the events. No clock, no I/O: whoever runs it gets the same answer.
+- **The same function, several hosts.** In the browser (a Web Worker) for the sandbox, the tutorial and solo play; in Node for tests, bot-against-bot matches and training; in the match room for every multiplayer match. Node and Durable Objects both run V8.
+
+**The match room is the source of truth.** From slice 3 each match is a Durable Object (PartyServer, `rooms/`):
+
+1. **Aim.** Players and bots send orders; the room stores them. A Durable Object alarm ends the turn when the timer runs out.
+2. **Resolve.** The room runs the simulation once, from launch until everything has landed or expired: a few hundred bodies over a minute of flight is a few milliseconds.
+3. **Fog.** The room cuts the timeline per side and sends each player only what they may see. Clients replay the tracks at fast playback; they never decide a hit, so browsers need not agree on floating-point results.
+4. **Persist.** The new state goes to the room's storage, so a reconnecting phone, or a room waking from hibernation, picks up where the match was.
+
+**Why the fixed step matters: it can pause.** The state at any step can be saved and resumed with exactly the same result as if it never stopped. That is what an intercept phase needs (see "Later"): the room simulates until a defender's radar detects an incoming body, saves that step, gives the defender a short window to commit interceptors, then resumes.
+
+**Physics engines keep a cosmetic role.** Havok, on the client only, makes buildings collapse and debris fly; it never decides anything. If gameplay ever needs real contacts (ricochets, vehicles pushing each other), the server would take Rapier, whose cross-platform deterministic build suits a server that decides. Nothing planned needs it.
+
 ## Later: shell camera, drones, missiles
 
 Each addition either buys information or spends it, which keeps fog of war at the centre.
@@ -172,9 +192,12 @@ Each addition either buys information or spends it, which keeps fog of war at th
 | Moving guns (shoot and scoot) | Relocate a gun a short way after firing | Costs a turn, during which the gun can’t fire |
 | Supply and attrition | Each side has limited shells and builds more each turn | Turns long matches into an economy, the attrition war of the theme |
 | Ammunition types | Each shell behaves differently: napalm that runs downhill and pools (faked, no liquid simulation), multiple re-entry vehicles that split over the target, gliding bombs | Far in the future; each type needs its own counter and its own cost |
+| Intercept phase | When a defender's radar detects certain kinds of incoming projectiles, the resolution pauses and the defender gets a short window to fire interceptors at them; then it resumes (the fixed step makes the pause exact) | High cost, tied to the tech tree; only some projectiles can be intercepted |
 | Research (tech tree) | Spends resources to unlock enhancements, such as seeing the full flight track of enemy shells | Uses resources the front also needs; far in the future, after the slices in the plan |
 
-All but research and ammunition types are in the plan below, as slice 5 (the shell camera) and the later slices.
+**Story.** The tutorial may grow into a storyline, with characters on each side. Attrition is only beginning; that waits until the game itself is playable.
+
+All but research, ammunition types and the intercept phase are in the plan below, as slice 5 (the shell camera) and the later slices.
 
 ## Similar games
 
@@ -215,6 +238,7 @@ From small to big, one slice at a time. Each slice ends with something you can p
 | --- | --- | --- |
 | 0 · Desert sandbox | A seeded desert heightmap (dunes, ridges, a dry riverbed), low-poly and flat-shaded, seen from above; pan and pinch-zoom; tap to drop a crater | Panning feels good on a phone; the same seed gives the same map; the largest smooth map size is measured |
 | 1 · One gun, solo | Place a gun; azimuth, elevation and charge; ballistics with wind, in a shared module with no Babylon; live shell track played back fast; craters; numbered impacts on the tactical map; the view and order of a controller, which the screen already uses | Walking three shots onto a marked spot feels good |
+| 1b · Playable | A splash screen (the title, then Tutorial or Sandbox; Match once slice 2 exists). A first tutorial that teaches only the map: pan, pinch, turn, tilt, the compass, the preset views; each step waits until you've done it. It runs in the browser. The full tutorial (aim, fire, read the report, walk shots in) waits until the turn cycle settles over the next slices | Someone who has never seen Attrition finds their way around the map without help |
 | 2 · Hidden layout, solo | Lay out your gun and buildings Battleship-style; a hidden enemy layout to find; hit or miss in a first Battle Damage Report; out when the gun or all buildings are destroyed; the first built-in AI controller (bracketing, in a Web Worker) fires back; the rules run headless in Node | A whole match against the computer is worth finishing |
 | 3 · Two players | The match room: two seats, simultaneous turns, shots computed on the server, each side sees only its own layout; the server builds every controller's view | A full match between two people, on two phones |
 | 4 · AI and more seats | Built-in AI controllers in the room, one per difficulty; outside bots over WebSocket; up to 6 sides; match logs; the step interface for training | A match against AI is a fair fight at each difficulty, and a bot written outside the repo can play a match |
