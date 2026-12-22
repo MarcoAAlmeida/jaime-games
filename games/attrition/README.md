@@ -10,7 +10,7 @@ shows the seed, the frame rate, the map size, the tiles and triangles drawn,
 and how long the map took to make.
 
 - `?seed=` digits or any text; the same seed always gives the same map (kept in the address).
-- `?size=` the map's width in metres, in whole tiles of 32 cells (default 8192, 8 km; capped by the GPU's largest texture, 64 km on most).
+- `?size=` the square map's width in metres, in whole tiles of 32 cells (default 10240, 10 km, 40 tiles; capped by the GPU's largest texture, 64 km on most).
 - `?cell=` metres between height samples (default 8).
 
 | File | What |

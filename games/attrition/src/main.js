@@ -2,7 +2,7 @@
 // pan, zoom, and tap to drop a crater. The corner shows the seed and the
 // frame rate, to measure the largest map a phone pans smoothly.
 //   ?seed=<digits or text>   the same seed always gives the same map
-//   ?size=<metres>           the map's width (default 8192: 8 km, measured smooth on a phone)
+//   ?size=<metres>           the square map's width (default 10240: 10 km, 40 tiles)
 //   ?cell=<metres>           the distance between height samples (default 8)
 // The map is made in a worker (src/worker.js) and drawn by src/ground.js.
 import { Engine } from '@babylonjs/core/Engines/engine.js'
@@ -35,7 +35,7 @@ engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2))
 // than the GPU's largest texture.
 const step = cell * TILE // the map grows by whole tiles
 const most = Math.floor((engine.getCaps().maxTextureSize - 1) / TILE) * step
-const asked = Number(params.get('size')) || 8192
+const asked = Number(params.get('size')) || 10240
 const size = Math.min(most, Math.max(step, Math.round(asked / step) * step))
 
 const scene = new Scene(engine)

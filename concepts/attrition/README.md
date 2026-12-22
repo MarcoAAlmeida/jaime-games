@@ -78,11 +78,11 @@ Water and steep slopes can’t be built on.
 
 So the ground was rebuilt in three steps: the heights live on the GPU as a texture (about 6 bytes per sample), one small grid is drawn as tiles that get coarser away from the camera (a quadtree, 10k to 250k triangles whatever the map's size), and the map is made in a Web Worker. On a laptop (headless Chromium) the JavaScript memory is now 31 MB for 8 km, 126 MB for 32 km and 425 MB for 64 km, the largest an 8192-pixel texture holds at 8 m. Making the map is the new limit: 0.4 s for 8 km, 6 s for 32 km, 24 s for 64 km on the laptop, more on a phone. On Marco's phone both 32 km and 64 km took a while to make, then panned smoothly.
 
-**Map size: about 10 km at most.** The phone can draw far more, so the limit is a game choice, not a technical one: at this scale (8 m between height samples) Marco's guess is that a map should not exceed about 10 km. The default stays 8 km.
+**Map size: about 10 km at most.** The phone can draw far more, so the limit is a game choice, not a technical one: at this scale (8 m between height samples) Marco's guess is that a map should not exceed about 10 km. Maps are square, and the default is 10 km (10240 m, 40 tiles of 256 m).
 
 **Stack**
 
-- **Babylon.js** for rendering, built as a static Vite game in `games/<id>/` like Tia’s Atelier, importing only the modules it uses from `@babylonjs/core`. Terrain is a flat-shaded mesh in chunks, so a crater rebuilds only the chunk it touches; props are thin instances, so thousands cost little. The camera looks down from above, with its tilt and zoom held within limits.
+- **Babylon.js** for rendering, built as a static Vite game in `games/<id>/` like Tia’s Atelier, importing only the modules it uses from `@babylonjs/core`. Terrain is a GPU heightmap drawn as quadtree tiles, so a crater uploads only the patch it touches; props are thin instances, so thousands cost little. The camera looks down from above, with its tilt and zoom held within limits.
 - **Havok** (`@babylonjs/havok`, free with Babylon.js) only for how things look when they break: a building collapsing, debris, a toppling mast. It never decides a hit.
 - **The interface in HTML** over the canvas: the aiming controls, wind, the Battle Damage Report.
 - **Our own ballistics**, not a physics engine: a fixed-step integration of gravity and wind (drag later), plus a ray-march against the heightmap to find the impact. It is a few dozen lines, and the same code runs in the browser and on the server.
