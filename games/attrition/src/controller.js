@@ -14,6 +14,8 @@
 //                 impact: { x, z } | null, seconds, result, hits }],
 //     incoming: [{ round, impact: { x, z }, lost: [names] }], // under fog, only craters, and what you lost
 //     detected: [{ side, id, kind, segment, name, x, z, alive, round, n }], // what your shells' paths have shown you
+//     front: { emplacements: [{ id, side, x, z, segment, hp }],      // the front line: both sides see all of it
+//              segments: [{ segment, mine, theirs, state, theirState }] }, // state: holding | collapsing | collapsed
 //     outcome: null | { result: 'won' | 'lost' | 'draw', round, reason },
 //   }
 //   order = { mode: 'shoot' | 'shoot-and-move', target: { x, z } | null, move: { x, z } | null,
@@ -28,16 +30,18 @@
 // structures only once a shell of yours has flown over them; each shell
 // clears the fog FOG.reveal metres either side of its path, and FOG.impact
 // metres all round where it lands (the spotters see the burst). A side whose
-// battery is destroyed is out; the last side with a battery wins, and if
-// the last ones go in the same round it is a draw. (The front, and losing it
-// when all three segments collapse, come in slice 3.)
+// the front fights by itself (src/front.js), decided in the same resolve.
+// A side is out when its battery is destroyed or all three of its segments
+// have collapsed; the last side in wins, and if the last ones go out in the
+// same round it is a draw.
 import { windFor, shell, playbackFor } from './ballistics.js'
 import { simulate } from './sim.js'
 import { crater, random } from './terrain.js'
 import { crewAim } from './crew.js'
 import { pieces, nameOf, KINDS, segmentOf } from './layout.js'
+import { makeFront, frontView, emplacementsStruck, frontFire, applyFire, frontRound, frontLost } from './front.js'
 
-export const CONTRACT = 2 // the view and order's version, so old bots keep working
+export const CONTRACT = 3 // the view and order's version, so old bots keep working (3: the front)
 export const CRATER = { radius: 40, depth: 9 } // metres: the blast reaches this far, and the crater it leaves
 export const MOVE = { speed: 250, margin: 50 } // metres a battery moves in a round; how far it keeps inside its sector
 export const FOG = { reveal: 200, impact: 600 } // metres either side of a shell's path that it clears; metres all round its impact
@@ -61,7 +65,7 @@ export function toOrder(o = {}) {
 
 /** A new match. `sides`: [{ id, sector, layout: { [piece id]: { x, z } } (layout.js), xp }]. */
 export function makeMatch({ seed, size, sides }) {
-  return {
+  const match = {
     seed, size, round: 1, craters: [], outcome: null,
     sides: sides.map(s => ({
       id: s.id, sector: s.sector,
@@ -70,6 +74,8 @@ export function makeMatch({ seed, size, sides }) {
       shots: [], incoming: [], detected: [], lastOrder: null,
     })),
   }
+  makeFront(match)
+  return match
 }
 
 const batteryOf = s => s.structures[0]
@@ -94,11 +100,12 @@ export function viewFor(match, id, timeLeftMs = 0) {
       const x = sideOf(match, d.side).structures.find(q => q.id === d.id)
       return { side: d.side, id: x.id, kind: x.kind, segment: x.segment ?? null, name: x.name, x: x.x, z: x.z, alive: x.alive, round: d.round, n: d.n }
     }),
+    front: frontView(match, id),
     outcome: outcomeFor(match, id),
   })
 }
 
-/** The structures (any side's) the blast at `impact` reaches: its footprint within the crater's radius. */
+/** The structures and emplacements (any side's) the blast at `impact` reaches: its footprint within the crater's radius. */
 export function struck(match, impact) {
   const out = []
   for (const s of match.sides) for (const x of s.structures) {
@@ -107,6 +114,7 @@ export function struck(match, impact) {
     const dx = Math.max(0, Math.abs(impact.x - x.x) - k.w / 2), dz = Math.max(0, Math.abs(impact.z - x.z) - k.d / 2)
     if (Math.hypot(dx, dz) <= CRATER.radius) out.push({ side: s.id, id: x.id, kind: x.kind, name: x.name })
   }
+  for (const e of emplacementsStruck(match, impact, CRATER.radius)) out.push({ side: e.side, id: e.id, kind: 'emplacement', name: 'Emplacement' })
   return out
 }
 
@@ -176,7 +184,8 @@ export function gunnery(match, id, order, terrain, wind) {
  * batteries reach their new places. The order the sides are listed in
  * doesn't matter.
  * Returns { round, wind, shots: [{ side, n, order, aim, crew, track, impact, seconds, playback, hits, seen }],
- *           dug: [sample ranges], moves: { [side id]: { from, to, moved, blocked } }, outcome }.
+ *           dug: [sample ranges], moves: { [side id]: { from, to, moved, blocked } },
+ *           front: { shots: [{ from, to, fromAt, at, hit }], placed: [emplacement], collapsed: [{ side, segment }] }, outcome }.
  */
 export function resolveRound(match, terrain, orders) {
   const round = match.round, wind = windFor(match.seed, round)
@@ -209,9 +218,15 @@ export function resolveRound(match, terrain, orders) {
       f.seen.push(x)
     }
   }
-  // the damage, judged before any crater changes the ground or any battery moves
+  // the damage, judged before any crater changes the ground or any battery moves: the shells' and
+  // the front's together, every emplacement that stood at the start of the round firing
+  const front = { shots: frontFire(match) }
   for (const f of shots) f.hits = f.impact ? struck(match, f.impact) : []
-  for (const f of shots) for (const h of f.hits) sideOf(match, h.side).structures.find(x => x.id === h.id).alive = false
+  for (const f of shots) for (const h of f.hits) {
+    if (h.kind === 'emplacement') match.front.emplacements.find(e => e.id === h.id).hp = 0
+    else sideOf(match, h.side).structures.find(x => x.id === h.id).alive = false
+  }
+  applyFire(match, front.shots)
   const dug = []
   for (const f of shots) {
     const s = sideOf(match, f.side), impact = f.impact && { x: f.impact.x, z: f.impact.z }
@@ -235,23 +250,29 @@ export function resolveRound(match, terrain, orders) {
       s.crew.moved = m.moved > 0.5
     } else s.crew.moved = false
   }
-  // the match is over once one side or none has a battery left
+  // the front's round ends: replacements, and segments that collapse
+  Object.assign(front, frontRound(match))
+  // the match is over once one side or none is still in: a battery standing, and a segment not collapsed
   if (!match.outcome) {
-    const standing = match.sides.filter(s => batteryOf(s).alive)
-    if (standing.length <= 1) match.outcome = { winner: standing[0]?.id ?? null, round }
+    const why = s => !batteryOf(s).alive ? 'battery' : frontLost(match, s.id) ? 'front' : null
+    const out = Object.fromEntries(match.sides.map(s => [s.id, why(s)]))
+    const standing = match.sides.filter(s => !out[s.id])
+    if (standing.length <= 1) match.outcome = { winner: standing[0]?.id ?? null, round, why: out }
   }
   match.round++
-  return { round, wind, shots, dug, moves, outcome: match.outcome }
+  return { round, wind, shots, dug, moves, front, outcome: match.outcome }
 }
 
 /** How the match ended for side `id`, or null while it goes on. */
 export function outcomeFor(match, id) {
   const o = match.outcome
   if (!o) return null
-  if (o.winner === null) return { result: 'draw', round: o.round, reason: 'both batteries were destroyed in the same round' }
+  const said = { battery: ['your battery is destroyed', 'the enemy battery is destroyed'], front: ['your whole front has collapsed', 'the enemy\'s whole front has collapsed'] }
+  if (o.winner === null) return { result: 'draw', round: o.round, reason: 'both sides went out in the same round' }
+  const loser = Object.keys(o.why).find(k => o.why[k])
   return o.winner === id
-    ? { result: 'won', round: o.round, reason: 'the enemy battery is destroyed' }
-    : { result: 'lost', round: o.round, reason: 'your battery is destroyed' }
+    ? { result: 'won', round: o.round, reason: said[o.why[loser]][1] }
+    : { result: 'lost', round: o.round, reason: said[o.why[id]][0] }
 }
 
 /**
