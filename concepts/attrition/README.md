@@ -27,7 +27,7 @@ It keeps the genre’s mechanics, not any one game’s name, art or look.
 
 **Everything in Attrition is invented.** The nations, people, symbols and events are fiction, not based on real events, people or facts, and any resemblance is coincidental. The game says so on its splash screen.
 
-There are always two nations. Three theaters are planned: **desert**, snow and jungle. Only the desert is being made.
+There are always two nations, and each theater has its own pair. Three theaters are planned: **desert**, snow and jungle. Only the desert is being made.
 
 ### The desert theater
 
@@ -59,7 +59,7 @@ Each side has the same roles, so the dialog system can treat them alike. The nam
 
 The first three are needed first. The quartermaster and barracks sergeant explain their structures in the dialog system. The commanders wait for the story.
 
-**Art.** Flat vector portraits, big readable faces, in the spirit of stock "soldier avatar" sets but our own. Reference images are references only: never traced or used to train. Each character gets a master portrait and a set of expressions (neutral, talking, pleased, alarmed, grim). They are generated in boterie (`studio/characters/attrition/plan.md` there). Flags and emblems are drawn by hand as SVG, since image models garble symbols.
+**Art.** Flat vector portraits, big readable faces, in the spirit of stock "soldier avatar" sets but our own. Reference images are references only: never traced or used to train. Each character gets a master portrait and a set of expressions (neutral, talking, pleased, alarmed, grim). They are generated in boterie (`studio/characters/attrition/plan.md` there) and served from the media bucket at `/media/attrition/<version>/portraits/<theater>/<side>/<role>/<expression>.webp`. Flags and emblems are drawn by hand as SVG, since image models garble symbols.
 
 ### Dialog
 
