@@ -8,7 +8,9 @@
 //   (tilt stays within limits; turning is free)
 // While a gesture lasts, `camera.onGesture` (if set) hears what it was read
 // as and where the fingers are, for the on-screen feedback; null at the end.
-// `camera.faceNorth()` turns the map back to north-up.
+// `camera.faceNorth()` turns the map back to north-up; `camera.flyTo(view)`
+// flies to a preset view (the screen's Map, Oblique, sectors), and any gesture
+// takes over again at once.
 //   a short tap or click without moving: `onTap` with the ground point
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera.js'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js'
@@ -26,7 +28,7 @@ const PAN_SPEED = 1.5 // the map moves this many times as far as the finger (Mar
 
 export function makeCamera(scene, canvas, t, onTap) {
   const half = t.size / 2
-  const near = 60, far = Math.max(400, t.size * 1.05)
+  const near = 60, far = Math.max(400, t.size * 1.3) // far enough to see the whole map on a landscape screen
   const camera = new ArcRotateCamera('camera', -Math.PI / 2, 0.5, far * 0.55, new Vector3(0, 0, 0), scene)
   camera.minZ = 1
   camera.maxZ = far * 4
@@ -173,7 +175,43 @@ export function makeCamera(scene, canvas, t, onTap) {
     requestAnimationFrame(step)
   }
 
+  /** The tilt the camera takes by itself at radius r, before the player tilts. */
+  const baseTilt = (r) => {
+    const zoom = (Math.log(r) - Math.log(near)) / (Math.log(far) - Math.log(near))
+    return TILT_NEAR + (TILT_FAR - TILT_NEAR) * zoom
+  }
+  let flight = null // the preset being flown to; any gesture ends it
+
+  /** Flies to a preset view, north up: { x, z } the ground point to centre (world metres),
+   *  radius the distance from it (clamped to the zoom limits), tilt in radians from straight
+   *  down (omitted: the tilt that radius takes by itself). Gestures take over at once. */
+  camera.flyTo = ({ x = camera.target.x, z = camera.target.z, radius = camera.radius, tilt = null, ms = 700 }) => {
+    const from = { x: camera.target.x, z: camera.target.z, r: camera.radius, off: tiltOffset, a: camera.alpha }
+    let toA = -Math.PI / 2
+    while (toA - from.a > Math.PI) toA -= 2 * Math.PI
+    while (from.a - toA > Math.PI) toA += 2 * Math.PI
+    const r = Math.min(far, Math.max(near, radius))
+    const off = tilt === null ? 0 : tilt - baseTilt(r)
+    const t0 = performance.now(), me = {}
+    flight = me
+    const step = () => {
+      if (flight !== me) return
+      const k = Math.min(1, (performance.now() - t0) / ms), e = 1 - (1 - k) ** 3
+      camera.target.x = from.x + (x - from.x) * e
+      camera.target.z = from.z + (z - from.z) * e
+      camera.radius = Math.exp(Math.log(from.r) + (Math.log(r) - Math.log(from.r)) * e)
+      tiltOffset = from.off + (off - from.off) * e
+      camera.alpha = from.a + (toA - from.a) * e
+      settle()
+      if (k < 1) requestAnimationFrame(step)
+      else flight = null
+    }
+    requestAnimationFrame(step)
+  }
+  camera.limits = { near, far }
+
   canvas.addEventListener('pointerdown', (e) => {
+    flight = null
     try { canvas.setPointerCapture(e.pointerId) } catch { } // not every pointer can be captured
     const p = local(e)
     down.set(e.pointerId, p)
@@ -239,6 +277,7 @@ export function makeCamera(scene, canvas, t, onTap) {
   canvas.addEventListener('contextmenu', e => e.preventDefault())
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault()
+    flight = null
     const p = local(e)
     zoomAt(Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), p.x, p.y)
     camera.onGesture?.({ fingers: [], label: 'zoom' })
