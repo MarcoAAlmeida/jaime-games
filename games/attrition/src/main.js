@@ -51,7 +51,7 @@ const asked = Number(params.get('size')) || 10240
 const size = Math.min(most, Math.max(step, Math.round(asked / step) * step))
 
 const scene = new Scene(engine)
-scene.clearColor = new Color4(0.086, 0.067, 0.059, 1)
+scene.clearColor = new Color4(0.91, 0.82, 0.65, 1) // the desert haze, the same as the far fog
 scene.skipPointerMovePicking = true
 
 const km = size >= 10000 ? `${(size / 1000).toFixed(1)} km` : `${size} m`

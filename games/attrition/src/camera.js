@@ -44,8 +44,13 @@ export function makeCamera(scene, canvas, t, onTap) {
     const tilt = TILT_NEAR + (TILT_FAR - TILT_NEAR) * zoom + tiltOffset
     camera.beta = Math.min(TILT_MAX, Math.max(TILT_MIN, tilt))
     tiltOffset = camera.beta - (tilt - tiltOffset) // so tilting past a limit doesn't store up
-    camera.target.x = Math.min(half, Math.max(-half, camera.target.x))
-    camera.target.z = Math.min(half, Math.max(-half, camera.target.z))
+    // The centre stays on the map, and far enough in that the view, turned any way,
+    // stays on the map plus its one map width of mirrored desert: never a void.
+    const hv = camera.radius * Math.tan(camera.fov / 2), aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight)
+    const reach = Math.hypot(hv, hv * aspect) // the view's half-diagonal on the ground, from above
+    const room = Math.max(0, Math.min(half, 3 * half - reach))
+    camera.target.x = Math.min(room, Math.max(-room, camera.target.x))
+    camera.target.z = Math.min(room, Math.max(-room, camera.target.z))
     camera.target.y = ground(camera.target.x, camera.target.z)
   }
   settle()

@@ -18,18 +18,20 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--orange); ou
 .k { color: var(--mute); } .o { color: var(--orange); } .m { color: var(--mint); } .d { color: var(--danger); } .b { color: var(--denim); }
 
 /* top-left: what turn it is and what is happening */
-#status { top: var(--t); left: var(--l); display: flex; align-items: stretch; --aug-br: 16px; }
-#status .title { padding: 6px 16px; background: var(--orange); color: #1d1410; font: 700 17px var(--hud); letter-spacing: .18em; display: flex; align-items: center; }
+/* the top band: always there, see-through over the map */
+#status { top: 0; left: 0; right: 0; height: calc(var(--t) + 42px); padding: var(--t) var(--r) 0 var(--l); display: flex; align-items: stretch;
+  background: #16110fa6; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); border-bottom: 1px solid #feb16866; }
+#status .title { margin-bottom: 8px; padding: 0 16px; background: var(--orange); color: #1d1410; font: 700 17px var(--hud); letter-spacing: .18em; display: flex; align-items: center; }
 #status .stats { display: flex; gap: 16px; padding: 6px 22px 6px 14px; font: 600 13px var(--mono); align-items: center; white-space: nowrap; }
 
 /* top-centre: preset views */
-#views { top: calc(var(--t) + 46px); left: 50%; transform: translateX(-50%); display: flex; padding: 3px;
+#views { top: calc(var(--t) + 54px); left: 50%; transform: translateX(-50%); display: flex; padding: 3px;
   --aug-tl: 10px; --aug-tr: 10px; --aug-bl: 10px; --aug-br: 10px; }
 #views button { padding: 6px 14px; font: 600 13px var(--hud); color: var(--mute); white-space: nowrap; }
 #views button[aria-pressed=true] { color: #1d1410; background: var(--orange); }
 
 /* slice 0's compass, top-right */
-#compass { z-index: 2; top: var(--t) !important; right: var(--r) !important; }
+#compass { z-index: 3; top: max(2px, calc(var(--t) - 4px)) !important; right: var(--r) !important; }
 
 /* bottom-left: the aiming dock, open only while aiming */
 #fire { left: var(--l); bottom: var(--b); width: 520px; padding: 12px 14px 12px 16px; display: grid;
@@ -53,7 +55,7 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 24px; border: 0; bord
 #aimBtn { left: var(--l); bottom: var(--b); padding: 10px 18px; font: 700 13px var(--hud); letter-spacing: .12em; color: var(--orange); --aug-tl: 10px; --aug-br: 10px; }
 
 /* right: the damage report, open in the report phase or on demand */
-#report { top: calc(var(--t) + 54px); right: var(--r); width: 282px; max-height: calc(100% - var(--t) - var(--b) - 54px); overflow: auto;
+#report { top: calc(var(--t) + 56px); right: var(--r); width: 282px; max-height: calc(100% - var(--t) - var(--b) - 54px); overflow: auto;
   padding: 12px 14px; --aug-tl: 18px; transition: transform .3s; z-index: 3; }
 #report.closed { transform: translateX(calc(100% + 30px)); }
 #report .band { display: flex; justify-content: space-between; font: 700 12px var(--mono); letter-spacing: .14em; color: var(--orange); margin-bottom: 8px; cursor: pointer; }
@@ -67,7 +69,7 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 24px; border: 0; bord
 #sector li { display: flex; flex-direction: column; padding: 5px 8px; background: #0d0a09aa; font-size: 12px; line-height: 1.2; }
 #sector li span:last-child { font: 600 11px var(--mono); }
 #nextBtn { display: block; margin-top: 14px; width: 100%; height: 46px; background: var(--orange); color: #1d1410; font: 700 15px var(--hud); letter-spacing: .14em; --aug-tl: 10px; --aug-br: 10px; }
-#reportBtn { top: var(--t); right: calc(var(--r) + 56px); padding: 8px 14px; font: 700 12px var(--mono); letter-spacing: .1em; --aug-tl: 10px; --aug-br: 10px; }
+#reportBtn { top: calc(var(--t) - 2px); z-index: 3; right: calc(var(--r) + 56px); padding: 6px 14px; padding: 8px 14px; font: 700 12px var(--mono); letter-spacing: .1em; --aug-tl: 10px; --aug-br: 10px; }
 
 /* bottom-right: the shell camera, a second Babylon camera drawn into the hole in this frame */
 #shell { right: var(--r); bottom: var(--b); width: 340px; --aug-tl: 22px; --aug-border-all: 1px; --aug-border-bg: #feb16899; --aug-l: 6px; --aug-l-extend1: 24px; }
@@ -76,7 +78,7 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 24px; border: 0; bord
 #shellView { height: 186px; }
 
 /* centre: a short note on what happens now */
-#pill { top: calc(var(--t) + 98px); left: 50%; transform: translateX(-50%); padding: 9px 20px; font: 700 12px var(--mono); letter-spacing: .12em; color: var(--orange); white-space: nowrap; --aug-tl: 10px; --aug-br: 10px; }
+#pill { top: calc(var(--t) + 104px); left: 50%; transform: translateX(-50%); padding: 9px 20px; font: 700 12px var(--mono); letter-spacing: .12em; color: var(--orange); white-space: nowrap; --aug-tl: 10px; --aug-br: 10px; }
 
 /* labels pinned to the ground */
 #pins { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
@@ -90,7 +92,8 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 24px; border: 0; bord
 
 /* hand-held: smaller, and the views move to the bottom-right column */
 @media (max-height: 520px) {
-  #status .title { font-size: 13px; padding: 4px 10px; }
+  #status { height: calc(var(--t) + 34px); }
+  #status .title { font-size: 13px; padding: 0 10px; margin-bottom: 6px; }
   #status .stats { gap: 10px; font-size: 11px; padding: 4px 14px 4px 10px; }
   #views { top: auto; bottom: var(--b); left: auto; right: var(--r); transform: none; flex-direction: column; }
   #views button { padding: 5px 10px; font-size: 12px; }
@@ -99,11 +102,11 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 24px; border: 0; bord
   #note { display: none; }
   #fireBtn { height: 54px; font-size: 14px; }
   #fire .band { font-size: 10px; }
-  #report { width: 250px; top: calc(var(--t) + 50px); max-height: calc(100% - var(--t) - var(--b) - 50px); }
+  #report { width: 250px; top: calc(var(--t) + 42px); max-height: calc(100% - var(--t) - var(--b) - 50px); }
   #shell { right: calc(var(--r) + 116px); width: 240px; }
   #shellView { height: 110px; }
   #shell .band { font-size: 10px; padding: 5px 8px 5px 18px; }
-  #pill { top: calc(var(--t) + 40px); font-size: 10px; padding: 6px 12px; }
+  #pill { top: calc(var(--t) + 44px); font-size: 10px; padding: 6px 12px; }
 }
 
 /* held upright: ask for landscape */

@@ -42,7 +42,9 @@ uniform sampler2D marks;
 uniform vec4 map; // cell, last sample index, half the map's width, cells per tile
 varying vec3 vPos;
 flat varying vec4 vInfo; // height, riverbed, scorch, a little random per corner
-ivec2 sampleAt(vec2 xz) { return ivec2(clamp(floor(xz / map.x + 0.5), vec2(0.0), vec2(map.y))); }
+// past the map's edge the desert goes on as a mirror of the map, so the view never ends in a void
+vec2 mirror(vec2 xz) { float s = 2.0 * map.z; vec2 m = mod(xz, 2.0 * s); return mix(m, 2.0 * s - m, step(s, m)); }
+ivec2 sampleAt(vec2 xz) { return ivec2(clamp(floor(mirror(xz) / map.x + 0.5), vec2(0.0), vec2(map.y))); }
 float heightAt(vec2 xz) { return texelFetch(heights, sampleAt(xz), 0).r; }
 void main(void) {
   float step = world0.x;
@@ -55,7 +57,8 @@ void main(void) {
   bool oddX = mod(g.x, 2.0) > 0.5, oddZ = mod(g.y, 2.0) > 0.5;
   if ((g.y < 0.5 && world1.x > 0.5 || g.y > map.w - 0.5 && world1.y > 0.5) && oddX) h = 0.5 * (heightAt(xz - along) + heightAt(xz + along));
   if ((g.x < 0.5 && world1.z > 0.5 || g.x > map.w - 0.5 && world1.w > 0.5) && oddZ) h = 0.5 * (heightAt(xz - across) + heightAt(xz + across));
-  vec2 m = texelFetch(marks, s, 0).rg;
+  bool inside = all(greaterThanEqual(xz, vec2(0.0))) && all(lessThanEqual(xz, vec2(2.0 * map.z)));
+  vec2 m = inside ? texelFetch(marks, s, 0).rg : vec2(0.0); // craters and riverbed only on the map itself
   vInfo = vec4(h, m.x, m.y, fract(sin(dot(vec2(s), vec2(12.9898, 78.233))) * 43758.5453));
   vPos = vec3(xz.x - map.z, h, xz.y - map.z);
   gl_Position = viewProjection * vec4(vPos, 1.0);
@@ -73,7 +76,6 @@ const vec3 ROCK = vec3(0.62, 0.45, 0.31), DARKROCK = vec3(0.5, 0.36, 0.26), SCRU
 const vec3 CLAY = vec3(0.79, 0.7, 0.58), SOOT = vec3(0.2, 0.15, 0.12), HAZE = vec3(0.91, 0.82, 0.65);
 const vec3 SUN = normalize(vec3(0.85, 0.55, -0.4)); // toward the sun: low, so slopes read
 void main(void) {
-  if (abs(vPos.x) > map.z || abs(vPos.z) > map.z) discard; // tiles may reach past the map's edge
   vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos)));
   if (n.y < 0.0) n = -n;
   float h = vInfo.x, bed = vInfo.y, burn = vInfo.z, jitter = vInfo.w;
@@ -87,6 +89,7 @@ void main(void) {
   vec3 sky = mix(vec3(0.45, 0.33, 0.25), vec3(1.0, 0.96, 0.88), 0.5 + 0.5 * n.y) * 0.38;
   vec3 sun = vec3(1.0, 0.93, 0.8) * 1.05 * max(dot(n, SUN), 0.0);
   vec3 lit = c * (sky + sun);
+  if (abs(vPos.x) > map.z || abs(vPos.z) > map.z) lit = mix(lit, vec3(dot(lit, vec3(0.33))), 0.35) * 0.6; // beyond the map: dimmed
   float f = clamp((distance(eye, vPos) - fog.x) / (fog.y - fog.x), 0.0, 1.0);
   gl_FragColor = vec4(mix(lit, HAZE, f), 1.0);
 }`
@@ -143,9 +146,11 @@ export function makeGround(scene, camera, t) {
   low -= 10
   high += 5
 
+  // The quadtree covers the map and one map width of mirrored desert around it.
+  const O = -t.size, END = 2 * t.size
   const leaf = TILE * t.cell
   let root = leaf
-  while (root < t.size) root *= 2
+  while (root < END - O) root *= 2
   let frustum = []
   const eye = new Vector3()
   let count = 0
@@ -161,14 +166,14 @@ export function makeGround(scene, camera, t) {
   // Does the tile at (x, z), w wide, split into four? Near the camera, yes.
   function splits(x, z, w) {
     if (w <= leaf) return false
-    const x0 = x - half, z0 = z - half, x1 = Math.min(x + w, t.size) - half, z1 = Math.min(z + w, t.size) - half
+    const x0 = x - half, z0 = z - half, x1 = Math.min(x + w, END) - half, z1 = Math.min(z + w, END) - half
     const dx = Math.max(x0 - eye.x, 0, eye.x - x1), dy = Math.max(low - eye.y, 0, eye.y - high), dz = Math.max(z0 - eye.z, 0, eye.z - z1)
     return Math.hypot(dx, dy, dz) < LOD * w
   }
   // The width of the drawn tile holding a map point, or 0 off the map.
   function widthAt(px, pz) {
-    if (px < 0 || pz < 0 || px >= t.size || pz >= t.size) return 0
-    let x = 0, z = 0, w = root
+    if (px < O || pz < O || px >= END || pz >= END) return 0
+    let x = O, z = O, w = root
     while (splits(x, z, w)) {
       w /= 2
       if (px >= x + w) x += w
@@ -178,8 +183,8 @@ export function makeGround(scene, camera, t) {
   }
   const tiles = [] // x, z, w of the tiles to draw this frame
   function visit(x, z, w) {
-    if (x >= t.size || z >= t.size || tiles.length >= MAX_TILES * 3) return
-    if (!visible(x - half, z - half, Math.min(x + w, t.size) - half, Math.min(z + w, t.size) - half)) return
+    if (x >= END || z >= END || tiles.length >= MAX_TILES * 3) return
+    if (!visible(x - half, z - half, Math.min(x + w, END) - half, Math.min(z + w, END) - half)) return
     if (splits(x, z, w)) {
       const h = w / 2
       visit(x, z, h); visit(x + h, z, h); visit(x, z + h, h); visit(x + h, z + h, h)
@@ -189,7 +194,7 @@ export function makeGround(scene, camera, t) {
   }
   function select() {
     tiles.length = 0
-    visit(0, 0, root)
+    visit(O, O, root)
     count = tiles.length / 3
     const e = 0.5 * t.cell
     for (let k = 0; k < count; k++) {
