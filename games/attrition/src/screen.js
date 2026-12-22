@@ -19,6 +19,7 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js'
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js'
 import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder.js'
+import { CreateGreasedLine } from '@babylonjs/core/Meshes/Builders/greasedLineBuilder.js'
 import { CreateRibbon } from '@babylonjs/core/Meshes/Builders/ribbonBuilder.js'
 import { heightAt, random } from './terrain.js'
 import { aimAt, miss, windFor } from './ballistics.js'
@@ -63,7 +64,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   // the enemy's, from the seed too. Hidden from the map until detected, but
   // there in the world: the shell camera, flying over them, shows them
   const theirs = seededLayout(seed, terrain, sectors[1])
-  const MAP = 0x0fffffff, HIDDEN = 0x10000000 // camera layers: the map's, and what only the shell camera sees
+  const MAP = 0x0fffffff, HIDDEN = 0x10000000, MAP_ONLY = 0x20000000 // camera layers: both cameras', what only the shell camera sees, what only the map shows
   const reveal = new URLSearchParams(location.search).has('reveal') // ?reveal: show the enemy layout on the map too
   const theirMeshes = Object.fromEntries(pieces().map(p => {
     const c = fromMap(theirs[p.id]), k = KINDS[p.kind], b = box(c.x, c.z, k.w, k.d, k.h, enemyMat)
@@ -85,8 +86,8 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     list.push(p); return p
   }
   own.forEach(q => { q.pin = pin(q.x, q.z, `<span class="tag b">${q.tag}</span>`) })
+  camera.layerMask = MAP | MAP_ONLY | (reveal ? HIDDEN : 0)
   if (reveal) { // a look behind the fog, for trying things out: the enemy layout on the map, tagged grey
-    camera.layerMask = MAP | HIDDEN
     pieces().forEach(p => { const c = fromMap(theirs[p.id]); pin(c.x, c.z, `<span class="tag k">${nameOf(p).tag} ?</span>`) })
   }
   for (const [name, z] of [['NORTH', s / 3], ['CENTRE', 0], ['SOUTH', -s / 3]]) pin(-half + 0.04 * s, z, `<span class="tag k sector">${name}</span>`)
@@ -356,7 +357,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
         rings.push(ring)
       }
       const disc = CreateRibbon('burst', { pathArray: rings }, scene)
-      disc.material = fogMat; disc.isPickable = false
+      disc.material = fogMat; disc.isPickable = false; disc.layerMask = MAP_ONLY // the shell camera shows this flight, not the past
     }
     const flat = [], STEP_M = 120
     let last = null
@@ -371,7 +372,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       ;[-1, -0.5, 0, 0.5, 1].forEach((u, j) => { const x = p[0] + dz * FOG.reveal * u, z = p[1] - dx * FOG.reveal * u; lanes[j].push(at(x, z, 5)) })
     })
     const strip = CreateRibbon('cleared', { pathArray: lanes }, scene)
-    strip.material = fogMat; strip.isPickable = false
+    strip.material = fogMat; strip.isPickable = false; strip.layerMask = MAP_ONLY
   }
 
   // ---------- the shell camera: large, only while shells fly ----------
@@ -396,6 +397,8 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   shellCamera(false)
 
   // ---------- the round ----------
+  const shots = [] // your shots on the map: { lines: [edge, core], pin, flying }
+  let pastOn = false
   let phase = 'setup', turn = 1, secs = TURN_SECONDS, flights = [], holding = 0
   const PHASE = { setup: 'SETUP', aim: 'ORDERS', locked: 'ORDER IN', resolve: 'SHELLS IN FLIGHT', report: 'DAMAGE REPORT' }
   const report = $('#report')
@@ -418,6 +421,8 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     if (p === 'locked') { pill('ORDER IN · WAITING FOR THE OPPONENT'); openReport(false); drawOrderMarks(); setTimeout(() => setPhase('resolve'), 1200) }
     if (p === 'resolve') { pill(''); openReport(false); launch() }
     if (p === 'report') { pill(''); shellCamera(false); openReport(true); if (myView.outcome) showEnd() }
+    if (p !== 'resolve') shots.forEach(x => { x.flying = false }) // the shell has landed: it is the last shot now
+    showShots()
   }
   // ---------- the end of the match ----------
   const END = { won: 'VICTORY', lost: 'DEFEAT', draw: 'DRAW' }
@@ -449,8 +454,33 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     if (!secs) setPhase('locked') // out of time: the order stands as it is
   }, 1000)
 
-  const shellMat = mat('#feb168'), trackColor = Color3.FromHexString('#feb168')
+  const shellMat = mat('#ffffff')
   const pts = track => track.map(([x, y, z]) => new Vector3(x - half, y, z - half))
+  // your shots' tracks: wide lines, a dark edge round a bright core so they stand off the sand.
+  // The last shot is white and always shown; past ones are orange, shown only with PAST SHOTS
+  // while you give your order, and never while a shell flies.
+  const CORE = { last: Color3.White(), past: Color3.FromHexString('#feb168') }, EDGE = Color3.FromHexString('#16110f')
+  function trackLines(path) {
+    const flat = path.flatMap(v => [v.x, v.y, v.z])
+    const line = (w, color, z) => {
+      const m = CreateGreasedLine('track', { points: flat }, { width: w, sizeAttenuation: true, color, materialType: 2 }, scene)
+      m.isPickable = false; m.material.zOffset = z
+      return m
+    }
+    return [line(7, EDGE, 0), line(3, CORE.last, -2)]
+  }
+  function showShots() {
+    const last = shots.length - 1
+    shots.forEach((s, i) => {
+      const on = s.flying || (phase !== 'resolve' && (i === last || (pastOn && phase === 'aim')))
+      s.lines.forEach(m => m.setEnabled(on))
+      s.lines[1].greasedLineMaterial.color = i === last ? CORE.last : CORE.past
+      if (s.pin) s.pin.off = !on
+    })
+    $('#pastBtn').hidden = shots.length < 2
+    $('#pastBtn').setAttribute('aria-pressed', pastOn)
+  }
+  $('#pastBtn').onclick = () => { pastOn = !pastOn; showShots() }
   let result = null, landed = false, fired = null
   function launch() {
     // …and turns the panel into its order; the stand-in answers from its own view
@@ -463,7 +493,8 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     if (mineShot) { // only your own shell is followed; under fog the enemy's shows only its crater
       const shell = CreateSphere('shell', { diameter: 40 }, scene); shell.material = shellMat
       const path = pts(mineShot.track)
-      CreateLines('track', { points: path }, scene).color = trackColor
+      shots.push({ lines: trackLines(path), pin: null, flying: true })
+      showShots()
       flights = [{ pts: path, playback: mineShot.playback, shell, t: 0 }]
       $('#camShot').textContent = mineShot.n
       shellCamera(true)
@@ -533,7 +564,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       }
       if (shot.impact) {
         const c = fromMap(shot.impact)
-        pinsShot.push(pin(c.x, c.z, `<span><i>${shot.n}</i></span><em>${settings(shot.aim)}</em>`, `pin hitmark recent${enemyHits.length ? ' hit' : ''}`))
+        shots[shots.length - 1].pin = pinsShot[pinsShot.length] = pin(c.x, c.z, `<span><i>${shot.n}</i></span><em>${settings(shot.aim)}</em>`, `pin hitmark recent${enemyHits.length ? ' hit' : ''}`)
         pinsShot.slice(0, -RECENT).forEach(p => p.el.classList.remove('recent'))
       }
     } else lines.push(li('––', 'No target given: the battery held its fire.'))

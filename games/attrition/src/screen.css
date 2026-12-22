@@ -52,6 +52,7 @@ button:disabled { opacity: .4; cursor: default; }
 .seg button[aria-checked=true] { background: var(--orange); color: #1d1410; }
 .toggle { border: 1px solid #feb16880; }
 .toggle[aria-pressed=true] { background: var(--orange); color: #1d1410; }
+#pastBtn { margin-left: auto; flex: none; padding: 2px 8px; font: 700 10.5px var(--mono); letter-spacing: .06em; }
 /* how far the bracket has closed */
 .meter { flex: 0 0 70px; height: 6px; background: #3d322c; }
 .meter i { display: block; height: 100%; width: 0; background: var(--mint); transition: width .4s; }
