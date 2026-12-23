@@ -3,7 +3,7 @@
 Turn-based artillery on a desert front you can scar. The concept and the
 plan are in [concepts/attrition/README.md](../../concepts/attrition/README.md).
 
-## Now: slice 3, the front (on slices 2 and 2b: the battery, and playable)
+## Now: slice 2c, voices and smoke (on slices 2, 2b and 3: the battery, playable, the front)
 
 A seeded desert seen from above, full screen, with slice 0's gestures (pan,
 pinch, twist to turn, two-finger tilt, the compass, and a button beside it
@@ -72,6 +72,31 @@ that centres the map) and the tactical screen over it.
 - **The end.** You lose when your battery is destroyed or all three of your
   segments have collapsed, and win when that happens to the enemy; both in
   one round is a draw.
+- **Two nations.** On the splash you pick the Emirate of Qasr (teal and gold,
+  a gold tower) or the Republic of the Dunes (olive, rust red and off-white, a
+  spade over a dune), remembered between visits; the AI plays the other. Your
+  pieces and your half of the front take your colour, the enemy's theirs, and
+  your emblem is in the top band. The splash says that all of it is invented.
+- **Your cast talks.** Lines come from one plain-text file per nation,
+  `script/qasr.txt` and `script/dunes.txt` (the format is at the top of each),
+  each with its speaker's portrait; while a line types out, the mouth flaps
+  between neutral and talking. Fire control speaks beside the map while you
+  aim (the round, a target picked, the order going in); the intelligence
+  officer presents each report, with the quartermaster and the barracks
+  sergeant when a depot or barracks is lost or the front is pushed back, and
+  the report's countdown waits for them; the drill instructor runs the
+  tutorial and, at its end, explains the front's stalemate. Tap one of your
+  own pieces and whoever runs it explains it (the barracks sergeant: the count
+  rule). The enemy has no cast yet.
+- **Portraits** are `portraits/desert/<qasr|dunes>/<role>/<expression>.webp`
+  in the game's media (`import.meta.env.MEDIA`), as boterie delivers them;
+  until `game.json` has `"media"`, and for any file that doesn't load, a
+  placeholder by the same names stands in.
+- **Smoke and fire.** A fresh crater smokes in a column that thins out over 3
+  rounds; a destroyed fuel depot (yours, or theirs once detected) burns, with
+  flames, a black column and the odd flare-up; the wind leans them. At most 6
+  columns on a phone and 14 on a desktop (fires first, then the newest
+  craters), and fewer puffs far from the camera (`SMOKE` in `src/smoke.js`).
 
 On a phone held sideways, the first touch goes full screen; installed to the
 home screen (the manifest), it starts full screen. iPhone Safari can't, so it
@@ -103,11 +128,17 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 | `src/frontview.js` | the front on screen: the strip, emplacements, each segment's balance, tracers |
 | `src/screen.js`, `src/screen.css` | the tactical screen: status and wind, setup, the battery panel, detected-structure panels, the damage report, the shell camera, the end, labels pinned to the ground, and the round |
 | `src/choice.js` | what was picked on the splash, kept for the tab |
+| `src/nation.js`, `src/emblems/` | the two nations: names, colours, the emblems (SVG, drawn by hand); your pick, remembered |
+| `script/qasr.txt`, `script/dunes.txt` | every line the cast says, one file per nation, plain text to edit without touching code |
+| `src/script.js` | reads a script file, and lists the events and the values each fills in; no Babylon, no DOM |
+| `src/dialog.js` | the cast talking: a blocking panel (the report, the tutorial), a short line beside the map, the typing and the mouth flap |
+| `src/portraits.js` | where a portrait is: the media file, or a placeholder drawn for the nation, role and expression |
+| `src/smoke.js` | smoke from craters and fire from depots, particle systems, capped on phones |
 | `src/tutorial.js` | the first tutorial: six steps that teach the map, each watching the camera until you have done it |
 | `src/fullscreen.js` | full screen with no button |
 | `src/main.js` | the page: engine, the splash, the debug readout, the URL parameters |
 | `public/manifest.webmanifest` | installed to the home screen: full screen, landscape |
-| `scripts/check.mjs` | runs with `npm run check`: same seed, same map; a crater digs and scorches; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; bodies fly the same together or alone; a headless match ends the same from the same seed and orders, and a view holds nothing hidden; movement needs a depot; a moving battery is hit where it started; a path detects only what it flew over; the front holds with its barracks, collapses without, and losing it all loses; an AI-against-AI match ends, the same way from the same seed; a stationary crew hits within N at every level; win, lose, draw |
+| `scripts/check.mjs` | runs with `npm run check`: same seed, same map; a crater digs and scorches; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; bodies fly the same together or alone; a headless match ends the same from the same seed and orders, and a view holds nothing hidden; movement needs a depot; a moving battery is hit where it started; a path detects only what it flew over; the front holds with equal barracks and is overwhelmed with fewer, and losing it all loses; both nations' scripts have every event, a name for every role, and only the values each event gives; an AI-against-AI match ends, the same way from the same seed; a stationary crew hits within N at every level; win, lose, draw |
 | `scripts/tune.mjs` | `npm run tune -w games/attrition [-- trials seed]`: many crews walk shells in at each XP level, stationary and moving; prints the shots they needed |
 
 `npm run dev -w games/attrition` serves it on port 5176, also to phones on
