@@ -44,7 +44,9 @@ that centres the map) and the tactical screen over it.
 - **The round** resolves every shell in one simulation, with a large shell
   camera while yours flies; dismissing it opens the damage report: your
   shot, what it hit, what the fog showed, what you lost, where the battery
-  went.
+  went. It goes on to the next round by itself after 15 s (counting down on
+  NEXT ROUND). A tap on the map, or TARGET THIS, picks the target at any
+  time: outside the order phase it is the next round's.
 - **The front.** Across the middle of no man's land each segment has a strip
   of hexes, 250 m across, four deep on each side of the line. A side's
   barracks, together, keep its front: each sends 2 replacements a round and

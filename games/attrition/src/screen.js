@@ -3,7 +3,9 @@
 //   aim:     the battery panel is open, the round's timer runs: pick a target, SHOOT or SHOOT-AND-MOVE, override if you like
 //   locked:  your order is in; in a match the AI, in its worker, decides its own (in the sandbox the enemy holds fire)
 //   resolve: the panels close and every shell flies (fast playback), with a large shell camera
-//   report:  closing the shell camera, or its shell landing, opens the damage report; NEXT ROUND starts the next
+//   report:  closing the shell camera, or its shell landing, opens the damage report; NEXT ROUND, or its countdown, starts the next
+// A tap on the map (or TARGET THIS) picks the target at any time: outside the
+// order phase it is the next round's, and the order already in stays as it was.
 //   over:    a battery is destroyed or a whole front collapsed: you won, lost or drew; play the same map again or a new one
 // Your sector is the left third, the enemy's the right third; its layout is
 // hidden, from the seed. The map's thirds north to south are the segments.
@@ -32,6 +34,7 @@ import { makeFrontView } from './frontview.js'
 const TURN_SECONDS = 30
 const RECENT = 3 // the last few impacts show their settings on the map
 const HOLD = 1200 // ms the shell camera stays on the impact before the report opens
+const REPORT_SECONDS = 15 // the damage report goes on to the next round by itself after this
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
 
@@ -250,6 +253,10 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     order.targetName = name; order.targetId = id
     if (order.override) overrideFrom()
     drawPanel()
+    if (phase !== 'aim') { // picked ahead: say so, since the battery panel is closed
+      pill(`NEXT ROUND'S TARGET · ${name.toUpperCase()}`)
+      clearTimeout(setTarget.t); setTarget.t = setTimeout(() => { if (phase !== 'locked') pill('') }, 1800)
+    }
   }
   function setMove(p) {
     order.move = { x: Math.round(p.x), z: Math.round(p.z) }
@@ -354,10 +361,10 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   }
   function targetSeen(d) {
     setTarget(d, enemyName(d), keyOf(d))
-    openPanel(true)
+    if (phase === 'aim') openPanel(true)
   }
   $('#intel').addEventListener('click', e => {
-    const card = e.target.closest('.card'); if (!card || phase !== 'aim') return
+    const card = e.target.closest('.card'); if (!card || phase === 'setup') return
     const d = myView.detected.find(x => keyOf(x) === card.dataset.key); if (!d) return
     if (e.target.closest('[data-target]') && d.alive) targetSeen(d)
     else camera.flyTo({ x: d.x - half, z: d.z - half, radius: Math.min(camera.radius, 0.3 * s) })
@@ -434,9 +441,13 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       showFront(myView.front)
       showWind(myView.wind); drawIntel(); drawPanel(); drawOwn()
     }
-    if (p === 'locked') { pill(ai ? 'ORDER IN · THE ENEMY IS DECIDING' : 'ORDER IN'); openReport(false); drawOrderMarks(); askEnemy() }
+    if (p === 'locked') { locked = { order: orderNow(), fired: { ...order } }; pill(ai ? 'ORDER IN · THE ENEMY IS DECIDING' : 'ORDER IN'); openReport(false); drawOrderMarks(); askEnemy() }
     if (p === 'resolve') { pill(''); openReport(false); launch() }
-    if (p === 'report') { pill(''); shellCamera(false); openReport(true); if (myView.outcome) showEnd() }
+    if (p === 'report') {
+      pill(''); shellCamera(false); openReport(true)
+      reportLeft = REPORT_SECONDS; $('#nextBtn').textContent = `NEXT ROUND ▸ ${reportLeft}`
+      if (myView.outcome) showEnd()
+    }
     if (p !== 'resolve') shots.forEach(x => { x.flying = false }) // the shell has landed: it is the last shot now
     showShots()
   }
@@ -477,7 +488,13 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     if (myView.outcome) return showEnd() // the match is over: no next round
     turn++; $('#turnN').textContent = turn; setPhase('aim')
   }
+  let reportLeft = 0
   setInterval(() => {
+    if (phase === 'report' && !myView.outcome) { // the report's own countdown, on its button
+      reportLeft = Math.max(0, reportLeft - 1)
+      $('#nextBtn').textContent = `NEXT ROUND ▸ ${reportLeft}`
+      if (!reportLeft) $('#nextBtn').click()
+    }
     if (phase !== 'aim') { $('#clock').textContent = '–:––'; return }
     secs = Math.max(0, secs - 1)
     $('#clock').textContent = '0:' + String(secs).padStart(2, '0')
@@ -511,12 +528,12 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     $('#pastBtn').setAttribute('aria-pressed', pastOn)
   }
   $('#pastBtn').onclick = () => { pastOn = !pastOn; showShots() }
-  let result = null, landed = false, fired = null, before = null
+  let result = null, landed = false, fired = null, before = null, locked = null
   function launch() {
     // …and turns the panel into its order; the stand-in answers from its own view
-    fired = { ...order }
+    fired = locked.fired // the order as it was when it went in: taps since are for the next round
     before = myView.front
-    const orders = { 1: orderNow() }
+    const orders = { 1: locked.order }
     if (ai && enemyOrder) orders[2] = enemyOrder
     result = resolveRound(match, terrain, orders)
     landed = false
@@ -654,7 +671,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   // a tap on the map, in map metres
   function tap(x, z) {
     if (phase === 'setup') return setupTap(fromMap({ x, z }))
-    if (phase !== 'aim' || !battery().alive) return
+    if (!battery().alive) return
     if (arm === 'move') return setMove({ x, z })
     // a tap on (or near) a detected structure aims at it; anywhere else, at that spot
     const near = (myView.detected || []).filter(d => d.alive).map(d => ({ d, gap: Math.hypot(d.x - x, d.z - z) })).sort((a, b) => a.gap - b.gap)[0]
