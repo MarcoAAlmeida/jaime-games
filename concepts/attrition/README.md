@@ -117,17 +117,18 @@ Every number here is a parameter, tuned by simulating many rounds headless befor
 
 The front runs across the map in three segments: **north, centre and south**. Each segment's front is a strip of hexagonal cells (about 250 m across, a few cells deep each side of the line; to tune), half yours and half the enemy's. Hexes keep ranges and fields of fire even in every direction.
 
-- **Barracks**, one per segment, place gun emplacements on your half of that segment's strip at a set interval, wherever they like. Emplacements are not yours to command.
-- **Gun emplacements** fire at the enemy's emplacements in range, including those in the neighbouring segments. They take damage and are eventually knocked out.
-- **The stalemate.** While both barracks of a segment stand, losses are replaced and the segment holds, fighting for ever.
-- **Collapse.** If a barracks is destroyed, its segment gets no more replacements and is eventually overwhelmed. The enemy's barracks may then place emplacements on your half of that segment too, and from there fire into the flanks of your other segments.
+- **Barracks**, one per segment, together keep their side's front. Each standing barracks sends replacements every round (2) and lets the side hold more emplacements where the fight is (4 each). Replacements go to wherever the side is most outnumbered. Emplacements are not yours to command.
+- **Gun emplacements** fire at the nearest enemy emplacement in range (3.5 km), including those in the neighbouring segments, never wasting a hit on one already done for. Two hits knock one out, and so does a shell from a battery.
+- **The count decides.** Each segment has a line that leans every round toward the side outnumbered there, and eases back a little. With equal barracks, 3 v 3, 2 v 2 or 1 v 1, losses are replaced and the front holds, fighting for ever. A side with one barracks fewer fields fewer emplacements, is pushed back round after round, and about 8 rounds later its segments collapse, one after another, until its whole front is gone.
+- **The battery's answer.** That delay is the time to find and destroy one of the enemy's barracks. Evening the count (2 v 3 becomes 2 v 2) stops the push and saves what is left.
+- **Collapse.** A line pushed all the way collapses that side's segment, for good: what it had left there is overrun, and evening the count later doesn't win it back. The winner's emplacements push onto that half and fire into the flanks of the neighbouring segments. All three segments collapsed is one of the two ways to lose.
 - **Fuel depots**, one per segment, let your battery move inside that segment. Destroy the enemy's depot and its battery is stuck; once you've pinpointed it, it is almost over.
 
-So your battery can help hold the line by shelling emplacements, but its strategic use is to hunt the enemy's barracks, fuel depots and battery.
+So your battery can help hold the line by shelling emplacements, but its strategic use is to hunt the enemy's barracks, fuel depots and battery. Every number is in `FRONT` in `games/attrition/src/front.js`, to tune.
 
-**Decided at resolve, animated all the time.** The front's fight is decided in the resolve step, with the shells, by the same simulation. Between resolves it animates continuously, so there is always a sense of an ongoing battle. First animations will be crude; the simulation comes first and has to be sound.
+**Decided at resolve, animated all the time.** The front's fight is decided in the resolve step, with the shells, from the seed. Between resolves it animates continuously, so there is always a sense of an ongoing battle. First animations will be crude; the rules come first and have to be sound.
 
-**Readable at a glance.** Each segment shows its balance (emplacements on each side, and whether it is holding or collapsing), so the front can be played by its status, not only watched.
+**Readable at a glance.** Each segment shows its balance (emplacements on each side, and whether it is holding or how far it has been pushed back), and the report warns while you're outnumbered, so the front can be played by its status, not only watched.
 
 ## Interface
 
