@@ -118,11 +118,23 @@
     </section>
     <section id="tour" class="ui glass" data-augmented-ui="tl-clip br-clip border" aria-live="polite" hidden>
       <div class="band"><span>TUTORIAL · THE MAP</span><span id="tourStep" class="k"></span><button id="tourSkip">SKIP ▸</button></div>
-      <p id="tourText"></p>
+      <div class="speaker"><img class="face" alt="" width="64" height="64"><div class="body"><div class="who"><b class="name"></b><span class="role"></span></div><p class="text" id="tourText"></p></div></div>
       <div id="tourDots"></div>
       <div class="row" id="tourEnd" hidden><button id="tourAgain">AGAIN</button><button id="tourPlay">SANDBOX ▸</button></div>
     </section>
     <div id="pill" class="ui glass" data-augmented-ui="tl-clip br-clip border" hidden></div>
+    <!-- the cast talking (src/dialog.js): a blocking panel, and a short line beside the map -->
+    <div id="talkShade" hidden></div>
+    <section id="talk" class="ui glass" data-augmented-ui="tl-clip br-clip border" aria-live="polite" hidden>
+      <img class="face" alt="" width="96" height="96">
+      <div class="body"><div class="who"><b class="name"></b><span class="role"></span></div><p class="text"></p></div>
+      <span class="go" aria-hidden="true">▸</span>
+      <button class="skip">SKIP ▸▸</button>
+    </section>
+    <section id="bark" class="ui glass" data-augmented-ui="tr-clip border" aria-live="polite" hidden>
+      <img class="face" alt="" width="56" height="56">
+      <div class="body"><div class="who"><b class="name"></b><span class="role"></span></div><p class="text"></p></div>
+    </section>
 
     <div id="homeHint" class="ui glass" data-augmented-ui="tl-clip br-clip border" hidden>
       <span>For full screen on iPhone: Share, then <b>Add to Home Screen</b>.</span><button>OK</button>

@@ -1,0 +1,234 @@
+# What the Republic of the Dunes' cast says. Loud, sincere, and every setback
+# a glorious victory. Everything here is invented.
+#
+# How this file works (qasr.txt is the same):
+#   == event                  the lines for one moment in the game
+#   role: text                one line, said by that role, with a neutral face
+#   role (expression): text   the same, ending on that face
+#                             (neutral, pleased, alarmed or grim; while a line
+#                             types out, the mouth flaps between neutral and talking)
+#     an indented line        goes on from the line above it
+#   a blank line              starts another take: each time the event comes
+#                             up, one take is picked, and its lines play in order
+#   {name}                    a value the game fills in: each event lists its own
+#   **words**                 in bold
+#   # at the start of a line  a note, not said
+#
+# Roles: fire-control, intel, drill, quartermaster, barracks, commander.
+# Changing a line needs no code. `npm run check -w games/attrition` says if
+# an event is missing or a {value} is one its event doesn't give.
+
+== cast
+fire-control: Old Rashid
+intel: Comrade Samira
+drill: Sgt. Hamza
+quartermaster: Auntie Noor
+barracks: Sgt. Bilal
+commander: Chairman Zayd
+
+# ---------- giving the order (short lines beside the map) ----------
+
+# round 1. {wind}
+== aim.first
+fire-control: Rashid here. Forty years on this gun. Wind's {wind}, says my finger. Point me at something.
+
+fire-control: Pencil's sharp, finger's wet. Wind {wind}. Give me a target, I'll do the sums.
+
+# a later round. {round} {wind}
+== aim.start
+fire-control: Round {round}. Wind {wind}. I've licked my finger twice to be sure.
+
+fire-control: Round {round}, wind {wind}. The gun's warm and so's my tea. Where to?
+
+fire-control (pleased): Round {round}. Wind {wind}. The old girl's ready if you are.
+
+# a target picked. {target} {distance}
+== aim.target
+fire-control: {target}, {distance}. I've done it on the back of a ration card. Close enough.
+
+fire-control: {distance} to {target}. Elevation, charge, a little prayer to the wind. Done.
+
+fire-control: {target}. {distance}. My pencil says yes.
+
+# the order went in with a target. {target}
+== aim.fire
+fire-control: There she goes, at {target}! Mind your ears.
+
+fire-control: Shot away at {target}. Every shell a gift from the people.
+
+# the order went in with no target
+== aim.hold
+fire-control: No target? Then we wait. I've waited longer for worse.
+
+fire-control (grim): Holding. The gun sulks when it doesn't fire, you know.
+
+# the round's time ran out
+== aim.timeout
+fire-control (alarmed): Out of time! I've sent what we had. Pray it's good.
+
+fire-control: Clock's done. Order's gone as it was. No use crying, eh?
+
+# a segment is being pushed back. {segment} {pct}
+== aim.pushed
+barracks (alarmed): The {segment}'s going backwards, {pct}! Not retreating, comrade. Advancing in the other direction.
+
+barracks (grim): {segment} is being pushed, {pct}. They've got more barracks on it. Knock one down!
+
+# ---------- the damage report (blocks until you tap) ----------
+
+# our shot destroyed something. {target} {what}
+== report.hit
+intel (pleased): A triumph! Their {what} is destroyed! I'm writing a poem about it.
+
+intel (pleased): Glorious! Enemy {what}, wiped out! The posters are already printing.
+
+# missed, but within about 60 m. {target} {miss}
+== report.close
+intel (pleased): {miss}! So close it counts. I'm calling it a moral victory.
+
+intel: {miss}. They felt that one, comrade. Their tea spilled, I'm certain.
+
+# missed. {target} {miss}
+== report.miss
+intel: Shot at {target}: {miss}. A warning shot! Very intimidating.
+
+intel (pleased): {miss}. We've shown them we can hit the ground anywhere we like!
+
+intel: The shell landed {miss}. The desert has been punished.
+
+# we fired nothing
+== report.held
+intel: No shot this round. A strategic pause, to confuse them!
+
+# the fog cleared over something of theirs. {what}
+== report.found
+intel (pleased): Our shell has found their {what}! They can't hide from the people!
+
+intel: Their {what}, exposed! It's on the map now. Go and say hello.
+
+# their shell destroyed something of ours. {what}
+== report.lost
+intel (grim): Our {what}... has been relocated to history. A heroic sacrifice!
+
+intel (alarmed): They hit our {what}! Unfair! I'm filing a complaint with the enemy.
+
+# their shell landed, nothing lost. {distance} {near}
+== report.incoming
+intel (pleased): They fired and missed our {near} by {distance}! Pathetic! Glorious!
+
+intel: Their shell hit sand, {distance} from the {near}. The sand is fine.
+
+# a fuel depot of ours lost. {segment}
+== report.depotLost
+quartermaster (alarmed): The {segment} depot! Gone up like a wedding! The battery can't move in the {segment} now, dear.
+
+quartermaster (grim): No more fuel in the {segment}. I'll make some out of old boots, but it'll take a while.
+
+# a barracks of ours lost. {segment} {left}: how many we have left
+== report.barracksLost
+barracks (grim): They got the {segment} barracks! {left} left. The volunteers keep coming, but not as fast as theirs now.
+barracks: About eight rounds and a segment folds. Smash one of theirs, comrade, and we're even again!
+
+barracks (alarmed): {segment} barracks, flattened! {left} left feeding the line.
+barracks: Get one of theirs and it's even. Even means we dig in and hold!
+
+# a barracks of theirs destroyed. {segment}
+== report.enemyBarracksLost
+barracks (pleased): Their {segment} barracks is rubble! Ha! My lads will sing tonight!
+
+barracks (pleased): Enemy barracks, {segment}, gone! Fewer of them on the line. More of us!
+
+# our front is outnumbered and being pushed. {segments}: each with how far
+== report.pushed
+barracks (alarmed): We're being shoved: {segments}! They've more barracks on it. Even it up or we lose ground for good!
+
+barracks (grim): The line's bending, comrade: {segments}. One of their barracks has to go.
+
+# one of our segments collapsed, for good. {segment}
+== report.collapsed
+barracks (grim): The {segment} has fallen. The lads there are gone, and we won't get it back. They'll shoot into our flanks from it.
+
+intel: Not a defeat! A tactical gift of land to the enemy!
+
+# one of theirs collapsed. {segment}
+== report.enemyCollapsed
+barracks (pleased): Their {segment} has collapsed! We're pushing in, spades first!
+
+# ---------- the end of the match. {reason} ----------
+== end.won
+intel (pleased): VICTORY! {reason}! The Chairman will speak for six hours!
+
+intel (pleased): We've won! {reason}. I knew it! I wrote it in my notebook yesterday!
+
+== end.lost
+intel (grim): {reason}. But we won morally, which is the best kind.
+
+intel (grim): It's over. {reason}. I'm reporting it as a victory anyway.
+
+== end.draw
+intel: A draw: {reason}. Which means we won, obviously.
+
+# ---------- tapping your own structures ----------
+== explain.battery
+fire-control: This is our gun, comrade. One gun, one crew, one pencil. Each round, give her a target, and somewhere to go if you like.
+fire-control: Stay put and my sums get better. Stay put too long and they'll find us. That's war.
+
+== explain.barracks
+barracks: Sergeant Bilal! Every barracks sends volunteers to the whole front, all three segments.
+barracks (pleased): Three of ours against three of theirs, and the line holds for ever! Glorious! Also very muddy.
+barracks (grim): Lose one, it's two against three. They push us back a bit every round, and in about eight rounds a segment falls.
+barracks: So if we lose one, the gun smashes one of theirs. Two against two, we dig in again. A fallen segment stays fallen, though.
+
+== explain.depot
+quartermaster: Auntie Noor, dear. This depot fuels the battery, so it can move within its segment. I made most of the fuel myself. Don't ask.
+quartermaster (alarmed): Lose a depot and the battery can't drive in that segment. Lose them all and it sits there like a fat goat.
+
+# ---------- the tutorial ----------
+== tutorial.start
+drill (pleased): Sergeant Hamza! Welcome, recruit! Before the gun, the map. Before the map, enthusiasm!
+
+== tutorial.pan.phone
+drill: Drag the map with **one finger** to move around! Lovely!
+
+== tutorial.pan.mouse
+drill: **Drag** the map with the mouse to move around! Lovely!
+
+== tutorial.zoom.phone
+drill: **Pinch** two fingers apart or together to zoom!
+
+== tutorial.zoom.mouse
+drill: Turn the **mouse wheel** to zoom!
+
+== tutorial.turn.phone
+drill: **Twist** two fingers to turn the map!
+
+== tutorial.turn.mouse
+drill: Hold the **right button** and drag sideways to turn the map!
+
+== tutorial.tilt.phone
+drill: Slide **two fingers up or down together** to tilt the view!
+
+== tutorial.tilt.mouse
+drill: Hold the **right button** and drag up or down to tilt the view!
+
+== tutorial.compass
+drill: The **compass** shows where north is! Tap it to turn north back up.
+
+== tutorial.centre
+drill: The **centre button** brings the whole map back into view!
+
+== tutorial.good
+drill (pleased): Magnificent!
+
+drill (pleased): Born for it!
+
+drill (pleased): Ha! Like a natural!
+
+== tutorial.end
+drill: That's the map! **Our sector** is on the left. **Theirs** is on the right, hidden in the fog. Find what's in it!
+
+== tutorial.front
+drill: In the middle, the front! Gun emplacements on both sides, banging away all day. They don't need orders. They have spirit!
+drill: Our barracks send up replacements, theirs do too. Same number of barracks, and the front holds for ever. A stalemate! We call it home.
+drill (grim): But if they've more barracks than us, they push us back, and in about eight rounds a segment falls. For good.
+drill (pleased): So your gun hunts their barracks, their fuel depots and their battery! Find them first! Now go, and bring your spade!

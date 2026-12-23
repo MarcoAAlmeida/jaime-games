@@ -32,6 +32,7 @@ import { outlook, levelFor } from './crew.js'
 import { makeFrontView } from './frontview.js'
 import { choice, keepChoice } from './choice.js'
 import { myNation, theirNation } from './nation.js'
+import { lines, talk, bark, talking, hush } from './dialog.js'
 
 const TURN_SECONDS = 30
 const RECENT = 3 // the last few impacts show their settings on the map
@@ -256,6 +257,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     order.targetName = name; order.targetId = id
     if (order.override) overrideFrom()
     drawPanel()
+    if (phase === 'aim' && battery().alive) bark(lines('aim.target', { target: name.toLowerCase(), distance: km(Math.hypot(p.x - battery().x, p.z - battery().z)) }))
     if (phase !== 'aim') { // picked ahead: say so, since the battery panel is closed
       pill(`NEXT ROUND'S TARGET · ${name.toUpperCase()}`)
       clearTimeout(setTarget.t); setTarget.t = setTimeout(() => { if (phase !== 'locked') pill('') }, 1800)
@@ -451,13 +453,21 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       myView = viewFor(match, 1, secs * 1000) // the screen is your side's controller: it reads your view…
       showFront(myView.front)
       showWind(myView.wind); drawIntel(); drawPanel(); drawOwn()
+      // fire control on the round, and the barracks sergeant if the front is being pushed
+      const worst = myView.front.segments.filter(g => g.state === 'collapsing').sort((a, b) => b.pushed - a.pushed)[0]
+      bark([...lines(turn === 1 ? 'aim.first' : 'aim.start', { round: turn, wind: `${myView.wind.speed.toFixed(1)} m/s` }),
+        ...(worst ? lines('aim.pushed', { segment: worst.segment, pct: `${Math.round(worst.pushed * 100)}%` }) : [])])
     }
-    if (p === 'locked') { locked = { order: orderNow(), fired: { ...order } }; pill(ai ? 'ORDER IN · THE ENEMY IS DECIDING' : 'ORDER IN'); openReport(false); drawOrderMarks(); askEnemy() }
+    if (p === 'locked') {
+      bark(secs === 0 ? lines('aim.timeout') : order.target ? lines('aim.fire', { target: order.targetName.toLowerCase() }) : lines('aim.hold'))
+      locked = { order: orderNow(), fired: { ...order } }; pill(ai ? 'ORDER IN · THE ENEMY IS DECIDING' : 'ORDER IN'); openReport(false); drawOrderMarks(); askEnemy() }
     if (p === 'resolve') { pill(''); openReport(false); launch() }
     if (p === 'report') {
       pill(''); shellCamera(false); openReport(true)
       reportLeft = REPORT_SECONDS; $('#nextBtn').textContent = `NEXT ROUND ▸ ${reportLeft}`
-      if (myView.outcome) showEnd()
+      hush()
+      // the intelligence officer presents the report (and whoever else has news); the countdown waits for them
+      talk(told).then(() => { if (myView.outcome && phase === 'report') showEnd() })
     }
     if (p !== 'resolve') shots.forEach(x => { x.flying = false }) // the shell has landed: it is the last shot now
     showShots()
@@ -501,7 +511,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   }
   let reportLeft = 0
   setInterval(() => {
-    if (phase === 'report' && !myView.outcome) { // the report's own countdown, on its button
+    if (phase === 'report' && !myView.outcome && !talking()) { // the report's own countdown, on its button, once the cast has spoken
       reportLeft = Math.max(0, reportLeft - 1)
       $('#nextBtn').textContent = `NEXT ROUND ▸ ${reportLeft}`
       if (!reportLeft) $('#nextBtn').click()
@@ -611,11 +621,14 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   const li = (n, text, cls = '') => `<li class="${cls}" data-augmented-ui="tl-clip"><span>${n}</span><span>${text}</span></li>`
   // the miss is measured along the line from where the battery fired
   const fromBattery = sh => ({ x: sh.track[0][0], z: sh.track[0][2] })
+  let told = [] // what the cast says as the report opens
   function land() {
     if (landed) return
     landed = true
     for (const range of result.dug) ground.update(range) // every crater of the round appears as the shells land
+    const prior = myView.me
     myView = viewFor(match, 1) // what you know now
+    told = toldOf(prior)
     showFront(myView.front)
     const lines = []
     const shot = result.shots.find(x => x.side === 1)
@@ -679,6 +692,39 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     drawOrderMarks()
   }
 
+  // the round in the cast's words: the shot, what the fog showed, what was lost, the front, and the end
+  function toldOf(was) {
+    const out = [], say = (event, values) => out.push(...lines(event, values))
+    if (myView.outcome) say(`end.${myView.outcome.result}`, { reason: myView.outcome.reason })
+    const shot = result.shots.find(x => x.side === 1)
+    if (shot) {
+      const record = myView.myShots.find(x => x.n === shot.n), hits = record.hits.filter(h => h.side !== 1)
+      const target = fired.targetName.toLowerCase()
+      if (hits.length) say('report.hit', { target, what: hits.map(h => h.name.toLowerCase()).join(', ') })
+      else if (shot.impact) {
+        const mm = miss(fromBattery(shot), shot.order.target, shot.impact)
+        const told = `${Math.round(Math.abs(mm.long))} m ${mm.long > 0 ? 'long' : 'short'}, ${Math.round(Math.abs(mm.right))} m ${mm.right > 0 ? 'right' : 'left'}`
+        say(Math.hypot(mm.long, mm.right) < 60 ? 'report.close' : 'report.miss', { target, miss: told })
+      } else say('report.miss', { target, miss: 'off the map' })
+      const seen = shot.seen.map(x => myView.detected.find(d => d.side === x.side && d.id === x.id)).filter(Boolean)
+      if (seen.length) say('report.found', { what: seen.map(d => d.name.toLowerCase()).join(', ') })
+      for (const h of hits.filter(h => h.kind === 'barracks')) say('report.enemyBarracksLost', { segment: h.id.split('-')[1] })
+    } else say('report.held')
+    for (const x of myView.incoming.filter(i => i.round === result.round)) {
+      if (x.lost.length) { say('report.lost', { what: x.lost.map(n => n.toLowerCase()).join(', ') }); continue }
+      const c = fromMap(x.impact), near = own.map(q => ({ q, d: Math.hypot(c.x - q.x, c.z - q.z) })).sort((a, b) => a.d - b.d)[0]
+      if (near.d < 500) say('report.incoming', { distance: `${Math.round(near.d)} m`, near: near.q.name.toLowerCase() })
+    }
+    const lost = kind => myView.me[kind].filter(x => !x.alive && was[kind].find(y => y.id === x.id)?.alive)
+    for (const d of lost('depots')) say('report.depotLost', { segment: d.segment })
+    const barracksGone = lost('barracks')
+    for (const b of barracksGone) say('report.barracksLost', { segment: b.segment, left: myView.me.barracks.filter(x => x.alive).length })
+    const pushed = myView.front.segments.filter(g => g.state === 'collapsing')
+    if (pushed.length && !barracksGone.length) say('report.pushed', { segments: pushed.map(g => `${g.segment} ${Math.round(g.pushed * 100)}%`).join(', ') })
+    for (const c of result.front.collapsed) say(c.side === 1 ? 'report.collapsed' : 'report.enemyCollapsed', { segment: c.segment })
+    return out
+  }
+
   function drawOwn() {
     const alive = { battery: myView.me.battery.alive }
     for (const x of [...myView.me.barracks, ...myView.me.depots]) alive[x.id] = x.alive
@@ -695,11 +741,18 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   setPhase('setup')
   centre(1)
 
+  const explained = new Set() // what has been explained this match
   // a tap on the map, in map metres
   function tap(x, z) {
     if (phase === 'setup') return setupTap(fromMap({ x, z }))
+    if (arm === 'move' && battery().alive) return setMove({ x, z })
+    // a tap on one of your own pieces: whoever runs it explains it, at length the first time in a match
+    const c = fromMap({ x, z }), mine = own.map(q => ({ q, gap: Math.hypot(q.x - c.x, q.z - c.z) })).sort((a, b) => a.gap - b.gap)[0]
+    if (mine.gap < 90) {
+      const all = lines(`explain.${mine.q.kind}`)
+      return explained.has(mine.q.kind) ? bark(all.slice(0, 1)) : (explained.add(mine.q.kind), talk(all))
+    }
     if (!battery().alive) return
-    if (arm === 'move') return setMove({ x, z })
     // a tap on (or near) a detected structure aims at it; anywhere else, at that spot
     const near = (myView.detected || []).filter(d => d.alive).map(d => ({ d, gap: Math.hypot(d.x - x, d.z - z) })).sort((a, b) => a.gap - b.gap)[0]
     if (near && near.gap < 150) return targetSeen(near.d)

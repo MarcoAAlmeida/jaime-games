@@ -10,6 +10,8 @@ import { crewAim, outlook, CREW } from '../src/crew.js'
 import { random } from '../src/terrain.js'
 import { FRONT, cellsFor } from '../src/front.js'
 import { aiOrder, aiMemory, DIFFICULTY } from '../src/ai.js'
+import { parseScript, problems } from '../src/script.js'
+import { readFileSync } from 'node:fs'
 
 const sum = t => t.height.reduce((a, h, i) => (a + h * ((i % 97) + 1)) % 1e9, 0)
 const a = makeTerrain(seedFrom('dunes'), 1024, 8), b = makeTerrain(seedFrom('dunes'), 1024, 8)
@@ -287,6 +289,13 @@ assert.deepEqual(toOrder({ mode: 'shoot', target: { x: 1.234, z: 5 }, move: { x:
   assert.deepEqual([a.shot.k, b.shot.k, c.shot.k], [1, 2, 1], 'moving resets the bracket')
   assert.equal(outlook({ from, target, xp: 0, moved: false, bracket: b.bracket }).k, 3, 'and the outlook knows which shot comes next')
   assert.ok(outlook({ from, target, xp: 0, moved: true, bracket: null }).expected > outlook({ from, target, xp: 0, moved: false, bracket: null }).expected, 'a stationary battery expects a better first shot')
+}
+
+// the cast's script files: each nation has lines for every event, a name for every role, and only the values each event gives
+for (const nation of ['qasr', 'dunes']) {
+  const file = `script/${nation}.txt`
+  const found = problems(parseScript(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), file), file)
+  assert.deepEqual(found, [], found.join('\n'))
 }
 
 console.log(`attrition: ok, heights ${lo.toFixed(1)} to ${hi.toFixed(1)} m, riverbed ${(bed * 100).toFixed(1)}% of the map; `

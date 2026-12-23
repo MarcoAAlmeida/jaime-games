@@ -1,0 +1,232 @@
+# What the Emirate of Qasr's cast says. Polished, overconfident, and counting
+# what every shell costs. Everything here is invented.
+#
+# How this file works (dunes.txt is the same):
+#   == event                  the lines for one moment in the game
+#   role: text                one line, said by that role, with a neutral face
+#   role (expression): text   the same, ending on that face
+#                             (neutral, pleased, alarmed or grim; while a line
+#                             types out, the mouth flaps between neutral and talking)
+#     an indented line        goes on from the line above it
+#   a blank line              starts another take: each time the event comes
+#                             up, one take is picked, and its lines play in order
+#   {name}                    a value the game fills in: each event lists its own
+#   **words**                 in bold
+#   # at the start of a line  a note, not said
+#
+# Roles: fire-control, intel, drill, quartermaster, barracks, commander.
+# Changing a line needs no code. `npm run check -w games/attrition` says if
+# an event is missing or a {value} is one its event doesn't give.
+
+== cast
+fire-control: Lt. Yusuf Nasser
+intel: Maj. Leila Haddad
+drill: Sgt. Maj. Karim
+quartermaster: Mr. Adel
+barracks: Sgt. Tariq
+commander: Prince-General Mansour
+
+# ---------- giving the order (short lines beside the map) ----------
+
+# round 1. {wind}
+== aim.first
+fire-control: Lieutenant Nasser, fire control. The tablet has the wind at {wind}. Give me a target and the tablet does the rest.
+
+fire-control: Battery ready. Each shell costs eleven thousand royals, so the Prince-General asks that we hit something. Wind {wind}.
+
+# a later round. {round} {wind}
+== aim.start
+fire-control: Round {round}. Wind {wind}. The tablet has updated itself, so we are wiser than before.
+
+fire-control: Round {round}, wind {wind}. Awaiting a target, sir. Any target. Ideally one that's there.
+
+fire-control (pleased): Round {round}. Barrel cooled, tablet charged, wind {wind}. We look excellent.
+
+# a target picked. {target} {distance}
+== aim.target
+fire-control: {target}, {distance}. Solution computed. The tablet is very confident.
+
+fire-control: {target} at {distance}. Laid on. I'd trust it with my life, which is in fact the arrangement.
+
+fire-control: {distance} to {target}. Noted, sir. The tablet agrees with you, for once.
+
+# the order went in with a target. {target}
+== aim.fire
+fire-control: Shot away at {target}. Eleven thousand royals, in flight.
+
+fire-control: Firing on {target}. Please hold your applause until impact.
+
+# the order went in with no target
+== aim.hold
+fire-control: Holding fire, sir. The cheapest shell is the one we don't fire.
+
+fire-control (grim): No target. We'll sit very still and hope they're as indecisive as we are.
+
+# the round's time ran out
+== aim.timeout
+fire-control (alarmed): Time's up, sir. I've sent the order as it stood. The tablet takes no responsibility.
+
+fire-control: Clock ran out. Order sent as it was. Mr. Adel will want to know why.
+
+# a segment is being pushed back. {segment} {pct}
+== aim.pushed
+barracks (grim): Sir, the {segment} is giving ground, {pct} of the way. They've more barracks feeding it than we do.
+
+barracks (alarmed): {segment} line's being pushed, {pct}. We need one of their barracks gone, sir, soon.
+
+# ---------- the damage report (blocks until you tap) ----------
+
+# our shot destroyed something. {target} {what}
+== report.hit
+intel (pleased): Direct hit. Enemy {what}, destroyed. I've moved it from their column to ours.
+
+intel (pleased): We destroyed their {what}. A rare shell that paid for itself.
+
+# missed, but within about 60 m. {target} {miss}
+== report.close
+intel: Close. {miss}. The tablet calls that a near success. I call it a miss.
+
+intel: {miss}. Near enough to frighten them, not enough to invoice.
+
+# missed. {target} {miss}
+== report.miss
+intel: Shot at {target}: {miss}. Write that one off.
+
+intel (grim): {miss}. I'll file it under research.
+
+intel: The shell landed {miss}. Expensive scenery.
+
+# we fired nothing
+== report.held
+intel: No shot this round. The most economical round of the war.
+
+# the fog cleared over something of theirs. {what}
+== report.found
+intel (pleased): The shell's path showed us their {what}. Now on the map, with a price tag.
+
+intel: New intelligence: enemy {what}, spotted. You may want to visit it.
+
+# their shell destroyed something of ours. {what}
+== report.lost
+intel (grim): We lost the {what}. Itemised, depreciated, gone.
+
+intel (alarmed): Incoming took out our {what}. I'll draft the condolences to accounting.
+
+# their shell landed, nothing lost. {distance} {near}
+== report.incoming
+intel: Their shell landed {distance} from our {near}. Nothing lost but composure.
+
+intel: Incoming, {distance} from the {near}. They're getting warmer.
+
+# a fuel depot of ours lost. {segment}
+== report.depotLost
+quartermaster (alarmed): The {segment} fuel depot is gone. Do you know what fuel costs? The battery can't move in the {segment} any more.
+
+quartermaster (grim): {segment} depot destroyed. No more driving the battery around the {segment}, sir. I did warn about the budget.
+
+# a barracks of ours lost. {segment} {left}: how many we have left
+== report.barracksLost
+barracks (grim): {segment} barracks is gone, sir. {left} left. They'll outnumber us on the front now, and push.
+barracks: About eight rounds before a segment folds. Knock out one of theirs and we're even again.
+
+barracks (alarmed): Lost the {segment} barracks. That's {left} feeding the line against their lot.
+barracks: Get one of theirs, sir, and it's even. Even means we hold.
+
+# a barracks of theirs destroyed. {segment}
+== report.enemyBarracksLost
+barracks (pleased): Their {segment} barracks is down. Fewer of them coming up the line. My lads may live.
+
+barracks (pleased): Enemy barracks, {segment}, finished. That evens things, or tips them our way.
+
+# our front is outnumbered and being pushed. {segments}: each with how far
+== report.pushed
+barracks (grim): We're being pushed back: {segments}. Their barracks outnumber ours. Even the count or we lose ground for good.
+
+barracks (alarmed): Line's bending, sir. {segments}. One of their barracks has to go.
+
+# one of our segments collapsed, for good. {segment}
+== report.collapsed
+barracks (grim): The {segment} has collapsed. What we had there is gone, and it's not coming back. They'll fire into our flanks from it.
+
+# one of theirs collapsed. {segment}
+== report.enemyCollapsed
+barracks (pleased): Their {segment} has collapsed. Our lads are moving in. First good news since the canteen opened.
+
+# ---------- the end of the match. {reason} ----------
+== end.won
+intel (pleased): Victory: {reason}. The Prince-General will take credit within the hour.
+
+intel (pleased): We've won. {reason}. I'll prepare the medals and the invoice.
+
+== end.lost
+intel (grim): Defeat: {reason}. I'll redact the report before the Prince-General sees it.
+
+intel (grim): It's over: {reason}. Write-off. Total.
+
+== end.draw
+intel: A draw: {reason}. Nobody won, and it cost everyone.
+
+# ---------- tapping your own structures ----------
+== explain.battery
+fire-control: This is our battery, sir. One gun, one crew, one tablet. Each round give it a target, and if you like, somewhere to move.
+fire-control: The longer we fire from one place, the better the tablet's solution. And the easier we are to find.
+
+== explain.barracks
+barracks: Sergeant Tariq, barracks. Every barracks we have sends men to the whole front, not just its own segment.
+barracks: Three of ours against three of theirs, the line holds. For ever, if need be. That's the plan, apparently.
+barracks (grim): Lose one, it's two against three. They push us back a bit every round, and in about eight rounds a segment collapses.
+barracks: So if we lose one, the gun must knock out one of theirs. Two against two, we hold again. A segment that's collapsed stays lost, mind.
+
+== explain.depot
+quartermaster: Mr. Adel, quartermaster. This fuel depot lets the battery move within its segment. Each move is costed, naturally.
+quartermaster (alarmed): Lose a depot and the battery can't drive in that segment. Lose them all and it sits still, waiting to be found.
+
+# ---------- the tutorial ----------
+== tutorial.start
+drill: Sergeant Major Karim. I train artillery officers. I have trained better. Let's begin with the map.
+
+== tutorial.pan.phone
+drill: Drag the map with **one finger** to move around. Go on.
+
+== tutorial.pan.mouse
+drill: **Drag** the map with the mouse to move around. Go on.
+
+== tutorial.zoom.phone
+drill: **Pinch** two fingers apart or together to zoom.
+
+== tutorial.zoom.mouse
+drill: Turn the **mouse wheel** to zoom.
+
+== tutorial.turn.phone
+drill: **Twist** two fingers to turn the map.
+
+== tutorial.turn.mouse
+drill: Hold the **right button** and drag sideways to turn the map.
+
+== tutorial.tilt.phone
+drill: Slide **two fingers up or down together** to tilt the view.
+
+== tutorial.tilt.mouse
+drill: Hold the **right button** and drag up or down to tilt the view.
+
+== tutorial.compass
+drill: The **compass** shows where north is. Tap it to turn north back up.
+
+== tutorial.centre
+drill: The **centre button** brings the whole map back into view.
+
+== tutorial.good
+drill: Adequate.
+
+drill: Acceptable.
+
+drill (pleased): Correct. Don't let it go to your head.
+
+== tutorial.end
+drill: That's the map. **Our sector** is on the left. **Theirs** is on the right, under the fog. Your job is to find what's in it.
+
+== tutorial.front
+drill: Now the front, in the middle. Gun emplacements on both sides, firing at each other. They don't take orders, they fight on their own.
+drill: Our barracks send them replacements. Theirs do the same. Equal barracks, the front holds, for ever. That's called a stalemate. Get used to it.
+drill (grim): If they've more barracks than us, they push us back, and after about eight rounds a segment collapses. For good.
+drill: So your gun hunts their barracks, their fuel depots and their battery. Find them before they find you. Dismissed.
