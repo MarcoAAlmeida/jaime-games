@@ -31,6 +31,7 @@ import { DIFFICULTY } from './ai.js'
 import { outlook, levelFor } from './crew.js'
 import { makeFrontView } from './frontview.js'
 import { choice, keepChoice } from './choice.js'
+import { myNation, theirNation } from './nation.js'
 
 const TURN_SECONDS = 30
 const RECENT = 3 // the last few impacts show their settings on the map
@@ -53,7 +54,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   // ---------- things on the map ----------
   const mat = (hex) => { const m = new StandardMaterial(hex, scene); m.disableLighting = true; m.emissiveColor = Color3.FromHexString(hex); return m }
   const box = (x, z, w, d, h, m) => { const b = CreateBox('b', { width: w, depth: d, height: h }, scene); b.position = at(x, z, h / 2); b.material = m; return b }
-  const ownMat = mat('#9cc3d9'), lostMat = mat('#4d5b63'), enemyMat = mat('#d6313b')
+  const ownMat = mat(myNation().map), lostMat = mat('#4d5b63'), enemyMat = mat(theirNation().map) // your nation's colour and the enemy's (src/nation.js)
   const fogMat = mat('#4ed8af'); fogMat.alpha = 0.16; fogMat.backFaceCulling = false
   // your sector: the pieces you lay out, starting from the seed's layout (src/layout.js)
   const sectors = sectorsFor(size)
@@ -135,7 +136,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       ai = new Worker(new URL('./aiworker.js', import.meta.url), { type: 'module' })
       ai.postMessage({ level })
     }
-    $('#vs').textContent = ai ? `VS AI · ${level.toUpperCase()}` : 'SANDBOX · ENEMY HOLDS FIRE'
+    $('#vs').innerHTML = myNation().emblem + (ai ? `${myNation().short.toUpperCase()} VS AI · ${level.toUpperCase()}` : `${myNation().short.toUpperCase()} · SANDBOX · ENEMY HOLDS FIRE`)
     match = makeMatch({ seed, size, sides: [
       { id: 1, sector: sectors[0], layout: Object.fromEntries(mapped().map(q => [q.id, { x: q.x, z: q.z }])), xp: xpStart },
       { id: 2, sector: sectors[1], layout: theirs, xp: ai ? DIFFICULTY[level].xp : 0 },
@@ -326,7 +327,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       movePin.move(c.x, c.z)
       const pts = []
       for (let i = 0; i <= 24; i++) { const u = i / 24; pts.push(at(a.x + (c.x - a.x) * u, a.z + (c.z - a.z) * u, 6)) }
-      moveLine = CreateLines('move', { points: pts }, scene); moveLine.color = Color3.FromHexString('#9cc3d9')
+      moveLine = CreateLines('move', { points: pts }, scene); moveLine.color = Color3.FromHexString(myNation().light)
     }
   }
   // the round's time left, on the button too: at zero the order goes in as it stands
@@ -707,5 +708,10 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     if (em && em.gap < 80) return setTarget({ x: em.q.x, z: em.q.z }, `Emplacement, ${em.q.segment}`)
     setTarget({ x, z }, 'Spot')
   }
-  return { tap }
+  // your nation, picked on the splash after the map was made
+  function recolour() {
+    ownMat.emissiveColor = Color3.FromHexString(myNation().map); enemyMat.emissiveColor = Color3.FromHexString(theirNation().map)
+    frontView.recolour()
+  }
+  return { tap, recolour }
 }

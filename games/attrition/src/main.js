@@ -23,6 +23,7 @@ import { makeScreen } from './screen.js'
 import { autoFullscreen } from './fullscreen.js'
 import { makeTutorial } from './tutorial.js'
 import { startChoice, setChoice } from './choice.js'
+import { NATIONS, myNation, setNation, paint } from './nation.js'
 import 'augmented-ui/augmented-ui.min.css'
 import '@fontsource/chakra-petch/500.css'
 import '@fontsource/chakra-petch/600.css'
@@ -50,6 +51,14 @@ const canvas = document.getElementById('map')
 const hud = document.getElementById('hud')
 const debug = params.has('debug')
 const splash = document.getElementById('splash')
+// your nation, picked on the splash and remembered: its colours go into the page before anything is drawn
+paint()
+const nations = document.getElementById('nations')
+const drawNations = () => {
+  nations.innerHTML = Object.values(NATIONS).map(n => `<button role="radio" data-nation="${n.id}" aria-checked="${n.id === myNation().id}">${n.emblem}<b>${n.name.replace(/^The /, '').toUpperCase()}</b><small>${n.about}</small></button>`).join('')
+}
+drawNations()
+nations.onclick = e => { const b = e.target.closest('[data-nation]'); if (b) { setNation(b.dataset.nation); drawNations(); window.attrition?.screen.recolour() } }
 if (debug || chosen) splash.hidden = true
 autoFullscreen()
 const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, false)

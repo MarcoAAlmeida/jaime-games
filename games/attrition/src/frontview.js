@@ -10,14 +10,15 @@ import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js'
 import { CreateBox } from '@babylonjs/core/Meshes/Builders/boxBuilder.js'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js'
 import { CreateLineSystem } from '@babylonjs/core/Meshes/Builders/linesBuilder.js'
+import { myNation, theirNation } from './nation.js'
 import { FRONT, HEX_R, cellsFor } from './front.js'
 import { SEGMENTS, bandOf } from './layout.js'
 
-const COLOUR = { 1: '#9cc3d9', 2: '#d6313b' } // yours, theirs: as your pieces and the enemy's
 const RATE = 90 // ms between tracers
 const FLIGHT = 0.7 // s a tracer takes to cross
 
 export function makeFrontView({ scene, camera, size, at, pin }) {
+  const COLOUR = { 1: myNation().map, 2: theirNation().map } // yours, theirs: your nation's colour and the enemy's
   const half = size / 2
   const mat = (hex, k = 1) => {
     const m = new StandardMaterial('front', scene); m.disableLighting = true
@@ -135,5 +136,11 @@ export function makeFrontView({ scene, camera, size, at, pin }) {
       if (best) pairs.push({ from: at(e.x - half, e.z - half, FRONT.size.h), to: at(best.x - half, best.z - half, FRONT.size.h / 2) })
     }
   }
-  return { update, labels }
+  // your nation picked on the splash after the map was made: its colours
+  function recolour() {
+    COLOUR[1] = myNation().map; COLOUR[2] = theirNation().map
+    for (const s of [1, 2]) for (let hp = 1; hp <= FRONT.hp; hp++) mats[s][hp].emissiveColor = Color3.FromHexString(COLOUR[s]).scale(0.45 + 0.55 * hp / FRONT.hp)
+    drawnStates = '' // the strip is drawn again at the next update
+  }
+  return { update, labels, recolour }
 }
