@@ -242,3 +242,9 @@ body.touring #report, body.touring #reportBtn { display: none !important; }
 #levels { margin-top: 12px; align-items: center; }
 #levels .k { font: 600 11px var(--mono); letter-spacing: .08em; }
 #matchBtn:not(:disabled) { border-color: var(--orange); }
+/* the enemy shell's camera, small, in the shell camera's corner */
+#incoming { position: absolute; right: 10px; bottom: 10px; width: 34%; border: 1px solid var(--red); z-index: 1; } /* see-through: the camera draws on the canvas below */
+#incoming .band { padding: 3px 8px; font: 700 10.5px var(--mono); letter-spacing: .1em; color: #ff8a82; background: #16110fe0; }
+#incomingView { aspect-ratio: 16 / 10; }
+#fireBtn small { display: block; margin-top: 2px; font: 600 12px var(--mono); letter-spacing: .04em; opacity: .85; }
+#fireBtn small:empty { display: none; }

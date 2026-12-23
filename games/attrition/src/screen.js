@@ -35,6 +35,7 @@ const TURN_SECONDS = 30
 const RECENT = 3 // the last few impacts show their settings on the map
 const HOLD = 1200 // ms the shell camera stays on the impact before the report opens
 const REPORT_SECONDS = 15 // the damage report goes on to the next round by itself after this
+const INCOMING = 1 // how much of the enemy shell's flight its camera shows, from the end (all of it, until the fog of war rules come)
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
 
@@ -306,7 +307,8 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       $('#bracketBar').style.width = '0%'
     }
     const fires = !!order.target, moves = order.mode === 'shoot-and-move' && !!order.move
-    $('#fireBtn').innerHTML = fires && moves ? 'SHOOT<br>&amp; MOVE' : fires ? 'SHOOT' : moves ? 'MOVE' : 'HOLD'
+    $('#fireBtn').dataset.label = fires && moves ? 'SHOOT<br>&amp; MOVE' : fires ? 'SHOOT' : moves ? 'MOVE' : 'HOLD'
+    paintFire()
     $('#note').textContent = !b.alive ? 'Your battery is destroyed.' : !fires ? 'No target: the battery holds its fire.' : ''
     drawOrderMarks()
     drawIntel()
@@ -326,6 +328,8 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       moveLine = CreateLines('move', { points: pts }, scene); moveLine.color = Color3.FromHexString('#9cc3d9')
     }
   }
+  // the round's time left, on the button too: at zero the order goes in as it stands
+  function paintFire() { $('#fireBtn').innerHTML = `${$('#fireBtn').dataset.label || 'SHOOT'}<small>${phase === 'aim' ? `0:${String(secs).padStart(2, '0')}` : ''}</small>` }
   const orderNow = () => toOrder({ mode: order.mode, target: order.target, move: order.move, override: order.override ? { el: aim.el, charge: aim.ch } : null })
   const settings = a => `${deg(a.az)} · ${a.el.toFixed(2)}° · ${a.charge.toFixed(2)}%`
 
@@ -401,16 +405,21 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   const shellCam = new FreeCamera('shell', at(0, 0, 400), scene)
   shellCam.minZ = 2; shellCam.maxZ = size * 4; shellCam.fov = 0.9
   shellCam.layerMask = MAP | HIDDEN // it sees what the fog keeps off the map
-  let camOn = false
+  // and a smaller one in its corner for the enemy's shell (INCOMING: how much of its flight)
+  const enemyCam = new FreeCamera('incoming', at(0, 0, 400), scene)
+  enemyCam.minZ = 2; enemyCam.maxZ = size * 4; enemyCam.fov = 0.9
+  enemyCam.layerMask = MAP
+  let camOn = false, insetOn = false
+  const viewOf = el => { const r = el.getBoundingClientRect(), w = canvas.clientWidth, h = canvas.clientHeight; return new Viewport(r.left / w, 1 - r.bottom / h, r.width / w, r.height / h) }
   function placeShellView() {
     if (!camOn) return
-    const r = $('#shellView').getBoundingClientRect(), w = canvas.clientWidth, h = canvas.clientHeight
-    shellCam.viewport = new Viewport(r.left / w, 1 - r.bottom / h, r.width / w, r.height / h)
+    shellCam.viewport = viewOf($('#shellView'))
+    if (insetOn) enemyCam.viewport = viewOf($('#incomingView'))
   }
-  function shellCamera(on) {
-    camOn = on; $('#shell').hidden = !on
+  function shellCamera(on, inset = false) {
+    camOn = on; insetOn = on && inset; $('#shell').hidden = !on; $('#incoming').hidden = !insetOn
     layer.hidden = on // the labels belong to the map, not to the shell's view
-    scene.activeCameras = on ? [camera, shellCam] : [camera]
+    scene.activeCameras = on ? (insetOn ? [camera, shellCam, enemyCam] : [camera, shellCam]) : [camera]
     scene.cameraToUseForPointers = camera
     placeShellView()
   }
@@ -498,10 +507,11 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     if (phase !== 'aim') { $('#clock').textContent = '–:––'; return }
     secs = Math.max(0, secs - 1)
     $('#clock').textContent = '0:' + String(secs).padStart(2, '0')
+    paintFire()
     if (!secs) setPhase('locked') // out of time: the order stands as it is
   }, 1000)
 
-  const shellMat = mat('#ffffff')
+  const shellMat = mat('#ffffff'), enemyShellMat = mat('#ff5a4f')
   const pts = track => track.map(([x, y, z]) => new Vector3(x - half, y, z - half))
   // your shots' tracks: wide lines, a dark edge round a bright core so they stand off the sand.
   // The last shot is white and always shown; past ones are orange, shown only with PAST SHOTS
@@ -537,16 +547,25 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     if (ai && enemyOrder) orders[2] = enemyOrder
     result = resolveRound(match, terrain, orders)
     landed = false
-    const mineShot = result.shots.find(x => x.side === 1)
+    const mineShot = result.shots.find(x => x.side === 1), theirShot = result.shots.find(x => x.side !== 1)
     flights = []
-    if (mineShot) { // only your own shell is followed; under fog the enemy's shows only its crater
+    if (mineShot) {
       const shell = CreateSphere('shell', { diameter: 40 }, scene); shell.material = shellMat
       const path = pts(mineShot.track)
       shots.push({ lines: trackLines(path), pin: null, flying: true })
       showShots()
-      flights = [{ pts: path, playback: mineShot.playback, shell, t: 0 }]
-      $('#camShot').textContent = mineShot.n
-      shellCamera(true)
+      flights.push({ pts: path, playback: mineShot.playback, shell, t: 0, wait: 0, cam: shellCam })
+    }
+    if (theirShot && theirShot.track.length > 2) { // the enemy's, landing as yours does
+      const all = pts(theirShot.track), tail = all.slice(Math.floor(all.length * (1 - INCOMING)))
+      const shell = CreateSphere('incoming', { diameter: 40 }, scene); shell.material = enemyShellMat
+      shell.setEnabled(false)
+      const playback = Math.max(1.5, theirShot.playback * INCOMING), mine = flights[0]
+      flights.push({ pts: tail, playback, shell, t: 0, wait: mine ? Math.max(0, mine.playback - playback) : 0, cam: mine ? enemyCam : shellCam })
+    }
+    if (flights.length) {
+      $('#camTitle').textContent = mineShot ? `SHELL CAM · SHOT ${mineShot.n}` : 'INCOMING · NO SHOT OF YOURS THIS ROUND'
+      shellCamera(true, !!(mineShot && flights.length > 1))
     } else {
       pill('NO SHOT THIS ROUND')
       holding = setTimeout(() => { land(); toReport() }, 1500)
@@ -554,26 +573,32 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   }
   scene.onBeforeRenderObservable.add(() => {
     placeShellView()
-    const f = flights[0]
-    if (!f) return
-    f.t = Math.min(1, f.t + scene.getEngine().getDeltaTime() / 1000 / f.playback)
-    const n = f.pts.length - 1, i = f.t * n, k = Math.floor(i)
+    if (!flights.length) return
+    const dt = scene.getEngine().getDeltaTime() / 1000
+    for (const f of flights) {
+      if (f.wait > 0) { f.wait -= dt; if (f.wait > 0) { follow(f, 0); continue } }
+      f.shell.setEnabled(true)
+      f.t = Math.min(1, f.t + dt / f.playback)
+      follow(f, f.t)
+    }
+    if (flights.every(f => f.t >= 1)) finish()
+  })
+  // a camera rides behind its shell, looking along the way it flies
+  function follow(f, t) {
+    const n = f.pts.length - 1, i = t * n, k = Math.floor(i)
     const p = Vector3.Lerp(f.pts[k], f.pts[Math.min(n, k + 1)], i - k), ahead = f.pts[Math.min(n, k + 6)]
     f.shell.position = p
     const back = ahead.subtract(p)
     if (back.lengthSquared() > 1e-6) {
       back.normalize()
-      shellCam.position = p.subtract(back.scale(260)).add(new Vector3(0, 60, 0))
-      shellCam.setTarget(ahead)
+      f.cam.position = p.subtract(back.scale(260)).add(new Vector3(0, 60, 0))
+      f.cam.setTarget(ahead)
     }
-    if (f.t < 1) return
-    finish()
-  })
+  }
   // every shell has landed (or the camera was dismissed): the craters, then the report
   function finish(now = false) {
-    const f = flights[0]
+    for (const f of flights) f.shell.dispose()
     flights = []
-    if (f) f.shell.dispose()
     land()
     clearTimeout(holding)
     holding = setTimeout(toReport, now ? 0 : HOLD)

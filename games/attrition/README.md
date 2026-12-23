@@ -23,7 +23,8 @@ that centres the map) and the tactical screen over it.
   north, centre and south). The seed gives a first layout; pick a piece and
   tap where it goes, then START. The enemy's layout, in the east third, comes
   from the seed too and stays hidden.
-- **Orders.** Each round (30 s) you give the battery one order in its panel:
+- **Orders.** Each round (30 s, counting down on the fire button too; at zero
+  the order goes in as it stands) you give the battery one order in its panel:
   tap the map for a target (or a detected structure, or its panel's TARGET
   THIS), and the azimuth comes free; SHOOT, or SHOOT & MOVE toward a point you
   tap. The battery moves 250 m a round, only inside a segment whose fuel
@@ -42,7 +43,8 @@ that centres the map) and the tactical screen over it.
   under them are detected, drawn in red and given a panel. The shell camera
   sees through the fog: whatever of the enemy's layout it flies over shows.
 - **The round** resolves every shell in one simulation, with a large shell
-  camera while yours flies; dismissing it opens the damage report: your
+  camera while yours flies and a smaller INCOMING one in its corner on the
+  enemy's (or the large one, if you held fire); dismissing it opens the damage report: your
   shot, what it hit, what the fog showed, what you lost, where the battery
   went. It goes on to the next round by itself after 15 s (counting down on
   NEXT ROUND). A tap on the map, or TARGET THIS, picks the target at any
