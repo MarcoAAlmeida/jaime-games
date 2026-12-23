@@ -82,7 +82,7 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 - `?cell=` metres between height samples (default 8).
 - `?reveal` shows the enemy's layout on the map (grey tags with a ?), to try things out without the hunt.
 - `?xp=` your crew's starting experience (0 green, 6 trained, 15 seasoned, 28 veteran, 45 elite), to try the levels.
-- `?play=sandbox` or `?play=match` straight into the game, past the splash (SAME MAP and NEW MAP keep it); `?ai=easy|normal|hard` the AI in a match.
+- `?play=sandbox` or `?play=match` straight into the game, past the splash, this once (the address then drops it); `?ai=easy|normal|hard` the AI in a match. What you pick on the splash is kept for the tab, not in the address: a reload shows the splash again, SAME MAP and NEW MAP play the same way past it. The top band says which you're in (SANDBOX · ENEMY HOLDS FIRE, or VS AI · NORMAL).
 - `?debug` slice 0's readout (seed, frame rate, tiles, triangles, timings), and a tap drops a crater.
 
 | File | What |
@@ -102,6 +102,7 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 | `src/aiworker.js` | the AI's seat in the browser, a Web Worker |
 | `src/frontview.js` | the front on screen: the strip, emplacements, each segment's balance, tracers |
 | `src/screen.js`, `src/screen.css` | the tactical screen: status and wind, setup, the battery panel, detected-structure panels, the damage report, the shell camera, the end, labels pinned to the ground, and the round |
+| `src/choice.js` | what was picked on the splash, kept for the tab |
 | `src/tutorial.js` | the first tutorial: six steps that teach the map, each watching the camera until you have done it |
 | `src/fullscreen.js` | full screen with no button |
 | `src/main.js` | the page: engine, the splash, the debug readout, the URL parameters |

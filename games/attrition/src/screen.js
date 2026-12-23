@@ -30,6 +30,7 @@ import { makeMatch, viewFor, resolveRound, toOrder, moveFor, MOVE, FOG } from '.
 import { DIFFICULTY } from './ai.js'
 import { outlook, levelFor } from './crew.js'
 import { makeFrontView } from './frontview.js'
+import { choice, keepChoice } from './choice.js'
 
 const TURN_SECONDS = 30
 const RECENT = 3 // the last few impacts show their settings on the map
@@ -128,13 +129,13 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   // in the sandbox the enemy battery holds its fire (the front still fights)
   let ai = null, level = 'normal'
   function begin() {
-    const q = new URLSearchParams(location.search)
-    if (q.get('play') === 'match') {
-      level = DIFFICULTY[q.get('ai')] ? q.get('ai') : 'normal'
+    const c = choice() // what was picked on the splash (src/choice.js)
+    if (c.mode === 'match') {
+      level = DIFFICULTY[c.ai] ? c.ai : 'normal'
       ai = new Worker(new URL('./aiworker.js', import.meta.url), { type: 'module' })
       ai.postMessage({ level })
     }
-    $('#vs').textContent = ai ? `VS AI · ${level.toUpperCase()}` : 'SANDBOX'
+    $('#vs').textContent = ai ? `VS AI · ${level.toUpperCase()}` : 'SANDBOX · ENEMY HOLDS FIRE'
     match = makeMatch({ seed, size, sides: [
       { id: 1, sector: sectors[0], layout: Object.fromEntries(mapped().map(q => [q.id, { x: q.x, z: q.z }])), xp: xpStart },
       { id: 2, sector: sectors[1], layout: theirs, xp: ai ? DIFFICULTY[level].xp : 0 },
@@ -470,7 +471,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     $('#end').hidden = false
     $('#nextBtn').textContent = 'MATCH OVER ▸'
   }
-  const restart = seedText => { const q = new URLSearchParams(location.search); q.set('seed', seedText); q.set('play', q.get('play') || 'sandbox'); location.search = q.toString() }
+  const restart = seedText => { const q = new URLSearchParams(location.search); q.set('seed', seedText); keepChoice(); location.search = q.toString() }
   // the enemy's order for the round: the AI's answer, at least a moment after yours (or, if it never answers, its last order again)
   let enemyOrder = null
   function askEnemy() {

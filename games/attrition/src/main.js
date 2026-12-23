@@ -4,8 +4,10 @@
 //   ?seed=<digits or text>   the same seed always gives the same map
 //   ?size=<metres>           the square map's width (default 10240: 10 km, 40 tiles)
 //   ?cell=<metres>           the distance between height samples (default 8)
-//   ?play=sandbox|match      straight into the game, past the splash (SAME MAP and NEW MAP keep it)
+//   ?play=sandbox|match      straight into the game, past the splash, this once (then the address drops it)
 //   ?ai=easy|normal|hard     the AI's difficulty in a match (default normal)
+// What you picked on the splash is kept for the tab (sessionStorage, src/choice.js),
+// not in the address: a reload shows the splash again; SAME MAP and NEW MAP skip it.
 // The splash covers the map while it is made, then offers the tutorial
 // (src/tutorial.js), the sandbox (the enemy holds its fire) and a match
 // against the built-in AI (src/ai.js) at a difficulty.
@@ -20,6 +22,7 @@ import { makeOverlay } from './overlay.js'
 import { makeScreen } from './screen.js'
 import { autoFullscreen } from './fullscreen.js'
 import { makeTutorial } from './tutorial.js'
+import { startChoice, setChoice } from './choice.js'
 import 'augmented-ui/augmented-ui.min.css'
 import '@fontsource/chakra-petch/500.css'
 import '@fontsource/chakra-petch/600.css'
@@ -36,9 +39,10 @@ const HINT = ['drag: pan', 'pinch: zoom', 'twist: turn', '2 fingers ↕: tilt', 
 const params = new URLSearchParams(location.search)
 const seedText = params.get('seed') || String(Math.floor(Math.random() * 1e6))
 const cell = Math.min(32, Math.max(2, Number(params.get('cell')) || 8))
-// Keep the seed in the address, so a reload or a shared link shows the same map.
-if (params.get('seed') !== seedText) {
-  params.set('seed', seedText)
+const chosen = startChoice(params) // ?play= this once, or SAME MAP / NEW MAP carrying the last pick
+// Keep the seed in the address, so a reload or a shared link shows the same map (and not ?play=, which would skip the splash for good).
+if (params.get('seed') !== seedText || params.has('play') || params.has('ai')) {
+  params.set('seed', seedText); params.delete('play'); params.delete('ai')
   history.replaceState(null, '', `${location.pathname}?${params}`)
 }
 
@@ -46,7 +50,7 @@ const canvas = document.getElementById('map')
 const hud = document.getElementById('hud')
 const debug = params.has('debug')
 const splash = document.getElementById('splash')
-if (debug || ['sandbox', 'match'].includes(params.get('play'))) splash.hidden = true
+if (debug || chosen) splash.hidden = true
 autoFullscreen()
 const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, false)
 engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2))
@@ -84,12 +88,7 @@ worker.onmessage = ({ data: terrain }) => {
   hud.hidden = !debug // the readout stays only with ?debug, once the map is made
   // the splash's choices, now that there is a map to show
   const home = () => camera.flyTo({ x: 0, z: 0, radius: camera.limits.far * 0.55 })
-  const play = (mode, ai) => { // kept in the address, so SAME MAP and NEW MAP play the same way
-    const q = new URLSearchParams(location.search); q.set('play', mode)
-    if (ai) q.set('ai', ai); else q.delete('ai')
-    history.replaceState(null, '', `${location.pathname}?${q}`)
-    splash.hidden = true
-  }
+  const play = (mode, ai) => { setChoice({ mode, ai }); splash.hidden = true } // kept for the tab, so SAME MAP and NEW MAP play the same way
   tour = makeTutorial({ camera, scene, onDone: () => { play('sandbox'); home() } })
   document.getElementById('tutorialBtn').onclick = () => { splash.hidden = true; tour.start() }
   document.getElementById('sandboxBtn').onclick = () => play('sandbox')
