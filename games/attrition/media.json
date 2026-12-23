@@ -1,0 +1,365 @@
+{
+  "version": "1",
+  "files": [
+    {
+      "path": "portraits/desert/dunes/barracks/alarmed.webp",
+      "bytes": 73538,
+      "sha256": "ff052467836c85ea6eac6a600a6db43ab345aeae66ab8e5435913ab935ceeb21",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/barracks/grim.webp",
+      "bytes": 67616,
+      "sha256": "b0444d648b651a1ac2fe27d47f7395eb118f11297bb1b4358a7e656ef7d04feb",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/barracks/neutral.webp",
+      "bytes": 69308,
+      "sha256": "766d8b7c18e59173c8b0bf79f03eb0661792075a28ae589638481dc873641860",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/barracks/pleased.webp",
+      "bytes": 68952,
+      "sha256": "d07a4697fc1ddfeeea688b82dbedb3d01af67a13510de0e435079b2407472a50",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/barracks/talking.webp",
+      "bytes": 71712,
+      "sha256": "91b2f13659e7aea5f0b31232ac70a417f14aa3e3174f561f0cb0dbd52100294e",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/commander/alarmed.webp",
+      "bytes": 66934,
+      "sha256": "dcc585fd71d8822cc290a75d0249b7da6817cb1294d9eccdca205bf5b680237b",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/commander/grim.webp",
+      "bytes": 65814,
+      "sha256": "913b8705d394bdd541a9bebfcdbfb09028b641a258eb50f0934569f9b7a82ed6",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/commander/neutral.webp",
+      "bytes": 56294,
+      "sha256": "10bd9846b37dc31d5348822367fbcd370e9fa422e3cfc3d2800425b6f81a72da",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/commander/pleased.webp",
+      "bytes": 65852,
+      "sha256": "8dab8bc8d7c152fe22c68a9efac0deb9546be2e197659340b57a4e710bc1a3f1",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/commander/talking.webp",
+      "bytes": 65676,
+      "sha256": "7dbb4f2a5deb376c4e63e1046d8c1941642e536f689a6f71850d2abb7cc985ae",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/drill/alarmed.webp",
+      "bytes": 72000,
+      "sha256": "f9f8fb4ee9f26b744eb7fb3d9db04b4965292e4b96e9d84ee86c27c17462f08f",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/drill/grim.webp",
+      "bytes": 68660,
+      "sha256": "ae84f8475f9f9008004880a66ed03198965d8342acd06479962fb2963d0a5468",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/drill/neutral.webp",
+      "bytes": 69540,
+      "sha256": "ff3cde6f0caa957b306d5381cd12e6d7c74f94e5e35f40c41295eb99a9efdf11",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/drill/pleased.webp",
+      "bytes": 69264,
+      "sha256": "6087742d88493c9a324730e1cfa1fe1cb5bc5db5cbae823b90f88d2ae1243d5b",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/drill/talking.webp",
+      "bytes": 69664,
+      "sha256": "3e218dc493a527f7c3913fe74fdd239b2ae6e53ea1d2a4cb9a7781fd52d87f82",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/fire-control/alarmed.webp",
+      "bytes": 56194,
+      "sha256": "5fc22715fc4d43dfa124c4ac4174c9a2d2540d67785a83ee26578f0715b01973",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/fire-control/grim.webp",
+      "bytes": 57114,
+      "sha256": "a1f0fdeb9d97fa2ca908160c85ce74842966e6d67913127ee1e69cb4d67cd6ae",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/fire-control/neutral.webp",
+      "bytes": 57348,
+      "sha256": "796ad9a810ffc3c07f522c4330e53022159df9a9ebdc1b8d9ffa13e1e1c13e77",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/fire-control/pleased.webp",
+      "bytes": 55820,
+      "sha256": "f98db042bb0ca69e064c19728970598fbf503c51af516803eeeaf325f97b6b7f",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/fire-control/talking.webp",
+      "bytes": 56962,
+      "sha256": "79f2cb4996760124e09e58fcdf58bae258333066a0c71cded8e99f71a3f12698",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/intel/alarmed.webp",
+      "bytes": 48282,
+      "sha256": "e015986829db56fb0830b37565ac304c59013cad594509bda276b36b883e23c2",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/intel/grim.webp",
+      "bytes": 47920,
+      "sha256": "bc08361f41302692e6dc66452d162c37edaa866919dc6ff0dc8b4da48d0b5abd",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/intel/neutral.webp",
+      "bytes": 49002,
+      "sha256": "b522f605d3e79570c1971b4f65714653dd276eadab05c59bce4d1edcd0126747",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/intel/pleased.webp",
+      "bytes": 47496,
+      "sha256": "643c741e1fec45c89cf021da0b7f7d9724cc5553d14a8c0ac4bab86ffcd46e8b",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/intel/talking.webp",
+      "bytes": 48414,
+      "sha256": "5c8685185dbf613d5cd158cb84d8282ba9904a44fbf169e6911c7b6bbccc0189",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/quartermaster/alarmed.webp",
+      "bytes": 68186,
+      "sha256": "d9a3f204c2ee670c9c48138dbb931a836c6a5eba467405d35c1079b114a13b06",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/quartermaster/grim.webp",
+      "bytes": 67900,
+      "sha256": "2e3190e3d47b6519c50599c596a4e413085117aa0f16c682558471fc7d8cfac8",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/quartermaster/neutral.webp",
+      "bytes": 67556,
+      "sha256": "b84c454f341661ed315f6efc71b184b42619909ecc13653a56abe7080868f35d",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/quartermaster/pleased.webp",
+      "bytes": 67400,
+      "sha256": "dec1a567d676239674f14b5200df8c584fde0b16f178157f3e7f3720c6d043c1",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/dunes/quartermaster/talking.webp",
+      "bytes": 68394,
+      "sha256": "ee33376da9d1e67f965ce72917d8bd2fb274b9feb38a0a5ac940522f075d6ee7",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/barracks/alarmed.webp",
+      "bytes": 48392,
+      "sha256": "69f3151c98b08cc7a01f7a0c8a1b6869f96d6ad96650e101247fa56ac39b67d4",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/barracks/grim.webp",
+      "bytes": 48492,
+      "sha256": "44a701ff516a21754d6f77f87564850419a0b7c5c63667c00b33a417627187f8",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/barracks/neutral.webp",
+      "bytes": 49244,
+      "sha256": "51cbc48e5f87615d59a5fb51ccc2e3f89bd0fe05da5842036d4e059ec691663a",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/barracks/pleased.webp",
+      "bytes": 46590,
+      "sha256": "3ea7f5755903b6d09112d5261d9960ca9b22c110c63c61ac3f276cced9bc70ee",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/barracks/talking.webp",
+      "bytes": 49292,
+      "sha256": "a0d05a517acb21d43f4f184c13cecb6fb2a9d9811940736109d036c8581dee54",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/commander/alarmed.webp",
+      "bytes": 57498,
+      "sha256": "d43a28bb9aacb4a108c69485d4ff232bc38d3178bdbd519c28ff9b4dd0f7f9fd",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/commander/grim.webp",
+      "bytes": 57328,
+      "sha256": "c0c106e202fbc10cc2f74945b5ed4f19ab00d75a6e3897643733e630ad4b6876",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/commander/neutral.webp",
+      "bytes": 58040,
+      "sha256": "a8cd13d8264b216edcfe0bacd5e3d8cd5572a79125292b1a543887df733e6c7f",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/commander/pleased.webp",
+      "bytes": 57186,
+      "sha256": "147e436c7fa6108035f8ea2065c417bb5117e9b8b920ad9bb90bfed5c7953ff9",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/commander/talking.webp",
+      "bytes": 57724,
+      "sha256": "a85363c0582de92f8321c12e5ab19b69bd1494cf7863a1431f5a02dc627e6652",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/drill/alarmed.webp",
+      "bytes": 40690,
+      "sha256": "53e4d7cb28c2d1ed9977e1a3ca78b40776f01b2ef3d811bbe9648a83ec5d5ce0",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/drill/grim.webp",
+      "bytes": 40738,
+      "sha256": "62a05864ec5017a5a569abbab9ffa6f47cd25c7b2f89a52f89b9355e739de0c8",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/drill/neutral.webp",
+      "bytes": 40422,
+      "sha256": "e3c6f24b3d360832db565ad9f6361c786d26d46281de988359e7de0ad973dbed",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/drill/pleased.webp",
+      "bytes": 40958,
+      "sha256": "42a1af049cbc8648bbe4679506ac97c24cb5a2daf35763e45ae9b766dd385f54",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/drill/talking.webp",
+      "bytes": 41318,
+      "sha256": "de903abf67b45e992f842b4b754c8e2b76e011679b93e45ee2891860206a43c9",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/fire-control/alarmed.webp",
+      "bytes": 54506,
+      "sha256": "0ec5a1a6131708639b36b5c23c94923d533c935e0180e787f056ccddf0759712",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/fire-control/grim.webp",
+      "bytes": 52674,
+      "sha256": "c55ec24d66f93214b242f57e59ef0cfc02de40e95b94b3ede8f82693ae25721f",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/fire-control/neutral.webp",
+      "bytes": 51656,
+      "sha256": "bc452a43a4aba66685303577ef5955b3e75212bf16f497adb3a0c7c171b38b2f",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/fire-control/pleased.webp",
+      "bytes": 52058,
+      "sha256": "53ca36263e83cfbe55826438e335d199fe59dc1441a924761723f6b431e0b12b",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/fire-control/talking.webp",
+      "bytes": 51858,
+      "sha256": "0e7d2abb3649d1983677eb9d5ea445392cc6341aaff2b3e62e0c83d8f26b19d5",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/intel/alarmed.webp",
+      "bytes": 45658,
+      "sha256": "71c0a9e6d220ce2bb6fa644d8922952a0a114f467f2a57f5a9c7ccc75acf485e",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/intel/grim.webp",
+      "bytes": 43180,
+      "sha256": "1ecdd5cdab720bc0fd642b4e131e1ade429bb845a9b6e4d54466509677edfc64",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/intel/neutral.webp",
+      "bytes": 43130,
+      "sha256": "3f27e2aa0b4a45e66a29b317a620ddca8ea07b4e61360d4454883d0f5551fe3b",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/intel/pleased.webp",
+      "bytes": 42630,
+      "sha256": "219484fa4b7f654e0dbdc5112cad78a0d7efbd526ac414beda3585e18578c292",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/intel/talking.webp",
+      "bytes": 43766,
+      "sha256": "f44de6db4fe8944b4c4fb45cf297523d9a7ec516e90865083f3d6430549de4f3",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/quartermaster/alarmed.webp",
+      "bytes": 44716,
+      "sha256": "1ce7d626d2e7e3e5f841baaef5f0a92ac8eb7a47df57b20f602e8d93c1b8d739",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/quartermaster/grim.webp",
+      "bytes": 43996,
+      "sha256": "7cfeb1723a06c47cb2031f01c575a0b22d3921aa5591dbb9d0e93451e539ab0b",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/quartermaster/neutral.webp",
+      "bytes": 43200,
+      "sha256": "bd120334212e26a400d9eabd1c20aac001a739c5b2761cca3823f064b1e08be8",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/quartermaster/pleased.webp",
+      "bytes": 42900,
+      "sha256": "3f717a33dae5b5d82a8650eb8e2eec31d78783826a335e4c862a377e59804afe",
+      "type": "image/webp"
+    },
+    {
+      "path": "portraits/desert/qasr/quartermaster/talking.webp",
+      "bytes": 44188,
+      "sha256": "fb2d3d5c132eb01bb18e8d75169c609a5651a643da7fa3fbae565504ea5bd48c",
+      "type": "image/webp"
+    }
+  ]
+}
