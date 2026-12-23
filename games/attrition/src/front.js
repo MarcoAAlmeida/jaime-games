@@ -7,27 +7,38 @@
 // FRONT.cell metres across their flats, in columns along x (so the centre
 // line runs between two columns) and rows along z.
 //
-// Barracks place gun emplacements on their side's half of their segment,
-// one every FRONT.every rounds at the free cell nearest the line, up to
-// FRONT.max. Each emplacement fires once a round at the nearest enemy
-// emplacement within FRONT.range (neighbouring segments too) and hits with
-// chance FRONT.hit, from the seed; FRONT.hp hits knock it out, and so does a
-// battery's shell landing on it. A segment holds while its barracks stands.
-// Once the barracks is gone no replacements come, and when its last
-// emplacement there falls the segment has collapsed, for good: the enemy's
-// barracks may then place on that half too, and fire into the flanks.
+// A side's barracks, together, keep its front: each standing barracks
+// sends FRONT.supply replacements a round and lets the side hold
+// FRONT.perBarracks emplacements in all. Replacements go to the side's
+// weakest segment, at the free cell nearest the line. Each emplacement fires
+// once a round at the nearest enemy emplacement within FRONT.range
+// (neighbouring segments too) and hits with chance FRONT.hit, from the seed;
+// FRONT.hp hits knock it out, and so does a battery's shell landing on it.
+// Each segment has a line: every round it moves toward the side with fewer
+// emplacements there, FRONT.push per emplacement of difference, and eases
+// back by FRONT.ease, so equal fronts hold while a front outnumbered round
+// after round is pushed back. With fewer barracks a side fields fewer
+// emplacements, so it is slowly overwhelmed: time for its battery to even
+// the count. A line pushed to FRONT.breaks collapses that side's segment, for
+// good: the enemy may then place on that half too, and fire into the flanks.
+// All three collapsed loses.
 import { random } from './terrain.js'
 import { SEGMENTS, segmentOf } from './layout.js'
 
 export const FRONT = {
   cell: 250, // metres across a hex's flats
   depth: 4, // columns on each side of the line
-  every: 1, // rounds between a barracks' replacements
-  max: 6, // emplacements a side keeps in a segment (twice as many once the enemy's half there has collapsed)
-  start: 5, // emplacements each side has in each segment at the start
-  hp: 3, // hits an emplacement takes
-  range: 1500, // metres an emplacement reaches
-  hit: 0.35, // chance an emplacement's shot hits (6 of them take out under one a round: replacements keep up)
+  perBarracks: 4, // emplacements a side may hold where the fight is (segments neither side has lost), for each barracks standing
+  supply: 2, // replacements a round from each barracks standing
+  segmentMax: 8, // emplacements a side keeps in one segment
+  start: 4, // emplacements each side has in each segment at the start
+  hp: 2, // hits an emplacement takes
+  range: 3500, // metres an emplacement reaches: the neighbouring segment too, so a collapsed one is fired from into the flanks
+  hit: 0.85, // chance an emplacement's shot hits
+  push: 7, // how far the line moves a round for each emplacement one side has more in a segment
+  ease: 0.1, // how much of the line's lean fades each round, so equal fronts settle back
+  breaks: 100, // the line pushed this far collapses that side's segment (at 2 v 3 barracks, about 8 rounds)
+  flank: 0.5, // emplacements in a segment the enemy has lost count this much on the neighbouring segments' lines
   size: { w: 40, d: 40, h: 12 }, // an emplacement's footprint and height, for a shell's blast and for drawing
 }
 
@@ -55,12 +66,15 @@ export function cellsFor(size) {
 export const HEX_R = FRONT.cell / Math.sqrt(3)
 
 const enemyOf = (match, id) => match.sides.find(s => s.id !== id)
-const barracksUp = (side, seg) => side.structures.some(x => x.kind === 'barracks' && x.segment === seg && x.alive)
+const barracksOf = side => side.structures.filter(x => x.kind === 'barracks' && x.alive).length
+/** A side's emplacements where the fight still is: segments neither side has lost (a garrison in a won segment doesn't count). */
+const contested = (match, id) => match.front.emplacements.filter(e => e.side === id && e.hp > 0
+  && !match.sides.some(s => match.front.collapsed[s.id][e.segment])).length
 const frontRandom = (match, round) => random(((match.seed ^ 0xf407f407) ^ Math.imul(round + 1, 0x2c1b3c6d)) >>> 0)
 
 /** Starts the front: FRONT.start emplacements per side per segment. Call once, from makeMatch. */
 export function makeFront(match) {
-  match.front = { emplacements: [], next: 1, collapsed: Object.fromEntries(match.sides.map(s => [s.id, Object.fromEntries(SEGMENTS.map(g => [g, false]))])) }
+  match.front = { emplacements: [], next: 1, line: Object.fromEntries(SEGMENTS.map(g => [g, 0])), collapsed: Object.fromEntries(match.sides.map(s => [s.id, Object.fromEntries(SEGMENTS.map(g => [g, false]))])) }
   const rnd = frontRandom(match, 0)
   for (let k = 0; k < FRONT.start; k++) for (const s of match.sides) for (const seg of SEGMENTS) placeOne(match, s, seg, rnd)
   return match.front
@@ -72,6 +86,14 @@ function allowed(match, s, seg) {
   return cellsFor(match.size).filter(c => c.segment === seg && (c.half === s.id || (foe && c.half === foe.id && match.front.collapsed[foe.id][seg])))
 }
 const countIn = (match, id, seg) => match.front.emplacements.filter(e => e.side === id && e.hp > 0 && e.segment === seg).length
+const NEXT_TO = { north: ['centre'], centre: ['north', 'south'], south: ['centre'] }
+/** A side's weight on a segment's line: its emplacements there, and half of those in a neighbouring segment the enemy has lost (firing into the flank). */
+function strength(match, id, seg) {
+  const foe = enemyOf(match, id)
+  let n = countIn(match, id, seg)
+  for (const adj of NEXT_TO[seg]) if (foe && match.front.collapsed[foe.id][adj]) n += FRONT.flank * countIn(match, id, adj)
+  return n
+}
 
 function placeOne(match, s, seg, rnd) {
   const taken = new Set(match.front.emplacements.filter(e => e.hp > 0).map(e => e.cell))
@@ -96,20 +118,26 @@ export function emplacementsStruck(match, impact, radius) {
 
 /**
  * The front's round: every standing emplacement fires at the nearest enemy
- * one in range. Decides the shots and returns them ({ from, to, at: {x,z}, hit });
+ * one in range that isn't already done for (so no hit is wasted). Decides the shots and returns them ({ from, to, at: {x,z}, hit });
  * apply them with applyFire, together with the shells' damage.
  */
 export function frontFire(match) {
   const rnd = frontRandom(match, match.round), alive = match.front.emplacements.filter(e => e.hp > 0), out = []
+  const doomed = new Map() // id → hits already coming its way this round: a hit spares one that is done for
   for (const e of alive) {
-    let best = null, bd = FRONT.range
+    const hit = rnd() < FRONT.hit // drawn for every emplacement, so one shot never shifts the next
+    let best = null, bd = Infinity, spare = null, sd = Infinity
     for (const o of alive) {
       if (o.side === e.side) continue
       const d = Math.hypot(o.x - e.x, o.z - e.z)
-      if (d <= bd) { bd = d; best = o }
+      if (d > FRONT.range) continue
+      if (d < sd) { sd = d; spare = o }
+      if ((doomed.get(o.id) || 0) < o.hp && d < bd) { bd = d; best = o }
     }
-    const roll = rnd() // drawn for every emplacement, so one shot never shifts the next
-    if (best) out.push({ from: e.id, to: best.id, fromAt: { x: e.x, z: e.z }, at: { x: best.x, z: best.z }, hit: roll < FRONT.hit })
+    const to = (hit && best) || spare // a hit goes where it counts; a miss at the nearest
+    if (!to) continue
+    if (hit) doomed.set(to.id, (doomed.get(to.id) || 0) + 1)
+    out.push({ from: e.id, to: to.id, fromAt: { x: e.x, z: e.z }, at: { x: to.x, z: to.z }, hit })
   }
   return out
 }
@@ -124,27 +152,55 @@ export function applyFire(match, shots) {
  */
 export function frontRound(match) {
   const placed = [], collapsed = []
-  if (match.round % FRONT.every === 0) {
-    const rnd = frontRandom(match, match.round + 100000)
-    for (const s of match.sides) for (const seg of SEGMENTS) {
-      const foe = enemyOf(match, s.id), open = foe && match.front.collapsed[foe.id][seg] // their half is open: room for twice as many
-      if (!barracksUp(s, seg) || countIn(match, s.id, seg) >= FRONT.max * (open ? 2 : 1)) continue
-      const e = placeOne(match, s, seg, rnd)
-      if (e) placed.push(e)
+  // the barracks' replacements come up first, each to the segment still standing where the side is most outnumbered
+  const rnd = frontRandom(match, match.round + 100000)
+  for (const s of match.sides) {
+    const b = barracksOf(s), standing = SEGMENTS.filter(seg => !match.front.collapsed[s.id][seg])
+    let n = Math.min(b * FRONT.supply, b * FRONT.perBarracks - contested(match, s.id))
+    while (n-- > 0) {
+      const open = standing.filter(seg => countIn(match, s.id, seg) < FRONT.segmentMax)
+      if (!open.length) break
+      const foe = enemyOf(match, s.id), short = seg => countIn(match, s.id, seg) - (foe ? strength(match, foe.id, seg) : 0)
+      const least = Math.min(...open.map(short))
+      const weakest = open.filter(seg => short(seg) === least)
+      const e = placeOne(match, s, weakest[Math.floor(rnd() * weakest.length)], rnd)
+      if (!e) break
+      placed.push(e)
     }
   }
-  for (const s of match.sides) for (const seg of SEGMENTS) {
-    if (match.front.collapsed[s.id][seg] || barracksUp(s, seg)) continue
-    const holding = match.front.emplacements.some(e => e.side === s.id && e.hp > 0 && e.segment === seg)
-    if (!holding) { match.front.collapsed[s.id][seg] = true; collapsed.push({ side: s.id, segment: seg }) }
+  // then each segment's line moves toward whoever is outnumbered there; pushed far enough, that side's segment collapses, for good
+  const [a, b] = match.sides
+  for (const seg of SEGMENTS) {
+    if (!b || match.front.collapsed[a.id][seg] || match.front.collapsed[b.id][seg]) continue
+    const f = match.front, l = (f.line[seg] + FRONT.push * (strength(match, b.id, seg) - strength(match, a.id, seg))) * (1 - FRONT.ease)
+    f.line[seg] = Math.round(l * 100) / 100 // positive: side a pushed back
+    const lost = l >= FRONT.breaks ? a : l <= -FRONT.breaks ? b : null
+    if (lost) { // overrun: what it had left there is lost with it
+      f.collapsed[lost.id][seg] = true; collapsed.push({ side: lost.id, segment: seg })
+      for (const e of f.emplacements) if (e.side === lost.id && e.segment === seg) e.hp = 0
+      // and the winner pushes on: its emplacements there move up onto the lost half, nearest the line first
+      const won = lost === a ? b : a, line = match.size / 2
+      const taken = new Set(f.emplacements.filter(e => e.hp > 0).map(e => e.cell))
+      const ahead = cellsFor(match.size).filter(c => c.segment === seg && c.half === lost.id && !taken.has(c.key))
+        .sort((p, q) => Math.abs(p.x - line) - Math.abs(q.x - line) || p.r - q.r)
+      for (const e of f.emplacements.filter(e => e.hp > 0 && e.side === won.id && e.segment === seg)) {
+        const c = ahead.shift(); if (!c) break
+        Object.assign(e, { cell: c.key, x: c.x, z: c.z })
+      }
+    }
   }
   return { placed, collapsed }
 }
 
-/** A side's segment: 'holding' (its barracks stands), 'collapsing' (gone, emplacements left) or 'collapsed'. */
+/** How far side `id` has been pushed back in `seg`, 0 to 1 (1: it collapses). */
+export const pushedOf = (match, id, seg) => Math.max(0, Math.min(1, (id === match.sides[0].id ? 1 : -1) * match.front.line[seg] / FRONT.breaks))
+/**
+ * A side's segment: 'holding', 'collapsing' (pushed back past a third of the
+ * way, and not because of a moment's bad luck) or 'collapsed' (lost for good).
+ */
 export function stateOf(match, id, seg) {
   if (match.front.collapsed[id][seg]) return 'collapsed'
-  return barracksUp(match.sides.find(s => s.id === id), seg) ? 'holding' : 'collapsing'
+  return pushedOf(match, id, seg) > 0.35 ? 'collapsing' : 'holding'
 }
 /** Whether every segment of side `id` has collapsed: one of the two ways to lose. */
 export const frontLost = (match, id) => SEGMENTS.every(seg => match.front.collapsed[id][seg])
@@ -156,6 +212,7 @@ export function frontView(match, id) {
     emplacements: match.front.emplacements.filter(e => e.hp > 0).map(({ id, side, x, z, segment, hp }) => ({ id, side, x, z, segment, hp })),
     segments: SEGMENTS.map(seg => ({
       segment: seg, mine: countIn(match, id, seg), theirs: foe ? countIn(match, foe.id, seg) : 0,
+      pushed: Math.round(pushedOf(match, id, seg) * 100) / 100, pushing: foe ? Math.round(pushedOf(match, foe.id, seg) * 100) / 100 : 0,
       state: stateOf(match, id, seg), theirState: foe ? stateOf(match, foe.id, seg) : 'collapsed',
     })),
   }

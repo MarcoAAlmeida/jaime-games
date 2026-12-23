@@ -185,50 +185,54 @@ assert.deepEqual(toOrder({ mode: 'shoot', target: { x: 1.234, z: 5 }, move: { x:
 }
 
 // ---------- the front ----------
-// it holds while the barracks stand, collapses without one, and losing it all loses the match
+// equal barracks hold; one fewer is overwhelmed, with time to answer; evening the count in time saves
+// what is left, and a lost segment stays lost; losing it all loses the match
 {
   const seed = seedFrom('dunes'), size = 10240, t = makeTerrain(seed, size, 8), sec = sectorsFor(size)
   const fresh = () => makeMatch({ seed, size, sides: sec.map(x => ({ id: x.side, sector: x, layout: seededLayout(seed, t, x) })) })
   const cells = cellsFor(size), half = Object.fromEntries(cells.map(c => [c.key, c.half]))
+  const kill = (m, side, id) => { m.sides[side - 1].structures.find(x => x.id === id).alive = false }
+  const lostSegs = (m, side) => Object.entries(m.front.collapsed[side]).filter(([, v]) => v).map(([k]) => k)
+  const run = (m, n, each = () => {}) => { const fell = []; for (let r = 0; r < n && !m.outcome; r++) { each(m.round); for (const c of resolveRound(m, t, {}).front.collapsed) fell.push({ ...c, round: m.round - 1 }) } return fell }
+
   const m = fresh(), v0 = viewFor(m, 1).front
   assert.ok(v0.segments.every(g => g.mine === FRONT.start && g.theirs === FRONT.start && g.state === 'holding'), 'each side starts with its emplacements in every segment')
-  assert.ok(m.front.emplacements.every(e => half[e.cell] === e.side), 'each on its own half of the strip')
-  assert.ok(m.front.emplacements.every(e => segmentOf(size, e.z) === e.segment), 'in its own segment')
+  assert.ok(m.front.emplacements.every(e => half[e.cell] === e.side && segmentOf(size, e.z) === e.segment), 'each on its own half of its own segment')
   assert.deepEqual(viewFor(m, 2).front.emplacements, v0.emplacements, 'both sides see the whole front line')
-  for (let r = 0; r < 30; r++) resolveRound(m, t, {})
-  const v30 = viewFor(m, 1).front
-  assert.ok(v30.segments.every(g => g.state === 'holding' && g.theirState === 'holding' && g.mine >= 3 && g.theirs >= 3), `while both barracks stand, every segment holds (${JSON.stringify(v30.segments.map(g => [g.mine, g.theirs]))})`)
-  const twice = fresh(); for (let r = 0; r < 30; r++) resolveRound(twice, t, {})
-  assert.deepEqual(viewFor(twice, 1).front, v30, 'the same seed fights the same front')
+  assert.deepEqual(run(m, 40), [], 'three barracks against three: the front holds')
+  const twice = fresh(); run(twice, 40)
+  assert.deepEqual(viewFor(twice, 1).front, viewFor(m, 1).front, 'the same seed fights the same front')
 
-  const lost = fresh()
-  lost.sides[0].structures.find(x => x.id === 'barracks-centre').alive = false
-  let r = 0, res
-  while (r++ < 20) { res = resolveRound(lost, t, {}); if (res.front.collapsed.length) break }
-  assert.deepEqual(res.front.collapsed, [{ side: 1, segment: 'centre' }], `without its barracks a segment collapses (round ${r})`)
-  assert.equal(viewFor(lost, 1).front.segments.find(g => g.segment === 'centre').state, 'collapsed', 'and the view says so')
-  for (let k = 0; k < 4; k++) resolveRound(lost, t, {})
-  assert.ok(lost.front.emplacements.some(e => e.hp > 0 && e.side === 2 && half[e.cell] === 1), 'then the enemy places emplacements on that half too')
-  assert.equal(viewFor(lost, 1).outcome, null, 'one segment lost isn\'t the match')
+  const short = fresh()
+  const fell = run(short, 40, r => { if (r === 3) kill(short, 1, 'barracks-centre') })
+  assert.ok(fell.length && fell.every(c => c.side === 1), 'two barracks against three: the side with two is overwhelmed')
+  assert.ok(fell[0].round >= 3 + 6 && fell[0].round <= 3 + 14, `with time to answer: its first segment falls ${fell[0].round - 3} rounds after the barracks`)
+  assert.equal(viewFor(short, 1).outcome?.result, 'lost', 'all three segments collapsed loses the match')
+  assert.match(viewFor(short, 1).outcome.reason, /front has collapsed/, 'and says why')
+  assert.equal(viewFor(short, 2).outcome.result, 'won', 'and the other side wins')
 
-  const all = fresh()
-  all.sides[0].structures.filter(x => x.kind === 'barracks').forEach(x => { x.alive = false })
-  for (let k = 0; k < 40 && !all.outcome; k++) resolveRound(all, t, {})
-  assert.equal(viewFor(all, 1).outcome?.result, 'lost', 'all three segments collapsed loses the match')
-  assert.match(viewFor(all, 1).outcome.reason, /front has collapsed/, 'and says why')
-  assert.equal(viewFor(all, 2).outcome.result, 'won', 'and the other side wins')
+  const saved = fresh()
+  const none = run(saved, 40, r => { if (r === 3) kill(saved, 1, 'barracks-centre'); if (r === 8) kill(saved, 2, 'barracks-south') })
+  assert.deepEqual(none, [], 'destroying one of theirs in time evens it out: two against two holds')
 
-  const shelled = fresh(), e = shelled.front.emplacements.find(x => x.side === 2)
-  const res2 = resolveRound(shelled, t, { 1: { mode: 'shoot', target: { x: e.x, z: e.z }, override: null } })
-  const shot = res2.shots.find(x => x.side === 1)
-  if (Math.hypot(shot.impact.x - e.x, shot.impact.z - e.z) < CRATER.radius) {
-    assert.equal(e.hp, 0, 'a shell landing on an emplacement knocks it out')
-    assert.ok(shot.hits.some(h => h.id === e.id && h.kind === 'emplacement'), 'and the shot says so')
-  }
-  // and directly: a blast on its footprint reaches it, one a crater's width away doesn't
-  const e2 = shelled.front.emplacements.find(x => x.side === 2 && x.hp > 0)
-  assert.ok(struck(shelled, { x: e2.x + 30, z: e2.z }).some(h => h.id === e2.id && h.kind === 'emplacement'), 'a shell\'s blast reaches an emplacement it lands on')
-  assert.ok(!struck(shelled, { x: e2.x, z: e2.z + FRONT.size.d / 2 + CRATER.radius + 5 }).some(h => h.id === e2.id), 'and not one out of its reach')
+  const once = fresh(); let gone = null
+  for (let r = 0; r < 30 && !gone; r++) { if (once.round === 3) kill(once, 1, 'barracks-centre'); gone = resolveRound(once, t, {}).front.collapsed[0] }
+  assert.ok(gone, 'a segment falls')
+  assert.ok(!once.front.emplacements.some(e => e.hp > 0 && e.side === 1 && e.segment === gone.segment), 'overrun: nothing of the side is left in it')
+  kill(once, 2, 'barracks-north'); kill(once, 2, 'barracks-south') // now it has more barracks than the enemy
+  run(once, 10)
+  assert.ok(once.front.collapsed[1][gone.segment], 'a lost segment stays lost, whatever happens after')
+  assert.ok(once.front.emplacements.some(e => e.hp > 0 && e.side === 2 && half[e.cell] === 1), 'and the enemy has pushed onto that half')
+
+  const thin = fresh()
+  for (const id of ['barracks-north', 'barracks-south']) { kill(thin, 1, id); kill(thin, 2, id) }
+  assert.equal(run(thin, 40).filter(c => c.round > 5).length, 0, 'one barracks against one holds too, once it has settled')
+
+  // a shell's blast reaches an emplacement it lands on, and not one out of its reach
+  const e2 = fresh().front.emplacements.find(x => x.side === 2)
+  const sm = fresh()
+  assert.ok(struck(sm, { x: e2.x + 30, z: e2.z }).some(h => h.id === e2.id && h.kind === 'emplacement'), 'a shell\'s blast reaches an emplacement it lands on')
+  assert.ok(!struck(sm, { x: e2.x, z: e2.z + FRONT.size.d / 2 + CRATER.radius + 5 }).some(h => h.id === e2.id), 'and not one out of its reach')
 }
 
 // ---------- the AI ----------

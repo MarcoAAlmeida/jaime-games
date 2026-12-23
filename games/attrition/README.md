@@ -46,16 +46,20 @@ that centres the map) and the tactical screen over it.
   shot, what it hit, what the fog showed, what you lost, where the battery
   went.
 - **The front.** Across the middle of no man's land each segment has a strip
-  of hexes, 250 m across, four deep on each side of the line. Each barracks
-  places gun emplacements on its half of its segment (five each at the start,
-  one more a round, up to six); they fire at the nearest enemy emplacement
-  within 1.5 km, neighbouring segments too, and three hits knock one out (so
-  does a shell of yours). While both barracks stand a segment holds. Without
-  its barracks it gets no replacements and collapses when its last
-  emplacement falls; the enemy then pushes onto that half and fires into the
-  flanks. The front is always visible to both sides; each segment's balance
-  is on the line ("6 v 5 · HOLDING"), tracers fly across it all the time,
-  and the report says what it lost and gained. Every number is in `FRONT`.
+  of hexes, 250 m across, four deep on each side of the line. A side's
+  barracks, together, keep its front: each sends 2 replacements a round and
+  lets it hold 4 emplacements where the fight is, and replacements go where
+  it is most outnumbered. Emplacements fire at the nearest enemy one within
+  3.5 km (neighbouring segments too); two hits knock one out, and so does a
+  shell of yours. Each segment has a line that leans toward whoever is
+  outnumbered there: equal barracks hold, and a side with one fewer is
+  pushed back until, about 8 rounds later, its segments collapse, one after
+  another. Destroying one of their barracks in time evens it out and saves
+  what is left; a lost segment stays lost, its emplacements overrun, and the
+  enemy pushes onto that half and fires into the flanks. The front is always
+  visible to both sides; each segment's balance is on the line ("4 v 4 ·
+  HOLDING", "YOURS COLLAPSING 60%"), tracers fly across it all the time, and
+  the report warns while you're outnumbered. Every number is in `FRONT`.
 - **The AI** commands the enemy battery in a match, in a Web Worker, from its
   side's view alone and with the same crew. It shoots at what it has
   detected (battery first) and otherwise hunts; normal and hard hunt where

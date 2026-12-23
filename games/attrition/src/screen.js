@@ -620,9 +620,11 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     const out = side => before.emplacements.filter(e => e.side === side && !now.has(e.id)).length
     const fresh = side => myView.front.emplacements.filter(e => e.side === side && !was.has(e.id)).length
     lines.push(li('⚔', `Front: lost ${out(1)} emplacement${out(1) === 1 ? '' : 's'}, knocked out ${out(2)} of theirs; ${fresh(1)} replacement${fresh(1) === 1 ? '' : 's'} came up, ${fresh(2)} of theirs.`))
+    const pushed = myView.front.segments.filter(g => g.state === 'collapsing')
+    if (pushed.length) lines.push(li('⚠', `Your front is outnumbered and being pushed back (${pushed.map(g => `${g.segment} ${Math.round(g.pushed * 100)}%`).join(', ')}): they have more barracks feeding it. Destroy one to even it out.`, 'hit'))
     for (const c of result.front.collapsed) {
       lines.push(li('⚑', c.side === 1 ? `Your ${c.segment} segment has collapsed: the enemy can push into it and fire into your flanks.`
-        : `The enemy's ${c.segment} segment has collapsed: your emplacements push into it.`, c.side === 1 ? 'hit' : 'seen'))
+        : `The enemy's ${c.segment} segment has collapsed: your emplacements push into it and fire into their flanks.`, c.side === 1 ? 'hit' : 'seen'))
     }
     if (myView.outcome) lines.unshift(li('★', `${END[myView.outcome.result]}: ${myView.outcome.reason}.`, 'hit'))
     $('#bdr').innerHTML = lines.join('')

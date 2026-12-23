@@ -73,7 +73,8 @@ export function makeFrontView({ scene, camera, size, at, pin }) {
       const tag = labels[g.segment].el.querySelector('.tag')
       const worst = g.state !== 'holding' ? g.state : g.theirState
       const who = g.state !== 'holding' ? 'YOURS ' : g.theirState !== 'holding' ? 'THEIRS ' : ''
-      tag.innerHTML = `<b class="b">${g.mine}</b> v <b class="r">${g.theirs}</b> · ${who}${WORD[worst]}`
+      const pct = worst === 'collapsing' ? ` ${Math.round(100 * (g.state === 'collapsing' ? g.pushed : g.pushing))}%` : ''
+      tag.innerHTML = `<b class="b">${g.mine}</b> v <b class="r">${g.theirs}</b> · ${who}${WORD[worst]}${pct}`
       tag.className = `tag front ${worst}${g.state !== 'holding' ? ' mine' : ''}`
     }
   }
