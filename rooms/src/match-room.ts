@@ -7,6 +7,8 @@ interface Match<Game> {
   game: Game
   seats: Seats
   avatars: [string | null, string | null]
+  /** when it was last saved: a day later, with nobody here, it is forgotten */
+  active?: number
 }
 
 /**
@@ -23,6 +25,29 @@ export abstract class MatchRoom<Game> extends Server {
   abstract apply(game: Game, seat: Seat, message: Record<string, unknown>, full: boolean): Game
   /** What the person in this seat may see; null for a watcher. */
   abstract view(game: Game, seat: Seat | null): unknown
+
+  /**
+   * For games with a clock (Attrition): when the game next needs waking, in ms since the epoch, or
+   * null. The room's one alarm serves this and the day-long expiry, whichever comes first.
+   */
+  wakeAt(_game: Game): number | null {
+    return null
+  }
+
+  /** The game when the alarm rings at `now`; the same object when nothing is due. */
+  tick(game: Game, _now: number): Game {
+    return game
+  }
+
+  /** Who is connected changed (`here`: per seat); the same object when that changes nothing. */
+  presence(game: Game, _here: [boolean, boolean], _now: number): Game {
+    return game
+  }
+
+  /** Anything every state message should carry besides the game (Attrition: its rules version). */
+  stamp(): Record<string, unknown> {
+    return {}
+  }
 
   /** For real-time games: true when the message was dealt with here, with nothing to save or sync. */
   live(_connection: Connection, _seat: Seat, _message: Record<string, unknown>): boolean {
@@ -44,6 +69,7 @@ export abstract class MatchRoom<Game> extends Server {
     const seat = takeSeat(this.match.seats, connection.id)
     const seed = new URL(request.url).searchParams.get('avatar')
     if (seat !== null && seed && AVATAR_SEED.test(seed)) this.match.avatars[seat] = seed
+    this.match.game = this.presence(this.match.game, this.here(), Date.now())
     await this.save()
     this.sync()
   }
@@ -72,18 +98,38 @@ export abstract class MatchRoom<Game> extends Server {
     this.sync()
   }
 
-  onClose(connection: Connection) {
+  async onClose(connection: Connection) {
+    const game = this.presence(this.match.game, this.here(connection), Date.now())
+    if (game !== this.match.game) {
+      this.match.game = game
+      await this.save()
+    }
     this.sync(connection)
   }
 
-  // a day after the last activity the match is forgotten, unless someone is still here
+  // the game's own clock when it is due; a day after the last activity the match is forgotten, unless someone is still here
   async onAlarm() {
-    if ([...this.getConnections()].length) {
-      await this.ctx.storage.setAlarm(Date.now() + DAY)
+    const now = Date.now()
+    const game = this.tick(this.match.game, now)
+    if (game !== this.match.game) {
+      this.match.game = game
+      await this.save()
+      this.sync()
+      return
+    }
+    const wake = this.wakeAt(this.match.game)
+    if (now < (this.match.active ?? 0) + DAY || [...this.getConnections()].length) {
+      await this.ctx.storage.setAlarm(Math.min(wake ?? Infinity, Math.max(now, this.match.active ?? 0) + DAY))
       return
     }
     this.match = this.newMatch()
     await this.ctx.storage.deleteAll()
+  }
+
+  /** Per seat: is its player connected (by id, so a phone briefly connected twice counts once). */
+  here(leaving?: Connection): [boolean, boolean] {
+    const open = new Set([...this.getConnections()].filter(c => c !== leaving).map(c => c.id))
+    return [this.match.seats[0] !== null && open.has(this.match.seats[0]), this.match.seats[1] !== null && open.has(this.match.seats[1])]
   }
 
   seatOf(player: string): Seat | null {
@@ -92,8 +138,10 @@ export abstract class MatchRoom<Game> extends Server {
   }
 
   async save() {
+    const now = Date.now()
+    this.match.active = now
     await this.ctx.storage.put('match', this.match)
-    await this.ctx.storage.setAlarm(Date.now() + DAY)
+    await this.ctx.storage.setAlarm(Math.min(this.wakeAt(this.match.game) ?? Infinity, now + DAY))
   }
 
   // Everyone gets the whole state as they may see it. A returning phone may briefly have two
@@ -107,6 +155,7 @@ export abstract class MatchRoom<Game> extends Server {
     for (const c of open) {
       const you = this.seatOf(c.id)
       const state: MatchState<unknown> = {
+        ...this.stamp(),
         type: 'state',
         you,
         players: [{ seat: status(seats[0]), avatar: avatars[0] }, { seat: status(seats[1]), avatar: avatars[1] }],

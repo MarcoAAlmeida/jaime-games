@@ -11,6 +11,9 @@
     ],
     "strict": true,
     "noEmit": true,
+    // Attrition's rules are the game's own JavaScript (games/attrition/src/rules.js), bundled where they are
+    "allowJs": true,
+    "checkJs": false,
     "skipLibCheck": true
   },
   "include": [

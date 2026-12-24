@@ -1,17 +1,19 @@
 import { routePartykitRequest } from 'partyserver'
 import { PLAYER_ID, ROOM_ID } from '../../shared/rooms'
+import { AttritionRoom } from './attrition'
 import { DotsChaseRoom } from './dots-chase'
 import { NavalBattleRoom } from './naval-battle'
 import { TicTacToeRoom } from './tic-tac-toe'
 import { TwoDropRoom } from './two-drop'
 
-export { DotsChaseRoom, NavalBattleRoom, TicTacToeRoom, TwoDropRoom }
+export { AttritionRoom, DotsChaseRoom, NavalBattleRoom, TicTacToeRoom, TwoDropRoom }
 
 interface Env {
   TicTacToeRoom: DurableObjectNamespace<TicTacToeRoom>
   NavalBattleRoom: DurableObjectNamespace<NavalBattleRoom>
   DotsChaseRoom: DurableObjectNamespace<DotsChaseRoom>
   TwoDropRoom: DurableObjectNamespace<TwoDropRoom>
+  AttritionRoom: DurableObjectNamespace<AttritionRoom>
 }
 
 export default {

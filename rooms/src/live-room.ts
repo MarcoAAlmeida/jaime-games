@@ -65,7 +65,7 @@ export abstract class LiveRoom<Game extends { result: unknown }> extends MatchRo
       this.stop()
       await this.save()
     }
-    super.onClose(connection)
+    await super.onClose(connection)
   }
 
   async onAlarm() {
