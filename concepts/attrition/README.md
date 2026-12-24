@@ -23,6 +23,29 @@ It keeps the genre’s mechanics, not any one game’s name, art or look.
 - **Big, quiet front.** A wide map you have to search, not a small arena where everyone is in view.
 - **Plays anywhere.** A normal browser, on a phone or a mid-range laptop. No install, no account, no login.
 
+## Direction: a game of strategic decisions
+
+Attrition started as a 1v1 artillery shooter and is becoming a game of command (Marco, 2026-12-24). You decide at a higher level; your units carry it out on their own.
+
+**UX guideline: you command, units act.** This guides gameplay decisions as well as the screen.
+
+- **Units are autonomous.** Every unit works by itself from your standing orders: the battery's crew aims, barracks place emplacements, and later drones fly their patrols and air defence picks its targets. The game never needs your hands on a slider to keep going.
+- **You make decisions, not inputs.** The player's choices are strategic: what to deploy, what to hunt, what to risk. Each choice is a trade-off, not a test of dexterity.
+- **Direct control is always there as an override, never required.** Anything a unit decides by itself can be taken over, including the battery's azimuth.
+- **Nothing hides below the fold.** Every panel, the Battle Damage Report included, fits a landscape phone (about 844 × 390) without scrolling: shorter text, tabs or pages, not a scroll bar.
+- **The player sets the pace.** Panels may ask for confirmation, but a stylised NEXT PHASE button beside the centre-map button always moves the game on, past any waiting confirmation.
+
+**A strategic setup phase.** At the start of a match each side makes a few strategic choices, before laying out its sector. For example: deploy a second artillery battery, or field aggressive attack drones. The options depend on the faction, so the two nations play differently from the first decision.
+
+**Unit types to come:** artillery batteries (today), missiles, recon drones, attack drones, air defence, missile defence. Each one counters, or is countered by, another, so a strategy is a bet on what the enemy chose.
+
+Open questions, still being discussed:
+
+1. **Standing orders.** Does the battery keep needing a target each round, or does it get a posture and priorities ("hunt barracks", "support the front", "stay hidden") that it follows until told otherwise?
+2. **How setup choices are made.** A budget of points per faction to spend on options (Qasr richer, the Dunes with more troops), or picking a few cards from a faction's hand?
+3. **Decisions during the match.** Setup only, or also a command decision every few rounds (reinforcements, a new unit, a change of doctrine)?
+4. **Interception.** Does air and missile defence fire by itself (fits the guideline), with the intercept phase in "Later" becoming an optional override?
+
 ## Setting: two nations, three theaters
 
 **Everything in Attrition is invented.** The nations, people, symbols and events are fiction, not based on real events, people or facts, and any resemblance is coincidental. The game says so on its splash screen.
