@@ -37,9 +37,34 @@ Attrition started as a 1v1 artillery shooter and is becoming a game of command (
 
 **A strategic setup phase.** At the start of a match each side makes a few strategic choices, before laying out its sector. For example: deploy a second artillery battery, or field aggressive attack drones. The options depend on the faction, so the two nations play differently from the first decision.
 
+**Faction choices differ.** The setup phase offers each nation its own options, dictated by the units we decide to implement. For example, Qasr chooses which fancy foreign weapon it buys (stealth bombers or advanced artillery); the Dunes choose between tougher troops and extra makeshift artillery units.
+
+**Advisors are the interface.** A commander doesn't read raw dials; they hear from their staff.
+
+- **The advisor bar:** a column of small portraits along the left edge. Each advisor owns one domain; tapping a portrait opens their **dossier**, a panel about their field that fits the screen without scrolling.
+
+  | Advisor | Domain | Their dossier |
+  | --- | --- | --- |
+  | Fire-control officer | The battery | Posture and priorities, the current target, the bracket, the full override (azimuth, elevation, charge) |
+  | Intelligence officer | What we know | The Battle Damage Report, detected enemy structures, last-known positions, past rounds |
+  | Barracks sergeant | The front | Each segment's balance, barracks counts, which segment is being pushed back and how long it has |
+  | Quartermaster | Logistics | Fuel depots, where the battery can move; later budget and supply |
+  | Drill instructor | Help | Hints, the tutorial, how things work |
+  | Commander | Strategy | Setup choices, command decisions during the match; joins the bar with the strategic setup phase, since today there is nothing for them to decide |
+
+- **Portraits show status at a glance:** a badge when an advisor has news (red when urgent); the expression follows how things stand (pleased after a hit, alarmed while a segment is pushed back); one short remark at a time beside the portrait, queued so it never becomes noise.
+- **The round keeps flowing.** The report is no longer a modal to close: the intelligence officer gives a one-line summary and the full report waits in their dossier, by round. The next round starts by itself, and the clock keeps running while you read.
+- **PAUSE and NEXT PHASE** beside centre-map. PAUSE stops the clock: always granted against the AI; in multiplayer everyone must agree (later). NEXT PHASE skips ahead past anything waiting. Auto-pause on big events (your battery hit, a segment collapsing) is a setting, on by default against the AI.
+- **The same roles for both nations,** so the interface is identical; only faces, names and voices differ. The asymmetry lives in the options, not the layout.
+- **It scales:** a new unit type brings a new advisor or a new tab in a dossier, not more buttons.
+
+**After the MVP:** a visual overhaul (today the fog cleared along each shell leaves a green stain across the map), and a rework of the fog-of-war mechanics.
+
 **Unit types to come:** artillery batteries (today), missiles, recon drones, attack drones, air defence, missile defence. Each one counters, or is countered by, another, so a strategy is a bet on what the enemy chose.
 
 Open questions, still being discussed:
+
+Recommended (2026-12-24), to confirm: standing orders yes; setup by points per faction; a command decision every few rounds; air and missile defence fire by themselves, with manual interception as an optional override.
 
 1. **Standing orders.** Does the battery keep needing a target each round, or does it get a posture and priorities ("hunt barracks", "support the front", "stay hidden") that it follows until told otherwise?
 2. **How setup choices are made.** A budget of points per faction to spend on options (Qasr richer, the Dunes with more troops), or picking a few cards from a faction's hand?
@@ -369,6 +394,7 @@ From small to big, one slice at a time. Each slice ends with something you can p
 | 2b · Playable | A splash screen (the title, then Tutorial or Sandbox; Match once slice 3 exists). A first tutorial that teaches only the map: pan, pinch, turn, tilt, the compass, the centre button; each step waits until you've done it. The full tutorial waits until the round settles | Someone who has never seen Attrition finds their way around the map without help |
 | 2c · Voices and smoke | The dialog system with placeholder portraits: the fire-control officer while aiming, the intelligence officer presenting the report, the drill instructor in the tutorial; the quartermaster and barracks sergeant explaining their structures. Smoke rising from recent craters and burning fuel depots. Generated portraits replace the placeholders as boterie delivers them | The game talks to you, and the map shows where the fighting has been |
 | 3 · The front | The hex strips of the three segments; barracks placing emplacements; emplacements fighting by themselves, decided at resolve and animated all the time; collapse and flanking; both ways to lose; the enemy battery commanded by the built-in AI, with the same crew code, in a Web Worker; the rules run headless in Node | A whole match against the computer is worth finishing |
+| 3c · Advisors | The advisor bar of five portraits with badges, expressions and remarks; a dossier per advisor that fits a phone without scrolling; the report moves into the intelligence officer's dossier and rounds flow on by themselves; PAUSE and NEXT PHASE beside centre-map; auto-pause on big events; the full override, azimuth included | A whole match is played without scrolling or waiting on a confirmation, and the faces tell you how it's going |
 | 4 · Two players | The match room: two seats, simultaneous rounds, everything resolved on the server, each side sees only what it may; the server builds every controller's view | A full match between two people, on two phones |
 | 5 · AI and bots | Built-in AI in the room, one per difficulty; outside bots over WebSocket; match logs; the step interface for training | A match against AI is a fair fight at each difficulty, and a bot written outside the repo can play a match |
 | 6 · Feel | Sound, collapsing buildings and debris (Havok), a livelier front, scorched ground, wind you can see | A match is fun to watch, not only to play |
