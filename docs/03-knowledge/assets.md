@@ -44,6 +44,43 @@ All CC0, in `public/naval-battle/`:
 
 Sounds are short mono WAV files, because Ogg is not safe on every iPhone.
 
+## Sound libraries
+
+Checked on 2026-12-23 for Attrition (slice 3b, sound).
+
+| Source | Licence | Access | Notes |
+| --- | --- | --- | --- |
+| [BigSoundBank](https://bigsoundbank.com/licenses.html) (Joseph Sardin) | CC0; each sound's page says "CC0 (public domain): Free and royalty-free"; credit optional ("Additional sounds: Joseph SARDIN - BigSoundBank.com") | MP3s download directly (`/UPLOAD/mp3/<id>.mp3`); its HTML pages refuse plain scripts but open in a browser | Little military: no artillery, shell whistle, machine gun or battle ambience. Its "explosions" are a bird-scaring gas cannon at 10–250 m |
+| [Freesound](https://freesound.org/help/faq/), CC0 filter only | Per sound: check each sound's own licence (`scripts/freesound.mjs` refuses anything but CC0) | Originals need a signed-in account; through the API, OAuth2 with PKCE (`scripts/freesound.mjs`, credentials in the gitignored `localdev/.env`) | Where the military sounds are (craigsmith's series especially) |
+| [Sonniss #GameAudioGDC bundles](https://sonniss.com/gdc-bundle-license/) | Not CC0: royalty-free, commercial use, no credit; raw files may not be redistributed; no AI training | Direct zips, 9–48 GB a year | Not used: a web game serves its files at public URLs, close to redistribution, and the downloads are huge |
+
+### In use: Attrition
+
+All CC0. Each cut, with its source id, is in `games/attrition/sounds.json`,
+made by `games/attrition/scripts/cut-sounds.mjs` (Web Audio in Chromium: cut,
+mono, resampled, faded, peak-normalised, 16-bit WAV). One-shots are in
+`games/attrition/public/sounds/`; the loops (front, wind, fire) in the media
+bucket under `sounds/`.
+
+| Use | Source |
+| --- | --- |
+| Gun launch | Freesound [486027](https://freesound.org/s/486027/) "R12-31-Artillery Guns Firing" (craigsmith) |
+| Incoming whistle | Freesound [241839](https://freesound.org/s/241839/) "Incoming mortar 2", [241838](https://freesound.org/s/241838/) "Incoming mortar 3" (Zagge28) |
+| Near impacts | Freesound [674897](https://freesound.org/s/674897/) "S18-01 Incoming shells; explosions" (craigsmith) |
+| Far impacts | BigSoundBank [s1023](https://bigsoundbank.com/explosion-far-away-s1023.html) "Explosion far Away #1", [s1806](https://bigsoundbank.com/explosion-far-away-2-s1806.html) "Explosion far away #2" |
+| Front, small arms | Freesound [855244](https://freesound.org/s/855244/) "Distant Gunfire 3" (qubodup), [384714](https://freesound.org/s/384714/) "Distant Gunshot 4 (Mono)" (morganpurkis) |
+| Front, far off (loop) | Freesound [479568](https://freesound.org/s/479568/) "R22-07-Big Battle Ambience" (craigsmith) |
+| Desert wind (loop) | Freesound [402710](https://freesound.org/s/402710/) "Desert wind stereo" (KasDonatov), mixed to mono |
+| Burning depot (loop) | BigSoundBank [s3322](https://bigsoundbank.com/fire-foley-s3322.html) "Fire, Foley" (Joseph Sardin & Axeline T.) |
+| Radio key-up | BigSoundBank [s0589](https://bigsoundbank.com/walkie-talkie-start-s0589.html) "Walkie talkie: Start" |
+| Interface | Kenney Interface Sounds 1.0 (`License.txt` in the zip: CC0): `click_002`, `confirmation_001`, `tick_002`, `open_001`, `close_001` |
+
+Downloaded but not used: Freesound [486026](https://freesound.org/s/486026/)
+"R12-28-Cannon Shot and Whistling" (craigsmith); BigSoundBank s1807, s1808
+(gas cannon at 150 and 10 m), s0989 "Big branching fire #3", s0595 "Wind".
+Made in code instead of recorded: the radio squelch, the gibberish voices,
+and a layer under the front that grows denser when a segment is pushed back.
+
 ## Credit required
 
 - [game-icons.net](https://game-icons.net/about.html): about 4,100

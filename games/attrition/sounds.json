@@ -1,0 +1,41 @@
+{
+  "note": "Attrition's recorded sounds. Each cut is made from its source by scripts/cut-sounds.mjs (Web Audio in Chromium: cut, mixed to mono, resampled, faded, peak-normalised, 16-bit WAV). 'to' is 'public' (small one-shots, in public/sounds/) or 'media' (long loops, in the media bucket under sounds/). 'loop' cuts are crossfaded end into start. Sources and licences are in docs/03-knowledge/assets.md, each checked on its own page.",
+  "sources": {
+    "freesound:486027": { "title": "R12-31-Artillery Guns Firing.wav", "author": "craigsmith", "licence": "CC0", "page": "https://freesound.org/s/486027/", "file": "freesound/486027-r12-31-artillery-guns-firing.wav", "checked": "2026-12-23" },
+    "freesound:674897": { "title": "S18-01 Incoming shells; explosions.wav", "author": "craigsmith", "licence": "CC0", "page": "https://freesound.org/s/674897/", "file": "freesound/674897-s18-01-incoming-shells-explosions.wav", "checked": "2026-12-23" },
+    "freesound:479568": { "title": "R22-07-Big Battle Ambience.wav", "author": "craigsmith", "licence": "CC0", "page": "https://freesound.org/s/479568/", "file": "freesound/479568-r22-07-big-battle-ambience.wav", "checked": "2026-12-23" },
+    "freesound:241838": { "title": "Incoming mortar 3", "author": "Zagge28", "licence": "CC0", "page": "https://freesound.org/s/241838/", "file": "freesound/241838-incoming-mortar-3.ogg", "checked": "2026-12-23" },
+    "freesound:241839": { "title": "Incoming mortar 2", "author": "Zagge28", "licence": "CC0", "page": "https://freesound.org/s/241839/", "file": "freesound/241839-incoming-mortar-2.ogg", "checked": "2026-12-23" },
+    "freesound:855244": { "title": "Distant Gunfire 3", "author": "qubodup", "licence": "CC0", "page": "https://freesound.org/s/855244/", "file": "freesound/855244-distant-gunfire-3.flac", "checked": "2026-12-23" },
+    "freesound:384714": { "title": "Distant Gunshot 4 (Mono).wav", "author": "morganpurkis", "licence": "CC0", "page": "https://freesound.org/s/384714/", "file": "freesound/384714-distant-gunshot-4-mono.wav", "checked": "2026-12-23" },
+    "freesound:402710": { "title": "Desert wind stereo", "author": "KasDonatov", "licence": "CC0", "page": "https://freesound.org/s/402710/", "file": "freesound/402710-desert-wind-stereo.mp3", "checked": "2026-12-23" },
+    "bigsoundbank:1023": { "title": "Explosion far Away #1", "author": "Joseph Sardin", "licence": "CC0", "page": "https://bigsoundbank.com/explosion-far-away-s1023.html", "file": "bigsoundbank/1023.mp3", "checked": "2026-12-23" },
+    "bigsoundbank:1806": { "title": "Explosion far away #2", "author": "Joseph Sardin", "licence": "CC0", "page": "https://bigsoundbank.com/explosion-far-away-2-s1806.html", "file": "bigsoundbank/1806.mp3", "checked": "2026-12-23" },
+    "bigsoundbank:3322": { "title": "Fire, Foley", "author": "Joseph Sardin & Axeline T.", "licence": "CC0", "page": "https://bigsoundbank.com/fire-foley-s3322.html", "file": "bigsoundbank/3322.mp3", "checked": "2026-12-23" },
+    "bigsoundbank:0589": { "title": "Walkie talkie: Start", "author": "Joseph Sardin", "licence": "CC0", "page": "https://bigsoundbank.com/walkie-talkie-start-s0589.html", "file": "bigsoundbank/0589.mp3", "checked": "2026-12-23" },
+    "kenney:interface-sounds": { "title": "Interface Sounds 1.0", "author": "Kenney", "licence": "CC0 (License.txt in the zip)", "page": "https://kenney.nl/assets/interface-sounds", "file": "kenney/Audio", "checked": "2026-12-23" }
+  },
+  "sounds": {
+    "launch-1": { "source": "freesound:486027", "start": 12.98, "length": 2.6, "fadeOut": 0.6, "rate": 44100, "to": "public", "desc": "the battery fires: a heavy gun, with its roll" },
+    "launch-2": { "source": "freesound:486027", "start": 29.33, "length": 2.6, "fadeOut": 0.6, "rate": 44100, "to": "public", "desc": "the battery fires, a second take" },
+    "whistle-1": { "source": "freesound:241839", "start": 0, "length": 1.68, "fadeIn": 0.15, "fadeOut": 0.08, "rate": 44100, "to": "public", "desc": "a shell coming down" },
+    "whistle-2": { "source": "freesound:241838", "start": 0, "length": 2.14, "fadeIn": 0.15, "fadeOut": 0.08, "rate": 44100, "to": "public", "desc": "a shell coming down, longer" },
+    "impact-1": { "source": "freesound:674897", "start": 15.34, "length": 2.4, "fadeOut": 0.8, "rate": 44100, "to": "public", "desc": "a shell bursting nearby" },
+    "impact-2": { "source": "freesound:674897", "start": 4.09, "length": 2.4, "fadeOut": 0.8, "rate": 44100, "to": "public", "desc": "a shell bursting nearby, a second take" },
+    "impact-3": { "source": "freesound:674897", "start": 18.91, "length": 2.4, "fadeOut": 0.8, "rate": 44100, "to": "public", "desc": "a shell bursting nearby, a third take" },
+    "impact-4": { "source": "freesound:674897", "start": 26.24, "length": 2.0, "fadeOut": 0.7, "rate": 44100, "to": "public", "desc": "a shell bursting nearby, a fourth take" },
+    "impact-far-1": { "source": "bigsoundbank:1023", "start": 0, "length": 2.4, "fadeOut": 0.6, "rate": 44100, "to": "public", "desc": "a burst far away, rolling across the plain" },
+    "impact-far-2": { "source": "bigsoundbank:1806", "start": 0, "length": 0.7, "fadeOut": 0.3, "rate": 44100, "to": "public", "desc": "a burst at about 250 m" },
+    "crackle-1": { "source": "freesound:855244", "start": 0.7, "length": 1.6, "fadeIn": 0.02, "fadeOut": 0.4, "rate": 44100, "to": "public", "desc": "distant small-arms fire on the front" },
+    "crackle-2": { "source": "freesound:384714", "start": 0, "length": 1.4, "fadeOut": 0.5, "rate": 44100, "to": "public", "desc": "one distant shot on the front" },
+    "radio": { "source": "bigsoundbank:0589", "start": 0.56, "length": 0.75, "fadeIn": 0.005, "fadeOut": 0.1, "rate": 44100, "to": "public", "desc": "a walkie-talkie keyed: the start of a line" },
+    "ui-click": { "source": "kenney:interface-sounds", "file": "click_002.ogg", "rate": 44100, "to": "public", "desc": "a button" },
+    "ui-confirm": { "source": "kenney:interface-sounds", "file": "confirmation_001.ogg", "rate": 44100, "to": "public", "desc": "an order goes in" },
+    "ui-tick": { "source": "kenney:interface-sounds", "file": "tick_002.ogg", "rate": 44100, "to": "public", "desc": "the fire button's last seconds" },
+    "ui-open": { "source": "kenney:interface-sounds", "file": "open_001.ogg", "rate": 44100, "to": "public", "desc": "a panel opens" },
+    "ui-close": { "source": "kenney:interface-sounds", "file": "close_001.ogg", "rate": 44100, "to": "public", "desc": "a panel closes" },
+    "front": { "source": "freesound:479568", "start": 24, "length": 40, "loop": true, "crossfade": 2, "rate": 22050, "to": "media", "desc": "the front, far off: artillery and fire across the line, looped" },
+    "wind": { "source": "freesound:402710", "start": 15, "length": 26, "loop": true, "crossfade": 2, "rate": 22050, "to": "media", "desc": "desert wind, looped" },
+    "fire": { "source": "bigsoundbank:3322", "start": 2, "length": 12, "loop": true, "crossfade": 1, "rate": 22050, "to": "media", "desc": "a burning depot, looped" }
+  }
+}
