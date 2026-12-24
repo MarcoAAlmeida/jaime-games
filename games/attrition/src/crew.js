@@ -64,7 +64,7 @@ export function outlook({ from, target, xp, moved, bracket }) {
  * The crew's firing solution. `from`, `target`: map metres; `wind`: the
  * round's; `moved`: whether the battery moved last round; `bracket`: the
  * crew's last bracket (null at first); `rnd`: the match's random source;
- * `override`: { el, charge } to fire with instead, or null.
+ * `override`: { az, el, charge } to fire with instead (any of them null: the crew's), or null.
  * Returns { aim: { az, el, charge }, bracket, shot: { k, level, error, windRead, lucky, sure } }.
  */
 export function crewAim(terrain, { from, target, wind, xp, moved, bracket, rnd, override = null }) {
@@ -90,7 +90,7 @@ export function crewAim(terrain, { from, target, wind, xp, moved, bracket, rnd, 
   const sol = solve(terrain, from, point, windRead ? wind : STILL, CREW.elevation)
   const r2 = v => Math.round(v * 100) / 100
   return {
-    aim: { az: r2(sol.az), el: r2(override ? override.el : sol.el), charge: r2(override ? override.charge : sol.charge) },
+    aim: { az: r2(override?.az ?? sol.az), el: r2(override?.el ?? sol.el), charge: r2(override?.charge ?? sol.charge) },
     bracket: { key: keyOf(target), from: { x: from.x, z: from.z }, shots: k, raw },
     shot: { k, level: level.name, error: Math.round(Math.hypot(along, across)), windRead, lucky, sure },
   }

@@ -117,8 +117,12 @@ assert.ok(h1.end.incoming.every(i => Object.keys(i).join() === 'round,impact,los
   assert.ok(enemy.every(x => !text.includes(`"x":${x.x},`) && !text.includes(`"z":${x.z},`)), 'a view holds nothing of the enemy\'s layout')
 }
 assert.deepEqual(h1.views[1].wind, windFor(seedFrom('dunes'), 2), 'the view carries the round\'s wind')
-assert.deepEqual(toOrder({ mode: 'shoot', target: { x: 1.234, z: 5 }, move: { x: 1, z: 1 }, override: { el: 90, charge: -4 } }),
-  { mode: 'shoot', target: { x: 1.23, z: 5 }, move: null, override: { el: 85, charge: 0 } }, 'an order is kept within the gun\'s limits, and SHOOT has no move')
+assert.deepEqual(toOrder({ fire: 'manual', mode: 'shoot', manual: { x: 1.234, z: 5 }, move: { x: 1, z: 1 }, override: { az: 370, el: 90, charge: -4 } }),
+  { fire: 'manual', manual: { x: 1.23, z: 5 }, priorities: null, mode: 'shoot', move: null, override: { az: 10, el: 85, charge: 0 } }, 'an order is kept within the gun\'s limits, and SHOOT has no move')
+assert.deepEqual(toOrder({ mode: 'shoot', target: { x: 3, z: 4 } }).manual, { x: 3, z: 4 }, 'a contract-3 order\'s target is a manual target')
+assert.equal(toOrder({ mode: 'shoot', target: null }).fire, 'hold', 'and no target holds fire')
+assert.deepEqual(toOrder({ override: { el: 30 } }).override, { az: null, el: 30, charge: null }, 'any part of the override may be left to the crew')
+assert.equal(toOrder({}, { fire: 'hold', manual: null }).fire, 'hold', 'fire carries over from the last order')
 
 // moving: only inside a segment whose fuel depot stands, and hit where it started
 {
@@ -237,6 +241,50 @@ assert.deepEqual(toOrder({ mode: 'shoot', target: { x: 1.234, z: 5 }, move: { x:
   assert.ok(!struck(sm, { x: e2.x, z: e2.z + FRONT.size.d / 2 + CRATER.radius + 5 }).some(h => h.id === e2.id), 'and not one out of its reach')
 }
 
+// ---------- orders: fire on the primary, a manual target, or hold ----------
+{
+  const seed = seedFrom('dunes'), size = 10240, sec = sectorsFor(size), t = makeTerrain(seed, size, 8)
+  const fresh = () => makeMatch({ seed, size, sides: sec.map(x => ({ id: x.side, sector: x, layout: seededLayout(seed, t, x) })) })
+  const m = fresh(), v = viewFor(m, 1)
+  assert.ok(v.targets.length && v.targets.every(x => x.kind === 'emplacement' && x.side === 2), 'at first the only targets are the enemy\'s emplacements, in plain view')
+  assert.ok(v.targets[0].primary && v.targets.slice(1).every(x => !x.primary), 'the first is the primary')
+  const d = x => Math.hypot(x.x - v.me.battery.x, x.z - v.me.battery.z)
+  assert.ok(v.targets.every((x, i) => !i || d(v.targets[i - 1]) <= d(x)), 'ranked by distance among the same kind')
+  // primary: the battery fires on the first of the list
+  const r1 = resolveRound(m, t, { 1: { fire: 'primary', mode: 'shoot' } })
+  const s1 = r1.shots.find(x => x.side === 1)
+  assert.ok(s1 && s1.key === v.targets[0].key && s1.order.target.x === v.targets[0].x, 'fire on the primary shoots at the top of the list')
+  // a sighting goes in by rank: structures above emplacements; a reordered list is kept
+  const eb = m.sides[1].structures.find(x => x.id === 'barracks-centre'), ed = m.sides[1].structures.find(x => x.id === 'depot-centre')
+  m.sides[0].detected.push({ side: 2, id: eb.id, round: 1, n: 1 }, { side: 2, id: ed.id, round: 1, n: 1 })
+  resolveRound(m, t, { 1: { fire: 'hold' } })
+  const v2 = viewFor(m, 1)
+  assert.deepEqual(v2.targets.slice(0, 2).map(x => x.id), ['barracks-centre', 'depot-centre'], 'a new sighting goes in by rank: barracks above depot above emplacements')
+  const mine = [v2.targets[1].key, v2.targets[0].key, ...v2.targets.slice(2).map(x => x.key)]
+  const r3 = resolveRound(m, t, { 1: { fire: 'primary', priorities: mine } })
+  assert.equal(r3.shots.find(x => x.side === 1).key, '2:depot-centre', 'the player\'s order of the list is what fires')
+  assert.equal(viewFor(m, 1).targets[0].key, '2:depot-centre', 'and it is kept')
+  // a destroyed target leaves the list, so the next one is primary by itself
+  ed.alive = false
+  const r4 = resolveRound(m, t, { 1: {} })
+  assert.equal(r4.shots.find(x => x.side === 1).key, '2:barracks-centre', 'with the primary destroyed, the next fires (and fire carried over)')
+  const v4 = viewFor(m, 1)
+  assert.ok(v4.targets.at(-1).id === 'depot-centre' && !v4.targets.at(-1).alive && v4.targets.filter(x => !x.alive).length === 1, 'a destroyed structure is at the bottom, struck through')
+  // hold and no target: no shot, and an event that says why
+  const h = fresh(); for (const e of h.front.emplacements) e.hp = 0
+  for (const s of h.sides) s.priorities = []
+  const r5 = resolveRound(h, t, { 1: { fire: 'primary' }, 2: { fire: 'hold' } })
+  assert.equal(r5.shots.length, 0, 'no primary and hold fire nothing')
+  assert.deepEqual(h.events.filter(e => e.type === 'no-shot').map(e => [e.side, e.why]), [[1, 'no primary target'], [2, 'holding fire']], 'and the events say why')
+  // manual, with the azimuth overridden: the shell flies on that bearing
+  const o = fresh(), b = o.sides[0].structures[0]
+  const r6 = resolveRound(o, t, { 1: { fire: 'manual', manual: { x: b.x + 4000, z: b.z }, override: { az: 45, el: null, charge: null } } })
+  const s6 = r6.shots[0]
+  assert.equal(s6.aim.az, 45, 'the override sets the azimuth')
+  const bearing = (Math.atan2(s6.impact.x - b.x, s6.impact.z - b.z) * 180 / Math.PI + 360) % 360
+  assert.ok(Math.abs(bearing - 45) < 6, `and the shell flies that way (${bearing.toFixed(1)}°)`)
+}
+
 // ---------- events ----------
 // every kind of event appears, each seen by the right sides, and a side's view holds only what it may see
 {
@@ -302,8 +350,8 @@ assert.deepEqual(toOrder({ mode: 'shoot', target: { x: 1.234, z: 5 }, move: { x:
   // it reads only its view: the enemy's layout isn't in it, and its first shot isn't at it
   const m = makeMatch({ seed, size, sides: sec.map((x, i) => ({ id: x.side, sector: x, layout: layouts[i] })) })
   const o = aiOrder(viewFor(m, 2), aiMemory('easy'))
-  assert.ok(o.target && o.target.x < size / 3, 'the AI aims into the enemy sector')
-  assert.ok(Object.values(layouts[0]).every(p => Math.hypot(p.x - o.target.x, p.z - o.target.z) > 1), 'not at a hidden piece it can\'t know')
+  assert.ok(o.fire === 'manual' && o.manual && o.manual.x < size / 3, 'the AI aims into the enemy sector')
+  assert.ok(Object.values(layouts[0]).every(p => Math.hypot(p.x - o.manual.x, p.z - o.manual.z) > 1), 'not at a hidden piece it can\'t know')
 }
 
 // ---------- crew gunnery ----------

@@ -7,10 +7,13 @@
 // in a Web Worker in the browser (src/aiworker.js) and straight in Node for
 // the checks and for AI-against-AI matches.
 //
+// It gives the same order a person does (src/controller.js): fire on its
+// primary, with its own priority list, or on a manual spot while it hunts.
 // What it does each round:
-//   1. a detected enemy structure still standing: it shoots at it, battery
-//      first, then barracks, then depots, and keeps at one target so its crew
-//      closes the bracket;
+//   1. a detected enemy structure still standing: it fires on the primary,
+//      its list putting the battery first, then barracks, then depots, and
+//      keeping the one it is at on top so its crew closes the bracket
+//      (emplacements stay at the bottom: it never needs to shoot those);
 //   2. nothing detected: it hunts, skipping ground its shells have already
 //      cleared; a normal or hard AI walks its shells over where the layout
 //      puts things (the battery toward the front, barracks to the rear, depots
@@ -38,9 +41,9 @@ export const aiMemory = (level = 'normal') => ({ level, target: null, moveTo: nu
 /** The AI's order for `view`. `memory` (from aiMemory) is kept and changed between rounds. */
 export function aiOrder(view, memory) {
   const me = view.me.battery
-  if (!me.alive || view.outcome) return { mode: 'shoot', target: null }
+  if (!me.alive || view.outcome) return { fire: 'hold', manual: null, priorities: null, mode: 'shoot', move: null, override: null }
   const rnd = random(((view.map.seed ^ Math.imul(view.side, 0x6a09e667)) ^ Math.imul(view.round, 0xbb67ae85)) >>> 0)
-  const order = { mode: 'shoot', target: pickTarget(view, memory, rnd), move: null, override: null }
+  const order = { ...pickTarget(view, memory, rnd), mode: 'shoot', move: null, override: null }
 
   // found? the last round's enemy shells, near the battery
   const last = view.incoming.filter(i => i.round === view.round - 1)
@@ -55,16 +58,18 @@ export function aiOrder(view, memory) {
   return order
 }
 
+/** Fire on the primary, with the structures it has found in its own order; or, with none, on the next spot to search. */
 function pickTarget(view, memory, rnd) {
   const standing = view.detected.filter(d => d.alive)
   if (standing.length) {
-    const kept = memory.target && standing.find(d => d.id === memory.target.id && d.side === memory.target.side)
-    const best = kept || [...standing].sort((a, b) => AI.rank[a.kind] - AI.rank[b.kind] || a.round - b.round)[0]
-    memory.target = { id: best.id, side: best.side }
-    return { x: best.x, z: best.z }
+    const kept = memory.target && standing.find(d => d.key === memory.target)
+    const ranked = [...standing].sort((a, b) => AI.rank[a.kind] - AI.rank[b.kind] || a.round - b.round)
+    const best = kept || ranked[0]
+    memory.target = best.key
+    return { fire: 'primary', manual: null, priorities: [best.key, ...ranked.filter(d => d !== best).map(d => d.key)] }
   }
   memory.target = null
-  return hunt(view, rnd, DIFFICULTY[memory.level].pattern)
+  return { fire: 'manual', manual: hunt(view, rnd, DIFFICULTY[memory.level].pattern), priorities: null }
 }
 
 /** The next spot to search: the likeliest band first, ground not yet cleared by its own bursts. */

@@ -13,19 +13,35 @@
 //     myShots: [{ n, round, target, aim: { az, el, charge }, override, crew: { k, level, error, windRead, lucky, sure },
 //                 impact: { x, z } | null, seconds, result, hits }],
 //     incoming: [{ round, impact: { x, z }, lost: [names] }], // under fog, only craters, and what you lost
-//     detected: [{ side, id, kind, segment, name, x, z, alive, round, n }], // what your shells' paths have shown you
+//     detected: [{ key, side, id, kind, segment, name, x, z, alive, round, n }], // what your shells' paths have shown you
+//     targets: [{ key, side, id, kind, segment, name, x, z, alive, primary }], // your priority list: standing targets in order
+//              (the first is the primary), then destroyed structures at the bottom
 //     front: { emplacements: [{ id, side, x, z, segment, hp }],      // the front line: both sides see all of it
 //              segments: [{ segment, mine, theirs, state, theirState }] }, // state: holding | collapsing | collapsed
 //     outcome: null | { result: 'won' | 'lost' | 'draw', round, reason },
 //     events: [event],  // every event of the match this side may see, all rounds, oldest first (see below)
 //   }
-//   order = { mode: 'shoot' | 'shoot-and-move', target: { x, z } | null, move: { x, z } | null,
-//             override: { el, charge } | null }              // degrees, percent
+//   order = { fire: 'primary' | 'manual' | 'hold', manual: { x, z } | null, priorities: [key] | null,
+//             mode: 'shoot' | 'shoot-and-move', move: { x, z } | null,
+//             override: { az, el, charge } | null }          // degrees, degrees, percent; any of the three may be null
+//
+// What the battery fires on: 'primary', the first standing target of the
+// side's priority list; 'manual', the order's own coordinate (a spot on the
+// ground); 'hold', nothing (the battery stays quiet). No primary, or no
+// manual coordinate: no shot, and a 'no-shot' event says why. A target's key
+// is "<side>:<id>" (a structure's id, or an emplacement's). The priority list
+// is kept with the match: by default every target the side can see, ranked
+// battery > barracks > depot > emplacement, then by distance; a target newly
+// seen goes in by that rank; a destroyed one leaves it, so the next becomes
+// primary by itself; an order's `priorities` reorders it, and the order is
+// kept. `fire`, `manual` and the list persist from round to round until an
+// order changes them. For one release a contract-3 order still works: its
+// `target` is read as a manual target (none: hold).
 //
 // The crew turns an order into a firing solution (src/crew.js): the azimuth
 // comes free from the target, the crew works out elevation and charge,
-// bracketing as it goes, and an override replaces those two. A side whose controller doesn't answer repeats its
-// last order. A battery that moves fires from where it started the round,
+// bracketing as it goes, and an override replaces any of the three. A side
+// whose controller doesn't answer repeats its last order. A battery that moves fires from where it started the round,
 // is hit there, and stands at its new place when the round ends; it moves
 // only inside a segment whose fuel depot stands. Fog: you see the enemy's
 // structures only once a shell of yours has flown over them; each shell
@@ -58,7 +74,7 @@ import { crewAim } from './crew.js'
 import { pieces, nameOf, KINDS, segmentOf, SEGMENTS } from './layout.js'
 import { makeFront, frontView, emplacementsStruck, frontFire, applyFire, frontRound, frontLost, stateOf, pushedOf } from './front.js'
 
-export const CONTRACT = 3 // the view and order's version, so old bots keep working (3: the front)
+export const CONTRACT = 4 // the view and order's version, so old bots keep working (3: the front; 4: events, fire and priorities)
 export const CRATER = { radius: 40, depth: 9 } // metres: the blast reaches this far, and the crater it leaves
 export const MOVE = { speed: 250, margin: 50 } // metres a battery moves in a round; how far it keeps inside its sector
 export const FOG = { reveal: 200, impact: 600 } // metres either side of a shell's path that it clears; metres all round its impact
@@ -66,18 +82,65 @@ export const FOG = { reveal: 200, impact: 600 } // metres either side of a shell
 const round2 = v => Math.round(v * 100) / 100
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 
-/** An order from anything: a known mode, points and override to a hundredth, the override within the gun's limits. */
-export function toOrder(o = {}) {
+export const FIRE = ['primary', 'manual', 'hold']
+/**
+ * An order from anything: a known fire and mode, points and override to a
+ * hundredth, the override within the gun's limits. `last`: the side's last
+ * order, whose fire and manual target carry over when this one leaves them out.
+ */
+export function toOrder(o = {}, last = null) {
   const mode = o.mode === 'shoot-and-move' ? 'shoot-and-move' : 'shoot'
   const pt = p => p && Number.isFinite(+p.x) && Number.isFinite(+p.z) ? { x: round2(+p.x), z: round2(+p.z) } : null
-  const ov = o.override
+  let fire = FIRE.includes(o.fire) ? o.fire : null
+  let manual = 'manual' in o ? pt(o.manual) : (last?.manual ?? null)
+  if (!fire && 'target' in o) { manual = pt(o.target); fire = manual ? 'manual' : 'hold' } // a contract-3 order
+  fire = fire || last?.fire || 'primary'
+  const ov = o.override || {}, num = (v, lo, hi, wrap) => v === null || v === undefined || v === '' || !Number.isFinite(+v) ? null
+    : round2(wrap ? ((+v % 360) + 360) % 360 : clamp(+v, lo, hi))
+  const override = { az: num(ov.az, 0, 360, true), el: num(ov.el, 0, 85), charge: num(ov.charge, 0, 100) }
   return {
+    fire, manual,
+    priorities: Array.isArray(o.priorities) ? o.priorities.map(String) : null,
     mode,
-    target: pt(o.target),
     move: mode === 'shoot-and-move' ? pt(o.move) : null,
-    override: ov && Number.isFinite(+ov.el) && Number.isFinite(+ov.charge)
-      ? { el: round2(clamp(+ov.el, 0, 85)), charge: round2(clamp(+ov.charge, 0, 100)) } : null,
+    override: Object.values(override).some(v => v !== null) ? override : null,
   }
+}
+
+// ---------- targets: the priority list ----------
+export const RANK = { battery: 0, barracks: 1, depot: 2, emplacement: 3 }
+const keyFor = (side, id) => `${side}:${id}`
+/** What side `id` can target now: the other sides' structures it has detected and that stand, and their emplacements (the front is in plain view). */
+function targetables(match, id) {
+  const me = sideOf(match, id), out = []
+  for (const d of me.detected) {
+    const x = sideOf(match, d.side).structures.find(q => q.id === d.id)
+    if (x.alive) out.push({ key: keyFor(d.side, x.id), side: d.side, id: x.id, kind: x.kind, segment: x.segment ?? null, name: x.name, x: x.x, z: x.z })
+  }
+  for (const e of match.front.emplacements) if (e.hp > 0 && e.side !== id) out.push({ key: keyFor(e.side, e.id), side: e.side, id: e.id, kind: 'emplacement', segment: e.segment, name: `Emplacement, ${e.segment}`, x: e.x, z: e.z })
+  return out
+}
+/** Keeps side `id`'s priority list: what is gone leaves it, what is new goes in by rank, then distance; `given` (an order's list) reorders it first. */
+function rankTargets(match, id, given = null) {
+  const s = sideOf(match, id), b = batteryOf(s), all = targetables(match, id), by = new Map(all.map(t => [t.key, t]))
+  const score = t => [RANK[t.kind], Math.hypot(t.x - b.x, t.z - b.z)]
+  const before = (p, q) => { const [a, d] = score(p), [c, e] = score(q); return a < c || (a === c && d < e) }
+  let list = [...new Set(given || s.priorities || [])].filter(k => by.has(k))
+  for (const t of [...all].sort((p, q) => before(p, q) ? -1 : before(q, p) ? 1 : 0)) {
+    if (list.includes(t.key)) continue
+    const at = list.findIndex(k => before(t, by.get(k)))
+    at < 0 ? list.push(t.key) : list.splice(at, 0, t.key)
+  }
+  s.priorities = list
+  return list.map(k => by.get(k))
+}
+/** Side `id`'s priority list as the view shows it: standing targets in order (the first is the primary), destroyed structures after. */
+function targetsView(match, id) {
+  const s = sideOf(match, id), all = new Map(targetables(match, id).map(t => [t.key, t]))
+  const standing = (s.priorities || []).filter(k => all.has(k)).map((k, i) => ({ ...all.get(k), alive: true, primary: i === 0 }))
+  const gone = s.detected.map(d => ({ d, x: sideOf(match, d.side).structures.find(q => q.id === d.id) })).filter(({ x }) => !x.alive)
+    .map(({ d, x }) => ({ key: keyFor(d.side, x.id), side: d.side, id: x.id, kind: x.kind, segment: x.segment ?? null, name: x.name, x: x.x, z: x.z, alive: false, primary: false }))
+  return [...standing, ...gone]
 }
 
 /** A new match. `sides`: [{ id, sector, layout: { [piece id]: { x, z } } (layout.js), xp }]. */
@@ -92,10 +155,11 @@ export function makeMatch({ seed, size, sides, dice = seed }) {
       id: s.id, sector: s.sector,
       structures: pieces().map(p => ({ ...p, ...nameOf(p), x: s.layout[p.id].x, z: s.layout[p.id].z, alive: true })),
       crew: { xp: s.xp ?? 0, moved: false, bracket: null },
-      shots: [], incoming: [], detected: [], lastOrder: null,
+      shots: [], incoming: [], detected: [], lastOrder: null, priorities: [],
     })),
   }
   makeFront(match)
+  for (const s of match.sides) rankTargets(match, s.id)
   return match
 }
 
@@ -119,8 +183,9 @@ export function viewFor(match, id, timeLeftMs = 0) {
     incoming: me.incoming,
     detected: me.detected.map(d => {
       const x = sideOf(match, d.side).structures.find(q => q.id === d.id)
-      return { side: d.side, id: x.id, kind: x.kind, segment: x.segment ?? null, name: x.name, x: x.x, z: x.z, alive: x.alive, round: d.round, n: d.n }
+      return { key: keyFor(d.side, x.id), side: d.side, id: x.id, kind: x.kind, segment: x.segment ?? null, name: x.name, x: x.x, z: x.z, alive: x.alive, round: d.round, n: d.n }
     }),
+    targets: targetsView(match, id),
     front: frontView(match, id),
     outcome: outcomeFor(match, id),
     events: match.events.filter(e => e.visibleTo.includes(id)),
@@ -217,8 +282,8 @@ export function randomFor(match, id, round = match.round) {
 export function gunnery(match, id, order, terrain, wind) {
   const s = sideOf(match, id), b = batteryOf(s)
   const r = crewAim(terrain, {
-    from: { x: b.x, z: b.z }, target: order.target, wind, xp: s.crew.xp, moved: s.crew.moved,
-    bracket: s.crew.bracket, rnd: randomFor(match, id), override: order.override,
+    from: { x: b.x, z: b.z }, wind, xp: s.crew.xp, moved: s.crew.moved,
+    bracket: s.crew.bracket, rnd: randomFor(match, id), override: order.override, target: order.target,
   })
   s.crew.bracket = r.bracket
   return r
@@ -238,14 +303,22 @@ export function resolveRound(match, terrain, orders) {
   const round = match.round, wind = windFor(match.seed, round)
   const given = {}, shots = []
   for (const s of match.sides) {
-    const order = orders[s.id] ? toOrder(orders[s.id]) : s.lastOrder
+    const order = orders[s.id] ? toOrder(orders[s.id], s.lastOrder) : s.lastOrder
     if (!order) continue
-    s.lastOrder = given[s.id] = order
+    s.lastOrder = given[s.id] = { ...order, priorities: null } // the list is kept with the side, not repeated
     if (orders[s.id]) match.inputs.orders.push({ round, side: s.id, order: structuredClone(order) })
     const b = batteryOf(s)
-    if (!b.alive || !order.target) continue
-    const g = gunnery(match, s.id, order, terrain, wind)
-    shots.push({ side: s.id, n: s.shots.length + 1, order, from: { x: b.x, z: b.z }, aim: g.aim, crew: g.shot })
+    const list = rankTargets(match, s.id, order.priorities)
+    if (!b.alive) continue
+    // what it fires on: the primary, the manual coordinate, or nothing
+    let target = null, key = null, why = null
+    if (order.fire === 'primary') { if (list[0]) { target = { x: list[0].x, z: list[0].z }; key = list[0].key } else why = 'no primary target' }
+    else if (order.fire === 'manual') { if (order.manual) target = order.manual; else why = 'no manual target' }
+    else why = 'holding fire'
+    if (!target) { emit(match, { type: 'no-shot', side: s.id, why }); continue }
+    const aimed = { ...order, target }
+    const g = gunnery(match, s.id, aimed, terrain, wind)
+    shots.push({ side: s.id, n: s.shots.length + 1, order: aimed, key, from: { x: b.x, z: b.z }, aim: g.aim, crew: g.shot })
   }
   const id = f => `shot-${f.side}`
   const run = simulate({ ground: terrain, wind, bodies: shots.map(f => shell(terrain, id(f), f.from, f.aim, { side: f.side })) })
@@ -286,7 +359,7 @@ export function resolveRound(match, terrain, orders) {
   for (const f of shots) {
     const s = sideOf(match, f.side), impact = f.impact && { x: f.impact.x, z: f.impact.z }
     s.shots.push({
-      n: f.n, round, target: f.order.target, aim: { ...f.aim }, override: !!f.order.override, crew: { ...f.crew }, impact, seconds: f.seconds,
+      n: f.n, round, fire: f.order.fire, key: f.key, target: f.order.target, aim: { ...f.aim }, override: !!f.order.override, crew: { ...f.crew }, impact, seconds: f.seconds,
       result: !impact ? 'lost' : f.hits.length ? 'hit' : 'miss', hits: f.hits.map(h => ({ ...h })),
     })
     s.crew.xp += 1 + 3 * f.hits.filter(h => h.side !== s.id).length
@@ -316,6 +389,7 @@ export function resolveRound(match, terrain, orders) {
     else if (state === 'collapsing' && w.state === 'holding') emit(match, { type: 'collapsing', ...e })
     else if (state !== 'collapsed' && pushed - w.pushed >= 0.05) emit(match, { type: 'pushed', ...e })
   }
+  for (const s of match.sides) rankTargets(match, s.id) // what was destroyed leaves the list, what was seen joins it
   // the match is over once one side or none is still in: a battery standing, and a segment not collapsed
   if (!match.outcome) {
     const why = s => !batteryOf(s).alive ? 'battery' : frontLost(match, s.id) ? 'front' : null
@@ -351,5 +425,5 @@ export function standIn(view, rnd) {
   const theirs = view.sectors.filter(s => s.side !== view.side)
   const sec = theirs[Math.floor(rnd() * theirs.length)]
   const size = view.map.size
-  return toOrder({ mode: 'shoot', target: { x: sec.x0 + (0.1 + rnd() * 0.8) * (sec.x1 - sec.x0), z: (0.1 + rnd() * 0.8) * size } })
+  return toOrder({ fire: 'manual', mode: 'shoot', manual: { x: sec.x0 + (0.1 + rnd() * 0.8) * (sec.x1 - sec.x0), z: (0.1 + rnd() * 0.8) * size } })
 }
