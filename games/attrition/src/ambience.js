@@ -5,7 +5,7 @@
 //   - the wind: a loop whose level follows the round's wind speed
 //   - fire: a crackling loop at each burning depot, louder as you look closer
 // Everything is placed on the map and heard from where the camera looks (src/sound.js heard).
-import { ctx, bus, play, loop, heard, onUnlock, preload } from './sound.js'
+import { ctx, bus, play, loop, heard, onUnlock, preload, on } from './sound.js'
 
 export const AMBIENCE = {
   pops: 0.6, // crackles a second on a holding segment's line…
@@ -27,6 +27,7 @@ export function makeAmbience({ camera, size }) {
   // a rumble made in code: brown noise under a low-pass, its level moved with the front's heat
   let rumble = null
   onUnlock(() => {
+    if (!on('rumble') && !on('pops')) return
     const a = ctx(), n = a.sampleRate * 4, buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0)
     let last = 0
     for (let i = 0; i < n; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5 }
@@ -41,7 +42,7 @@ export function makeAmbience({ camera, size }) {
   let noise = null
   // one gunshot-like pop made in code: a short burst of filtered noise
   function pop(gain, lowpass, at) {
-    const a = ctx(); if (!a || !noise) return
+    const a = ctx(); if (!a || !noise || !on('pops')) return
     const src = a.createBufferSource(); src.buffer = noise; src.playbackRate.value = 0.7 + Math.random() * 0.8
     const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 600 + Math.random() * 1400; bp.Q.value = 0.8
     const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = lowpass
@@ -70,7 +71,7 @@ export function makeAmbience({ camera, size }) {
     heat = Math.min(1.5, heat)
     const toFront = heard(gap(0, camera.target.z))
     front.gain(Math.min(1, 0.25 + 0.5 * heat) * Math.max(0.25, toFront.gain), 1.5)
-    if (rumble) {
+    if (rumble && on('rumble')) {
       rumble.g.gain.setTargetAtTime(AMBIENCE.rumble * (0.5 + heat) * Math.max(0.3, toFront.gain), ctx().currentTime, 0.8)
       rumble.lp.frequency.setTargetAtTime(110 + 90 * heat, ctx().currentTime, 0.8)
     }

@@ -10,6 +10,14 @@
 //   loop(name, bus)                                a looping sound: .gain(v, seconds), .stop()
 //   ctx(), bus(name)                               for sounds made in code (src/sounds/*.js)
 
+/** Sounds switched off for now, by name, until the sound design is redone. Nothing is deleted:
+ *  take a name out to hear it again. Made-in-code sounds have names too (rumble, pops: src/ambience.js). */
+export const OFF = new Set([
+  'front', 'rumble', 'pops', 'crackle-1', 'crackle-2', 'wind', 'fire', // the front and the land, all the time
+  'impact-far-1', 'impact-far-2', // the far-off roll under a distant burst
+])
+export const on = name => !OFF.has(name)
+
 /** Every volume, 0..1. The buses multiply into master. */
 export const VOLUME = { master: 0.9, effects: 0.85, ambience: 0.5, voices: 0.55, ui: 0.45, music: 0.6 }
 
@@ -67,11 +75,11 @@ export function load(name) {
   return loading.get(name)
 }
 /** Loads files ahead, so the first time they play there is no wait. */
-export const preload = names => onUnlock(() => names.forEach(load))
+export const preload = names => onUnlock(() => names.filter(on).forEach(load))
 
 /** A one-shot. `lowpass` in Hz dulls it (distance); `at` delays it (seconds). Returns nothing if sound is off. */
 export async function play(name, { bus: b = 'effects', gain = 1, rate = 1, at = 0, lowpass = 0 } = {}) {
-  if (!audio || muted) return
+  if (!audio || muted || OFF.has(name)) return
   const buf = await load(name)
   if (!buf) return
   const src = audio.createBufferSource(); src.buffer = buf; src.playbackRate.value = rate
@@ -86,6 +94,7 @@ export async function play(name, { bus: b = 'effects', gain = 1, rate = 1, at = 
 export function loop(name, b = 'ambience', level = 1) {
   const handle = { level, node: null, gain(v, s = 1) { handle.level = v; if (handle.node) handle.node.gain.setTargetAtTime(v, audio.currentTime, s / 3) }, stop() { handle.stopped = true; if (handle.node) { handle.node.gain.setTargetAtTime(0, audio.currentTime, 0.3); const n = handle.src; setTimeout(() => n?.stop(), 1500) } } }
   onUnlock(async () => {
+    if (OFF.has(name)) return
     const buf = await load(name)
     if (!buf || handle.stopped) return
     const src = audio.createBufferSource(); src.buffer = buf; src.loop = true
