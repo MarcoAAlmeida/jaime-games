@@ -1,5 +1,5 @@
 {
-  "version": "1",
+  "version": "2",
   "files": [
     {
       "path": "portraits/desert/dunes/barracks/alarmed.webp",
@@ -360,6 +360,24 @@
       "bytes": 44188,
       "sha256": "fb2d3d5c132eb01bb18e8d75169c609a5651a643da7fa3fbae565504ea5bd48c",
       "type": "image/webp"
+    },
+    {
+      "path": "sounds/fire.wav",
+      "bytes": 529244,
+      "sha256": "4b020c521aa2d2e8d0c67adc731f295818298c4b3ddf17de525c0e2ee3e05b4a",
+      "type": "audio/wav"
+    },
+    {
+      "path": "sounds/front.wav",
+      "bytes": 1764044,
+      "sha256": "d4bae0bea7ba52f3de645549b709e3bafc65c8b75a73d0b8773703f202994b6f",
+      "type": "audio/wav"
+    },
+    {
+      "path": "sounds/wind.wav",
+      "bytes": 1146644,
+      "sha256": "d556cfdcb30a8d1c678a5e0951f35acc5cc9fe40ac5d6a61970c0d6f9e11f0c2",
+      "type": "audio/wav"
     }
   ]
 }
