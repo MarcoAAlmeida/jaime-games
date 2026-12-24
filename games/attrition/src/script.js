@@ -21,7 +21,7 @@ export const EVENTS = {
   'explain.battery': [], 'explain.barracks': [], 'explain.depot': [],
   'tutorial.start': [], 'tutorial.pan.phone': [], 'tutorial.pan.mouse': [], 'tutorial.zoom.phone': [], 'tutorial.zoom.mouse': [],
   'tutorial.turn.phone': [], 'tutorial.turn.mouse': [], 'tutorial.tilt.phone': [], 'tutorial.tilt.mouse': [],
-  'tutorial.compass': [], 'tutorial.centre': [], 'tutorial.good': [], 'tutorial.end': [], 'tutorial.front': [],
+  'tutorial.compass': [], 'tutorial.centre': [], 'tutorial.chips': [], 'tutorial.map': [], 'tutorial.good': [], 'tutorial.end': [], 'tutorial.front': [],
 }
 
 /** text → { cast: { role: name }, events: { event: [take: [{ role, expression, text }]] } }; throws on a line it can't read. */

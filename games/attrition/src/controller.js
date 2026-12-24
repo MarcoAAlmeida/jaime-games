@@ -404,11 +404,21 @@ export function resolveRound(match, terrain, orders) {
   return { round, wind, shots, dug, moves, front, outcome: match.outcome }
 }
 
+/** Side `id` gives up: the match ends at once, lost for it (an outcome event says so). */
+export function surrender(match, id) {
+  if (match.outcome) return match.outcome
+  const why = Object.fromEntries(match.sides.map(s => [s.id, s.id === id ? 'surrender' : null]))
+  const winner = match.sides.find(s => s.id !== id)?.id ?? null
+  match.outcome = { winner, round: match.round, why }
+  emit(match, { type: 'outcome', side: winner, winner, why: { ...why } })
+  return match.outcome
+}
+
 /** How the match ended for side `id`, or null while it goes on. */
 export function outcomeFor(match, id) {
   const o = match.outcome
   if (!o) return null
-  const said = { battery: ['your battery is destroyed', 'the enemy battery is destroyed'], front: ['your whole front has collapsed', 'the enemy\'s whole front has collapsed'] }
+  const said = { battery: ['your battery is destroyed', 'the enemy battery is destroyed'], front: ['your whole front has collapsed', 'the enemy\'s whole front has collapsed'], surrender: ['you surrendered', 'the enemy surrendered'] }
   if (o.winner === null) return { result: 'draw', round: o.round, reason: 'both sides went out in the same round' }
   const loser = Object.keys(o.why).find(k => o.why[k])
   return o.winner === id

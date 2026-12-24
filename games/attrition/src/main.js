@@ -24,7 +24,7 @@ import { autoFullscreen } from './fullscreen.js'
 import { makeTutorial } from './tutorial.js'
 import { startChoice, setChoice } from './choice.js'
 import { NATIONS, myNation, setNation, paint } from './nation.js'
-import { unlock, isMuted, setMuted, ctx as audioCtx } from './sound.js'
+import { unlock, ctx as audioCtx } from './sound.js' // mute and the volumes are in Help (src/dossiers.js)
 import 'augmented-ui/augmented-ui.min.css'
 import '@fontsource/chakra-petch/500.css'
 import '@fontsource/chakra-petch/600.css'
@@ -63,10 +63,6 @@ nations.onclick = e => { const b = e.target.closest('[data-nation]'); if (b) { s
 if (debug || chosen) splash.hidden = true
 // the first touch goes full screen (on a phone held sideways) and unlocks the sound
 autoFullscreen(unlock)
-const muteBtn = document.getElementById('muteBtn')
-const drawMute = () => { muteBtn.setAttribute('aria-pressed', String(isMuted())); muteBtn.setAttribute('aria-label', isMuted() ? 'Sound on' : 'Sound off') }
-muteBtn.onclick = () => { setMuted(!isMuted()); drawMute() }
-drawMute()
 const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, false)
 engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2))
 
@@ -97,6 +93,8 @@ worker.onmessage = ({ data: terrain }) => {
     ground.update(crater(terrain, x, z)) // in the debug sandbox it drops a crater
     craters++
   })
+  // a long press on the map: a manual target (src/screen.js)
+  camera.onLongPress = (x, z) => { if (!tour?.active && splash.hidden && !debug) screen?.longPress(x, z) }
   ground = makeGround(scene, camera, terrain)
   makeOverlay(camera)
   screen = makeScreen({ scene, canvas, camera, terrain, ground, seed: seedFrom(seedText) })
@@ -106,6 +104,7 @@ worker.onmessage = ({ data: terrain }) => {
   const play = (mode, ai) => { setChoice({ mode, ai }); splash.hidden = true } // kept for the tab, so SAME MAP and NEW MAP play the same way
   tour = makeTutorial({ camera, scene, onDone: () => { play('sandbox'); home() } })
   document.getElementById('tutorialBtn').onclick = () => { splash.hidden = true; tour.start() }
+  screen.hooks.tutorial = back => tour.start(back) // Help's REPLAY THE TUTORIAL: back to the match after
   document.getElementById('sandboxBtn').onclick = () => play('sandbox')
   document.getElementById('matchBtn').onclick = () => { document.getElementById('levels').hidden = false }
   document.querySelectorAll('#levels [data-level]').forEach(b => { b.onclick = () => play('match', b.dataset.level) })

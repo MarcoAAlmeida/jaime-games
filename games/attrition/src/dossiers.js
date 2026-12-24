@@ -1,0 +1,269 @@
+// The dossiers: each advisor's full-screen view (see "Decided for the
+// dossiers" in the concept). One covers the map under the top band, right of
+// the chips, and never scrolls on a landscape phone (844 × 390): short text,
+// tabs, and lists kept to what fits. They read your side's view and its
+// events (src/controller.js); the buttons carry data-act, and the screen
+// (src/screen.js) handles them. Positions are map metres.
+//   fire:   fire on PRIMARY / MANUAL / HOLD, the target, SHOOT or SHOOT & MOVE, the bracket,
+//           the walking-in log, the battery, and the override (azimuth, elevation, charge)
+//   intel:  the priority list (▲▼ to reorder; top is the primary), and the report by round from the events
+//   front:  each segment's balance; supply: the fuel depots and where the battery can move; help: settings
+import { miss } from './ballistics.js'
+import { outlook, levelFor } from './crew.js'
+import { segmentOf, SEGMENTS } from './layout.js'
+
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+export const km = m => m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`
+const cap = t => t ? t[0].toUpperCase() + t.slice(1) : t
+const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+export const bearing = (a, b) => ((Math.atan2(b.x - a.x, b.z - a.z) * 180 / Math.PI) + 360) % 360
+/** How a target reads in a list: "Enemy barracks · south", "Emplacements · centre front". */
+export const targetName = t => t.kind === 'battery' ? 'Enemy battery' : t.kind === 'emplacement' ? `Emplacement · ${t.segment} front` : `Enemy ${t.name.replace(',', ' ·').toLowerCase()}`
+const missText = m => `${Math.round(Math.abs(m.long))} m ${m.long > 0 ? 'long' : 'short'}, ${Math.round(Math.abs(m.right))} m ${m.right > 0 ? 'right' : 'left'}`
+const label = t => `<span class="lab">${t}</span>`
+
+/**
+ * ctx: { view(): the side's view, or null before the match; order: the screen's order
+ * ({ fire, manual, mode, move, override, prio }); aim: { az, el, ch }; arm(): what the
+ * next tap sets; own(): your pieces in map metres ({ name, tag, x, z }); size;
+ * cast(role): a name; settings(): { levels, muted, autopause }; ui: { round } (intel's tab) }
+ */
+export function makeDossiers(ctx) {
+  const me = () => ctx.view().side
+
+  /** Your standing targets in the order they'll fire: the view's list, as you have reordered it. */
+  function targets() {
+    const v = ctx.view(), standing = v.targets.filter(t => t.alive)
+    const p = ctx.order.prio
+    if (!p) return standing
+    const by = new Map(standing.map(t => [t.key, t]))
+    return [...p.filter(k => by.has(k)).map(k => by.get(k)), ...standing.filter(t => !p.includes(t.key))]
+  }
+  /** What the battery fires on next: { point, name, key, kind } or null. */
+  function current() {
+    const o = ctx.order
+    if (o.fire === 'hold') return null
+    if (o.fire === 'manual') return o.manual ? { point: o.manual, name: 'Manual target', key: null, kind: 'spot' } : null
+    const t = targets()[0]
+    return t ? { point: { x: t.x, z: t.z }, name: targetName(t), key: t.key, kind: t.kind } : null
+  }
+
+  // ---------- fire control ----------
+  function fire() {
+    const v = ctx.view(), b = v.me.battery, o = ctx.order, c = current()
+    const modes = [['primary', 'PRIMARY'], ['manual', 'MANUAL'], ['hold', 'HOLD']]
+      .map(([id, t]) => `<button data-act="fire" data-v="${id}" aria-pressed="${o.fire === id}">${t}</button>`).join('')
+    let name, note
+    if (!b.alive) { name = 'Battery destroyed'; note = 'Nothing left to fire.' }
+    else if (o.fire === 'hold') { name = 'Holding fire'; note = 'The battery stays quiet, and harder to find.' }
+    else if (o.fire === 'manual') {
+      name = o.manual ? `Grid ${(o.manual.x / 1000).toFixed(1)} · ${(o.manual.z / 1000).toFixed(1)}` : 'No manual target'
+      note = o.manual ? `Set by a long-press · ${km(dist(b, o.manual))} · until you set another` : 'Long-press the map to set one.'
+    } else if (c) {
+      const t = targets()[0]
+      name = c.name; note = `Primary from Intelligence · ${t.kind === 'emplacement' ? 'on the front' : `seen R${seenRound(t)}`} · ${km(dist(b, c.point))}`
+    } else { name = 'No primary'; note = 'Nothing found to fire on yet: no shot. Long-press the map for a manual target.' }
+    // the move
+    const fuel = v.me.depots.find(d => d.segment === segmentOf(ctx.size, b.z))?.alive
+    const moveNote = !fuel ? `No fuel: the ${segmentOf(ctx.size, b.z)} depot is lost`
+      : ctx.arm() === 'move' ? 'Tap the map where the battery goes'
+        : o.mode === 'shoot-and-move' && o.move ? `to ${km(dist(b, o.move))} away · ${Math.max(1, Math.ceil(dist(b, o.move) / 250))} round${dist(b, o.move) > 250 ? 's' : ''}`
+          : 'move: pick the spot on the map'
+    const modeRow = `<div class="row"><button data-act="mode" data-v="shoot" aria-pressed="${o.mode === 'shoot'}">SHOOT</button>`
+      + `<button data-act="mode" data-v="shoot-and-move" aria-pressed="${o.mode === 'shoot-and-move'}"${fuel ? '' : ' disabled'}>SHOOT &amp; MOVE</button>`
+      + `<span class="k small">${esc(moveNote)}</span></div>`
+    // the bracket, and this target's shots so far
+    let bracket = '–', pct = 0
+    if (c && !o.override) {
+      const ol = outlook({ from: b, target: c.point, xp: b.xp, moved: b.moving, bracket: b.bracket })
+      bracket = ol.sure ? `shot ${ol.k}: sure to hit` : `shot ${ol.k} · ~${Math.round(ol.expected)} m off${ol.sureBy ? ` · sure by ${ol.sureBy}` : ' · none while moving'}`
+      pct = ol.sure ? 100 : 100 * (1 - ol.level.close ** (ol.k - 1))
+    } else if (o.override) bracket = 'your override: the crew only watches'
+    const launches = new Map(v.events.filter(e => e.type === 'launch' && e.side === me()).map(e => [e.n, e]))
+    const walk = c ? v.myShots.filter(s => c.key ? s.key === c.key : s.target && dist(s.target, c.point) < 1).slice(-4).map(s => {
+      const from = launches.get(s.n)?.at
+      const m = s.impact && from ? missText(miss(from, s.target, s.impact)) : 'lost off the map'
+      const by = s.override ? 'your override' : s.crew.lucky ? 'lucky' : s.crew.sure ? 'sure' : !s.crew.windRead ? 'wind misread' : s.hits.length ? 'hit' : 'closing'
+      return `<div class="walk"><b>#${s.n}</b><span>${s.hits.some(h => h.side !== me()) ? 'hit' : m}</span><span class="k">${by}</span></div>`
+    }).join('') : ''
+    const lv = levelFor(b.xp), last = v.myShots.at(-1)
+    const facts = [['Experience', `XP ${b.xp} · ${lv.name}`], ['Position', `${b.moving ? 'Moved' : 'Stationary'} · ${segmentOf(ctx.size, b.z)}`],
+      ['Wind', `${v.wind.speed.toFixed(1)} m/s${last ? ` · ${last.crew.windRead ? 'read right' : 'misread'}` : ''}`], ['Shells', `${v.myShots.length} fired`]]
+    const rows = [['az', 'Azimuth', '°'], ['el', 'Elevation', '°'], ['ch', 'Charge', '%']].map(([k, t, u]) => `<div class="aim"><span>${t}</span>`
+      + `<button class="step" data-act="nudge" data-k="${k}" data-by="-0.1" aria-label="${t} minus 0.1">−−</button><button class="step" data-act="nudge" data-k="${k}" data-by="-0.01" aria-label="${t} minus 0.01">−</button>`
+      + `<input class="exact" data-k="${k}" inputmode="decimal" enterkeyhint="done" autocomplete="off" aria-label="${t}" value="${ctx.aim[k].toFixed(2)}"${o.override ? '' : ' disabled'}><i>${u}</i>`
+      + `<button class="step" data-act="nudge" data-k="${k}" data-by="0.01" aria-label="${t} plus 0.01">+</button><button class="step" data-act="nudge" data-k="${k}" data-by="0.1" aria-label="${t} plus 0.1">++</button></div>`).join('')
+    return `<div class="cols fire">
+      <div class="col">
+        <div>${label('FIRE ON · KEPT UNTIL YOU CHANGE IT')}<div class="row three">${modes}</div></div>
+        <div class="box"><b>${esc(name)}</b><span class="k">${esc(note)}</span></div>
+        ${modeRow}
+        <div class="row"><span class="k w">Bracket</span><span class="meter"><i style="width:${pct}%"></i></span><span class="mono small">${esc(bracket)}</span></div>
+        <div class="log">${walk || (c ? '<span class="k small">No shots at this target yet.</span>' : '')}</div>
+      </div>
+      <div class="col">
+        <div class="facts">${facts.map(([k, x]) => `<div><span class="k">${k}</span><b>${esc(x)}</b></div>`).join('')}</div>
+        <div class="row split">${label('OVERRIDE')}<button data-act="override" aria-pressed="${!!o.override}">${o.override ? 'ON · CREW WATCHES' : 'OFF · THE CREW AIMS'}</button></div>
+        <div class="aims${o.override ? '' : ' off'}">${rows}</div>
+      </div>
+    </div>`
+  }
+  /** The list as Intelligence shows it: emplacements are many, so one row per segment's, where its first stands, moving together. */
+  function targetRows() {
+    const b = ctx.view().me.battery, rows = [], bySeg = {}
+    for (const t of targets()) {
+      const g = t.kind === 'emplacement' && bySeg[t.segment]
+      if (g) { g.keys.push(t.key); g.n++; g.near = Math.min(g.near, dist(b, t)); continue }
+      const row = { kind: t.kind, segment: t.segment, keys: [t.key], n: 1, t, near: dist(b, t) }
+      if (t.kind === 'emplacement') bySeg[t.segment] = row
+      rows.push(row)
+    }
+    return rows
+  }
+  const seenRound = t => ctx.view().detected.find(d => d.key === t.key)?.round ?? '?'
+
+  // ---------- intelligence ----------
+  function intel() {
+    const v = ctx.view(), rows = targetRows()
+    const MAX = 8 // what fits without scrolling; the rest, by rank, below
+    const shown = rows.slice(0, MAX)
+    const html = shown.map((r, i) => {
+      const name = r.kind === 'emplacement' ? `Emplacements · ${r.segment} front` : targetName(r.t)
+      const note = r.kind === 'emplacement' ? `${r.n} on the line · ${km(r.near)}` : `seen R${seenRound(r.t)} · ${km(r.near)}`
+      return `<div class="target${i === 0 ? ' primary' : ''}"><b class="n">${i + 1}</b><div class="tn"><b>${esc(name)}</b><span class="k">${esc(note)}</span></div>`
+        + (i === 0 ? '<span class="tagp">PRIMARY</span>' : '<span></span>')
+        + `<button data-act="up" data-i="${i}" aria-label="Move ${esc(name)} up"${i ? '' : ' disabled'}>▲</button><button data-act="down" data-i="${i}" aria-label="Move ${esc(name)} down"${i < shown.length - 1 ? '' : ' disabled'}>▼</button></div>`
+    }).join('')
+    const more = rows.length > MAX ? `<span class="k small">and ${rows.length - MAX} more below, by rank</span>` : ''
+    const gone = v.targets.filter(t => !t.alive)
+    const goneLine = gone.length ? `<span class="gone">${gone.map(t => `${esc(targetName(t))} · destroyed R${lostRound(t) ?? '?'}`).join(' · ')}</span>` : ''
+    // the report, by round, from the events
+    const ended = v.round - 1
+    const tabs = []
+    for (let r = Math.max(1, ended - 4); r <= ended; r++) tabs.push(r)
+    const at = tabs.includes(ctx.ui.round) ? ctx.ui.round : ended
+    const rep = ended >= 1 ? reportOf(at) : [['', 'k', 'The first report comes after round 1.']]
+    const det = kind => v.detected.filter(d => d.kind === kind), mineGone = kind => det(kind).filter(d => !d.alive).length
+    const bat = det('battery')[0]
+    const tally = [['Battery', bat ? (bat.alive ? 'found' : 'destroyed') : 'not found', bat ? (bat.alive ? 'o' : 'm') : 'k'],
+      ['Barracks', `${det('barracks').length} of 3${mineGone('barracks') ? ` · ${mineGone('barracks')} gone` : ''}`, mineGone('barracks') ? 'm' : ''],
+      ['Depots', `${det('depot').length} of 3${mineGone('depot') ? ` · ${mineGone('depot')} gone` : ''}`, mineGone('depot') ? 'm' : '']]
+    return `<div class="cols intel">
+      <div class="col tight">
+        ${label('TARGETS · TOP IS PRIMARY')}
+        ${html || '<span class="k small">Nothing to target yet. Your shells\' paths will find things.</span>'}${more}${goneLine}
+        <span class="k small hint">long-press the map: manual target</span>
+      </div>
+      <div class="col">
+        <div class="row tabs">${tabs.map(r => `<button data-act="round" data-v="${r}" aria-pressed="${r === at}">R${r}</button>`).join('')}</div>
+        ${rep.map(([k, cls, x]) => `<div class="rep"><b class="${cls}">${k}</b><span>${esc(x)}</span></div>`).join('')}
+        <div class="tally">${tally.map(([k, x, cls]) => `<div><span class="k">${k}</span><b class="${cls}">${x}</b></div>`).join('')}</div>
+      </div>
+    </div>`
+  }
+  const lostRound = t => ctx.view().events.find(e => e.type === 'lost' && e.touched.side === t.side && e.touched.id === t.id)?.round
+  /** One round's report, from the events you saw: [[heading, colour class, text]]. */
+  function reportOf(round) {
+    const v = ctx.view(), mine = me(), ev = v.events.filter(e => e.round === round), out = []
+    const ours = ev.filter(e => e.side === mine)
+    const noShot = ours.find(e => e.type === 'no-shot'), launch = ours.find(e => e.type === 'launch'), land = ours.find(e => e.type === 'impact')
+    if (noShot) out.push(['OUR SHOT', 'k', `No shot: ${noShot.why}.`])
+    else if (launch) {
+      const hits = ours.filter(e => e.type === 'hit' && e.touched.side !== mine)
+      const named = hits.map(h => h.touched.kind === 'emplacement' ? 'an emplacement' : `their ${h.touched.name.toLowerCase()}`)
+      out.push(['OUR SHOT', hits.length ? 'm' : '', hits.length ? `Hit: ${named.join(', ')}.`
+        : land?.at && launch.target ? `${cap(missText(miss(launch.at, launch.target, land.at)))} of the target.` : 'Lost off the map.'])
+    }
+    for (const imp of ev.filter(e => e.type === 'impact' && e.side !== mine)) {
+      const lost = ev.filter(e => e.type === 'lost' && e.touched.side === mine && e.n === imp.n && e.side === imp.side)
+      if (lost.length) { out.push(['INCOMING', 'd', `Lost: our ${lost.map(e => e.touched.name.toLowerCase()).join(', ')}.`]); continue }
+      if (!imp.at) { out.push(['INCOMING', '', 'Their shell went off the map.']); continue }
+      const near = ctx.own().map(q => ({ q, d: dist(q, imp.at) })).sort((a, b) => a.d - b.d)[0]
+      out.push(['INCOMING', near.d < 500 ? 'd' : '', `Landed ${Math.round(near.d)} m from our ${near.q.name.toLowerCase()}. Nothing lost.`])
+    }
+    const found = ours.filter(e => e.type === 'detected')
+    if (found.length) out.push(['FOUND', 'o', `The shell's path showed us their ${found.map(e => e.touched.name.toLowerCase()).join(', ')}.`])
+    for (const e of ev.filter(e => ['collapsing', 'collapsed'].includes(e.type))) {
+      const us = e.touched.side === mine
+      out.push(['FRONT', us ? 'd' : 'm', e.type === 'collapsed' ? `${us ? 'Our' : 'Their'} ${e.touched.segment} segment has collapsed.` : `${us ? 'Our' : 'Their'} ${e.touched.segment} line is being pushed back.`])
+    }
+    const end = ev.find(e => e.type === 'outcome')
+    if (end) out.push(['END', end.winner === mine ? 'm' : 'd', v.outcome ? `${cap(v.outcome.result)}: ${v.outcome.reason}.` : 'The match is over.'])
+    return out.length ? out.slice(0, 5) : [['', 'k', 'Nothing to report.']]
+  }
+
+  // ---------- the front ----------
+  function front() {
+    const v = ctx.view()
+    const ours = SEGMENTS.filter(g => v.me.barracks.find(b => b.segment === g)?.alive)
+    const theirs = v.detected.filter(d => d.kind === 'barracks')
+    const cards = v.front.segments.map(g => {
+      const total = g.mine + g.theirs || 1
+      const state = g.state === 'collapsed' ? ['COLLAPSED', 'd'] : g.theirState === 'collapsed' ? ['WON', 'm'] : g.state === 'collapsing' ? [`PUSHED BACK ${Math.round(g.pushed * 100)}%`, 'd']
+        : g.theirState === 'collapsing' ? [`PUSHING ${Math.round(g.pushing * 100)}%`, 'm'] : ['HOLDING', 'm']
+      const ourB = v.me.barracks.find(b => b.segment === g.segment), theirB = theirs.find(d => d.segment === g.segment)
+      const note = `${ourB?.alive ? 'Our barracks stands' : 'Our barracks is lost'}. ${theirB ? `Theirs is ${theirB.alive ? 'known' : 'destroyed'}.` : 'Theirs: not found.'}`
+      return `<div class="seg ${state[1]}"><b>${cap(g.segment)}</b><span class="count"><span class="b">${g.mine}</span> v <span class="r">${g.theirs}</span></span>`
+        + `<span class="mono small ${state[1]}">${state[0]}</span><span class="bar"><i style="width:${100 * g.mine / total}%"></i></span><span class="k small">${esc(note)}</span></div>`
+    }).join('')
+    return `<div class="segs">${cards}</div>
+      <p class="k">Our barracks: ${ours.length ? ours.join(', ') : 'none'} standing. Theirs known: ${theirs.length ? theirs.map(d => d.segment + (d.alive ? '' : ' (destroyed)')).join(', ') : 'none'}. Equal counts hold; one fewer and the line is pushed back, folding after about 8 rounds.</p>`
+  }
+
+  // ---------- logistics ----------
+  function supply() {
+    const v = ctx.view(), b = v.me.battery, here = segmentOf(ctx.size, b.z)
+    const depots = SEGMENTS.map(g => { const d = v.me.depots.find(x => x.segment === g); return `<div class="line2"><span>${cap(g)}</span><b class="${d?.alive ? 'm' : 'd'}">${d?.alive ? 'STANDING' : 'LOST · BURNING'}</b></div>` }).join('')
+    const moves = SEGMENTS.map(g => {
+      const ok = v.me.depots.find(x => x.segment === g)?.alive
+      return `<div class="line2 move"><span class="k">${cap(g)}</span><span class="zone${ok ? ' ok' : ''}${g === here ? ' here' : ''}">${g === here ? 'BATTERY HERE' : ok ? 'fuel' : 'no fuel'}</span></div>`
+    }).join('')
+    return `<div class="cols">
+      <div class="col">${label('FUEL DEPOTS')}${depots}<p>Shells fired: ${v.myShots.length}.${v.myShots.length ? ' I have the receipts.' : ''}</p></div>
+      <div class="col">${label('WHERE THE BATTERY CAN MOVE')}${moves}<p class="k small">The battery moves 250 m a round, only through segments whose depot stands.</p></div>
+    </div>`
+  }
+
+  // ---------- help ----------
+  function help() {
+    const s = ctx.settings()
+    const vol = [['effects', 'Effects'], ['voices', 'Voices'], ['ambience', 'Ambience']]
+      .map(([k, t]) => `<label class="vol"><span>${t}</span><input type="range" min="0" max="100" step="1" data-level="${k}" value="${Math.round(s.levels[k] * 100)}" style="--p:${Math.round(s.levels[k] * 100)}%"></label>`).join('')
+    return `<div class="cols help">
+      <div class="col">${label('SETTINGS')}${vol}
+        <div class="row"><button data-act="mute" aria-pressed="${s.muted}">${s.muted ? 'SOUND OFF' : 'SOUND ON'}</button><button data-act="autopause" aria-pressed="${s.autopause}">AUTO-PAUSE ${s.autopause ? 'ON' : 'OFF'}</button></div>
+        <span class="k small">Auto-pause stops the clock when you lose a structure or a segment is pushed back.</span>
+      </div>
+      <div class="col">
+        <button class="big" data-act="tutorial">REPLAY THE TUTORIAL</button>
+        <button class="big" data-act="restart">RESTART THE MATCH</button>
+        <button class="big red" data-act="surrender">${s.surrendering ? 'SURRENDER? TAP AGAIN' : 'SURRENDER'}</button>
+      </div>
+    </div>`
+  }
+
+  const DOSSIER = { fire, intel, front, supply, help }
+  return {
+    targets, targetRows, current, reportOf,
+    /** A dossier's inside, as HTML. Before the match, only Help has anything to say. */
+    render(id) {
+      if (!ctx.view() && id !== 'help') return '<p class="k">The match hasn\'t started. Lay out your sector, then START.</p>'
+      return DOSSIER[id]()
+    },
+    /** Where SHOW ON MAP flies, map metres, or null for the whole map. */
+    subject(id) {
+      const v = ctx.view()
+      if (!v) return null
+      const b = v.me.battery
+      if (id === 'fire') return current()?.point || { x: b.x, z: b.z }
+      if (id === 'intel') { const t = targets()[0]; return t ? { x: t.x, z: t.z } : null }
+      if (id === 'front') {
+        const g = [...v.front.segments].sort((p, q) => Math.max(q.pushed, q.pushing) - Math.max(p.pushed, p.pushing))[0]
+        const i = { north: 2.5, centre: 1.5, south: 0.5 }[g.segment]
+        return { x: ctx.size / 2, z: i * ctx.size / 3 }
+      }
+      if (id === 'supply') { const d = v.me.depots.find(x => x.segment === segmentOf(ctx.size, b.z)); return d ? { x: d.x, z: d.z } : { x: b.x, z: b.z } }
+      return null
+    },
+  }
+}

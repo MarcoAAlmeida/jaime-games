@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { makeTerrain, seedFrom, crater, heightAt } from '../src/terrain.js'
 import { fire, windFor, aimAt, solve, shell, LONGEST } from '../src/ballistics.js'
 import { simulate } from '../src/sim.js'
-import { makeMatch, viewFor, resolveRound, standIn, toOrder, moveFor, struck, logsOf, SEEN, MOVE, CRATER, FOG } from '../src/controller.js'
+import { makeMatch, viewFor, resolveRound, standIn, toOrder, moveFor, struck, logsOf, surrender, SEEN, MOVE, CRATER, FOG } from '../src/controller.js'
 import { sectorsFor, seededLayout, segmentOf, bandOf, KINDS } from '../src/layout.js'
 import { crewAim, outlook, CREW } from '../src/crew.js'
 import { random } from '../src/terrain.js'
@@ -12,6 +12,8 @@ import { FRONT, cellsFor } from '../src/front.js'
 import { aiOrder, aiMemory, DIFFICULTY } from '../src/ai.js'
 import { parseScript, problems } from '../src/script.js'
 import { readFileSync } from 'node:fs'
+import { ADVISORS, ROUTE, unread } from '../src/advisors.js'
+import { makeDossiers } from '../src/dossiers.js'
 
 const sum = t => t.height.reduce((a, h, i) => (a + h * ((i % 97) + 1)) % 1e9, 0)
 const a = makeTerrain(seedFrom('dunes'), 1024, 8), b = makeTerrain(seedFrom('dunes'), 1024, 8)
@@ -184,6 +186,11 @@ assert.equal(toOrder({}, { fire: 'hold', manual: null }).fire, 'hold', 'fire car
   resolveRound(won, t, {})
   assert.equal(viewFor(won, 1).outcome.result, 'won', 'destroying the enemy battery wins')
   assert.equal(viewFor(won, 2).outcome.result, 'lost', 'and the enemy has lost')
+  const gave = fresh()
+  surrender(gave, 1)
+  assert.deepEqual([viewFor(gave, 1).outcome.result, viewFor(gave, 2).outcome.result], ['lost', 'won'], 'surrendering loses the match at once')
+  assert.match(viewFor(gave, 1).outcome.reason, /surrendered/, 'and says so')
+  assert.ok(viewFor(gave, 2).events.some(e => e.type === 'outcome'), 'with an outcome event both sides see')
   const draw = fresh()
   draw.sides.forEach(x => { x.structures[0].alive = false })
   resolveRound(draw, t, {})
@@ -379,6 +386,36 @@ assert.equal(toOrder({}, { fire: 'hold', manual: null }).fire, 'hold', 'fire car
   assert.deepEqual([a.shot.k, b.shot.k, c.shot.k], [1, 2, 1], 'moving resets the bracket')
   assert.equal(outlook({ from, target, xp: 0, moved: false, bracket: b.bracket }).k, 3, 'and the outlook knows which shot comes next')
   assert.ok(outlook({ from, target, xp: 0, moved: true, bracket: null }).expected > outlook({ from, target, xp: 0, moved: false, bracket: null }).expected, 'a stationary battery expects a better first shot')
+}
+
+// the advisors: every event kind is routed by the one table, the chips count what is unread,
+// and every dossier renders from a view, every round of a whole match against the AI
+{
+  for (const kind of Object.keys(SEEN)) assert.ok(kind in ROUTE, `${kind} events have a route to an advisor`)
+  const size = 10240, seed = seedFrom('s3'), t = makeTerrain(seed, size, 8), sec = sectorsFor(size)
+  const m = makeMatch({ seed, size, sides: sec.map(x => ({ id: x.side, sector: x, layout: seededLayout(seed, t, x), xp: 30 })) })
+  const mem = { 1: aiMemory('normal'), 2: aiMemory('hard') }
+  let view = viewFor(m, 1)
+  const order = { fire: 'primary', manual: null, prio: null, mode: 'shoot', move: null, override: false }, ui = { round: 0 }
+  const d = makeDossiers({ view: () => view, order, aim: { az: 90, el: 40, ch: 60 }, arm: () => null, size, ui, own: () => [{ name: 'Battery', tag: 'BATTERY', ...view.me.battery }],
+    settings: () => ({ levels: { effects: 1, voices: 1, ambience: 1 }, muted: false, autopause: true, surrendering: false }) })
+  const read = {}
+  let counted = 0
+  while (!m.outcome && m.round <= 80) {
+    resolveRound(m, t, { 1: aiOrder(viewFor(m, 1), mem[1]), 2: aiOrder(viewFor(m, 2), mem[2]) })
+    view = viewFor(m, 1); ui.round = m.round - 1
+    for (const fire of ['primary', 'manual', 'hold']) {
+      order.fire = fire; order.manual = fire === 'manual' ? { x: 8000, z: 5000 } : null
+      for (const a of ADVISORS) assert.ok(d.render(a.id).length > 40, `the ${a.id} dossier renders in round ${m.round}`)
+    }
+    const u = unread(view.events, 1, read)
+    counted += Object.values(u).reduce((n, x) => n + x.count, 0)
+    for (const a of ADVISORS) read[a.id] = u[a.id].last // all read
+    assert.ok(Object.values(unread(view.events, 1, read)).every(x => x.count === 0), 'opening every dossier leaves nothing unread')
+  }
+  assert.ok(m.outcome && counted > 0, 'the match ends, and the chips counted its news')
+  assert.match(d.render('intel'), /TARGETS · TOP IS PRIMARY/, 'Intelligence lists the targets')
+  assert.ok(d.reportOf(m.round - 1).some(([k]) => k === 'END'), 'and the last report says how it ended')
 }
 
 // the cast's script files: each nation has lines for every event, a name for every role, and only the values each event gives

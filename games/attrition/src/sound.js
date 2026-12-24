@@ -18,8 +18,17 @@ export const OFF = new Set([
 ])
 export const on = name => !OFF.has(name)
 
-/** Every volume, 0..1. The buses multiply into master. */
+/** Every volume, 0..1. The buses multiply into master. Help's sliders scale effects, voices and ambience (remembered). */
 export const VOLUME = { master: 0.9, effects: 0.85, ambience: 0.5, voices: 0.55, ui: 0.45, music: 0.6 }
+const LEVELS = 'attrition.levels'
+const levels = (() => { try { return JSON.parse(localStorage.getItem(LEVELS)) || {} } catch { return {} } })()
+/** A bus's level as the player set it, 0..1 (1: as VOLUME has it). */
+export const levelOf = name => levels[name] ?? 1
+export function setLevel(name, v) {
+  levels[name] = Math.min(1, Math.max(0, v))
+  try { localStorage.setItem(LEVELS, JSON.stringify(levels)) } catch { }
+  if (buses[name]) buses[name].gain.setTargetAtTime(VOLUME[name] * levels[name], audio.currentTime, 0.05)
+}
 
 const MEDIA = import.meta.env.MEDIA || ''
 const BASE = import.meta.env.BASE_URL || '/'
@@ -40,7 +49,7 @@ export function unlock() {
     try { if (navigator.audioSession) navigator.audioSession.type = 'ambient' } catch { }
     audio = new AC({ latencyHint: 'interactive' })
     master = audio.createGain(); master.connect(audio.destination)
-    for (const [name, v] of Object.entries(VOLUME)) if (name !== 'master') { buses[name] = audio.createGain(); buses[name].gain.value = v; buses[name].connect(master) }
+    for (const [name, v] of Object.entries(VOLUME)) if (name !== 'master') { buses[name] = audio.createGain(); buses[name].gain.value = v * levelOf(name); buses[name].connect(master) }
     setMuted(muted)
     for (const l of listeners) l()
   }

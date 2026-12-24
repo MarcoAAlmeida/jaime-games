@@ -1,18 +1,25 @@
-// The tactical screen: the map stays full screen, and a round runs
+// The tactical screen: the map stays full screen, your advisors are the
+// interface (see "Advisors are the interface" in the concept), and a round
+// flows on by itself:
 //   setup:   before round 1, lay out your battery, barracks and fuel depots
-//   aim:     the battery panel is open, the round's timer runs: pick a target, SHOOT or SHOOT-AND-MOVE, override if you like
-//   locked:  your order is in; in a match the AI, in its worker, decides its own (in the sandbox the enemy holds fire)
-//   resolve: the panels close and every shell flies (fast playback), with a large shell camera
-//   report:  closing the shell camera, or its shell landing, opens the damage report; NEXT ROUND, or its countdown, starts the next
-// A tap on the map (or TARGET THIS) picks the target at any time: outside the
-// order phase it is the next round's, and the order already in stays as it was.
-//   over:    a battery is destroyed or a whole front collapsed: you won, lost or drew; play the same map again or a new one
+//   orders:  the round's clock runs (ORDERS 0:30); your standing order is kept from round to round
+//   resolve: at zero, or on NEXT PHASE, the order goes in; every shell flies (fast playback), with a large shell camera
+//   report:  a short countdown (REPORT 0:05), then the next round; the cast sums it up beside the chips
+//   over:    a battery is destroyed, a whole front collapsed, or you surrendered: you won, lost or drew
+// Nothing waits on a confirmation: NEXT PHASE skips any wait, PAUSE stops the
+// clock (against the AI it is always granted; auto-pause on big events is a
+// setting in Help). The advisor chips at the left open full-screen dossiers
+// (src/advisors.js, src/dossiers.js); the clock keeps running while you read.
+// On the map: a tap on a target you can see makes it your primary; a long
+// press sets a manual target and fires on it; with SHOOT & MOVE picked, a tap
+// says where the battery goes; a tap on your own piece has its advisor
+// explain it. Pan, pinch and the rest are the camera's (src/camera.js).
 // Your sector is the left third, the enemy's the right third; its layout is
 // hidden, from the seed. The map's thirds north to south are the segments.
 // Each round the screen builds your side's view (src/controller.js), turns
-// the battery panel into an order, and the round is resolved from the orders
-// alone. Positions here are centred on the map (−half..half); the shared
-// modules use map metres (0..size).
+// your standing order into its order, and the round is resolved from the
+// orders alone. Positions here are centred on the map (−half..half); the
+// shared modules use map metres (0..size).
 import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector.js'
 import { Color3 } from '@babylonjs/core/Maths/math.color.js'
 import { Viewport } from '@babylonjs/core/Maths/math.viewport.js'
@@ -25,22 +32,23 @@ import { CreateGreasedLine } from '@babylonjs/core/Meshes/Builders/greasedLineBu
 import { CreateRibbon } from '@babylonjs/core/Meshes/Builders/ribbonBuilder.js'
 import { heightAt } from './terrain.js'
 import { aimAt, miss, windFor } from './ballistics.js'
-import { sectorsFor, seededLayout, pieces, nameOf, whyNot, segmentOf, KINDS } from './layout.js'
-import { makeMatch, viewFor, resolveRound, toOrder, moveFor, logsOf, MOVE, FOG } from './controller.js'
+import { sectorsFor, seededLayout, pieces, nameOf, whyNot, KINDS } from './layout.js'
+import { makeMatch, viewFor, resolveRound, toOrder, surrender, logsOf, FOG } from './controller.js'
 import { DIFFICULTY } from './ai.js'
-import { outlook, levelFor } from './crew.js'
 import { makeFrontView } from './frontview.js'
 import { choice, keepChoice } from './choice.js'
 import { myNation, theirNation } from './nation.js'
-import { lines, talk, bark, talking, hush } from './dialog.js'
+import { lines, bark, hush, holdBarks, onLine, castName, face, BARK_QUEUE } from './dialog.js'
 import { makeSmoke } from './smoke.js'
-import { play, heard, preload } from './sound.js'
+import { play, heard, preload, isMuted, setMuted, levelOf, setLevel } from './sound.js'
 import { makeAmbience } from './ambience.js'
+import { ADVISORS, unread } from './advisors.js'
+import { makeDossiers, targetName } from './dossiers.js'
 
 const TURN_SECONDS = 30
 const RECENT = 3 // the last few impacts show their settings on the map
-const HOLD = 1200 // ms the shell camera stays on the impact before the report opens
-const REPORT_SECONDS = 15 // the damage report goes on to the next round by itself after this
+const HOLD = 1200 // ms the shell camera stays on the impact before the report
+const REPORT_SECONDS = 5 // the report phase's countdown, then the next round by itself
 const INCOMING = 1 // how much of the enemy shell's flight its camera shows, from the end (all of it, until the fog of war rules come)
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
@@ -144,12 +152,13 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       ai = new Worker(new URL('./aiworker.js', import.meta.url), { type: 'module' })
       ai.postMessage({ level })
     }
-    $('#vs').innerHTML = myNation().emblem + (ai ? `${myNation().short.toUpperCase()} VS AI · ${level.toUpperCase()}` : `${myNation().short.toUpperCase()} · SANDBOX · ENEMY HOLDS FIRE`)
+    $('#vs').innerHTML = myNation().emblem + (ai ? `${myNation().short.toUpperCase()} v AI · ${level.toUpperCase()}` : `${myNation().short.toUpperCase()} · SANDBOX`)
     match = makeMatch({ seed, size, sides: [
       { id: 1, sector: sectors[0], layout: Object.fromEntries(mapped().map(q => [q.id, { x: q.x, z: q.z }])), xp: xpStart },
       { id: 2, sector: sectors[1], layout: theirs, xp: ai ? DIFFICULTY[level].xp : 0 },
     ] })
-    window.__attrition = { logs: () => logsOf(match) } // a dev hook: the match's event and input logs, as JSON
+    // a dev hook: the match's event and input logs, as JSON, and where the screen stands (the smoke checks read it)
+    window.__attrition = { logs: () => logsOf(match), state: () => ({ phase, turn, secs, paused, open, order: structuredClone(order), outcome: myView.outcome }) }
     setPhase('aim')
   }
 
@@ -194,142 +203,69 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   const centre = ms => camera.flyTo({ x: 0, z: 0, radius: far, ms })
   $('#centreBtn').onclick = () => centre()
 
-  // ---------- the battery panel: the round's order ----------
-  // order: target and move in map metres; arm: what the next tap on the map sets
-  const panel = $('#battery')
-  const order = { mode: 'shoot', target: null, targetName: '', targetId: null, move: null, override: false }
-  let arm = 'target'
+  // ---------- the order: standing until you change it (src/controller.js) ----------
+  // fire: what the battery fires on (the primary of your list, your manual spot, or nothing);
+  // prio: your own order of the list, or null for the view's; arm: 'move' while the next tap says where the battery goes
+  const order = { fire: 'primary', manual: null, prio: null, mode: 'shoot', move: null, override: false }
+  let arm = null
   const battery = () => myView.me.battery // map metres, as the view has it
-
-  // the override: elevation and charge by sliders, steps of 0.01 and 0.1, or an exact value typed in
-  const aim = { el: 40, ch: 60 }
+  // the override: azimuth, elevation and charge, in steps of 0.01 and 0.1, or an exact value typed in
+  const aim = { az: 0, el: 40, ch: 60 }
   const LIMIT = { el: [1, 85], ch: [5, 100] }
-  const fmt = { el: v => v.toFixed(2), ch: v => v.toFixed(2) }
-  const keep = (k, v) => Math.round(Math.min(LIMIT[k][1], Math.max(LIMIT[k][0], v)) * 100) / 100 // within the limits, to a hundredth
-  const sliders = $$('#battery input[type=range]')
-  const exact = k => $(`#battery input.exact[data-k=${k}]`)
-  function paint(i) {
-    i.style.setProperty('--p', (i.value - i.min) / (i.max - i.min) * 100 + '%')
-    const e = exact(i.dataset.k)
-    if (document.activeElement !== e) e.value = fmt[i.dataset.k](+i.value)
-  }
-  sliders.forEach(i => { i.oninput = () => { aim[i.dataset.k] = +i.value; paint(i) } })
-  function setAim(a) { Object.assign(aim, a); sliders.forEach(i => { i.value = aim[i.dataset.k]; paint(i) }) }
-  $$('#battery input.exact').forEach(e => {
-    const k = e.dataset.k
-    e.onfocus = () => { panel.classList.add('typing'); e.select() }
-    e.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === 'Escape') { if (ev.key === 'Escape') e.value = fmt[k](aim[k]); e.blur() } }
-    e.onblur = () => {
-      panel.classList.remove('typing')
-      const v = parseFloat(e.value.replace(',', '.'))
-      if (Number.isFinite(v)) setAim({ [k]: keep(k, v) })
-      e.value = fmt[k](aim[k])
-    }
-  })
-  // − and + step by 0.01, −− and ++ by 0.1; hold one down and it repeats
-  $$('#battery .step').forEach(btn => {
-    const k = btn.dataset.k, by = +btn.dataset.by
-    let wait = 0, again = 0
-    const nudge = () => setAim({ [k]: keep(k, aim[k] + by) })
-    const stop = () => { clearTimeout(wait); clearInterval(again) }
-    btn.addEventListener('pointerdown', e => {
-      e.preventDefault(); nudge(); stop()
-      wait = setTimeout(() => { again = setInterval(nudge, 70) }, 400)
-    })
-    for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, stop)
-    btn.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); nudge() } })
-  })
-  // the override starts from the last shot at this target, or from the plotted range with no wind
+  const keep = (k, v) => Math.round((k === 'az' ? ((v % 360) + 360) % 360 : Math.min(LIMIT[k][1], Math.max(LIMIT[k][0], v))) * 100) / 100
+  function setAim(a) { Object.assign(aim, a); for (const e of $$('#dossier input.exact')) if (document.activeElement !== e) e.value = aim[e.dataset.k].toFixed(2) }
+  // the override starts from the last shot at what the battery fires on, or from its bearing and plotted range with no wind
   function overrideFrom() {
-    const last = [...myView.myShots].reverse().find(x => x.target && order.target && x.target.x === order.target.x && x.target.z === order.target.z)
-    if (last) return setAim({ el: last.aim.el, ch: last.aim.charge })
-    const a = aimAt(battery(), order.target, 40)
-    setAim({ el: 40, ch: Math.round(a.charge * 100) / 100 })
+    const c = dossiers.current(), b = battery()
+    if (!c) return
+    const last = [...myView.myShots].reverse().find(x => c.key ? x.key === c.key : x.target && Math.hypot(x.target.x - c.point.x, x.target.z - c.point.z) < 1)
+    if (last) return setAim({ az: last.aim.az, el: last.aim.el, ch: last.aim.charge })
+    setAim({ az: keep('az', bearing(b, c.point)), el: 40, ch: keep('ch', aimAt(b, c.point, 40).charge) })
   }
-  $('#overrideBtn').onclick = () => {
-    if (!order.target) return
-    order.override = !order.override
+  const orderNow = () => toOrder({ fire: order.fire, manual: order.manual, priorities: order.prio, mode: order.mode, move: order.move,
+    override: order.override ? { az: aim.az, el: aim.el, charge: aim.ch } : null })
+  const settings = a => `${deg(a.az)} · ${a.el.toFixed(2)}° · ${a.charge.toFixed(2)}%`
+  /** A long-press: fire on that spot of the ground, until you set another. */
+  function setManual(p) {
+    order.manual = { x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100 }
+    order.fire = 'manual'
     if (order.override) overrideFrom()
-    drawPanel()
+    changed()
+    bark(lines('aim.target', { target: 'the manual target', distance: km(Math.hypot(p.x - battery().x, p.z - battery().z)) }))
   }
-  $$('#battery .seg button').forEach(b => b.onclick = () => {
-    if (b.disabled) return
-    order.mode = b.dataset.mode
-    arm = order.mode === 'shoot-and-move' && !order.move ? 'move' : 'target'
-    drawPanel()
-  })
-  $('#moveBtn').onclick = () => { arm = arm === 'move' ? 'target' : 'move'; drawPanel() }
-
-  function setTarget(p, name, id = null) { // map metres; id: a detected structure's
-    order.target = { x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100 }
-    order.targetName = name; order.targetId = id
+  /** A tap on a target you can see: it goes on top of your list, and the battery fires on the primary. */
+  function makePrimary(key) {
+    order.prio = [key, ...dossiers.targets().map(t => t.key).filter(k => k !== key)]
+    order.fire = 'primary'
     if (order.override) overrideFrom()
-    drawPanel()
-    if (phase === 'aim' && battery().alive) bark(lines('aim.target', { target: name.toLowerCase(), distance: km(Math.hypot(p.x - battery().x, p.z - battery().z)) }))
-    if (phase !== 'aim') { // picked ahead: say so, since the battery panel is closed
-      pill(`NEXT ROUND'S TARGET · ${name.toUpperCase()}`)
-      clearTimeout(setTarget.t); setTarget.t = setTimeout(() => { if (phase !== 'locked') pill('') }, 1800)
-    }
+    changed()
+    const t = dossiers.targets()[0], b = battery()
+    if (t) bark(lines('aim.target', { target: targetName(t).toLowerCase(), distance: km(Math.hypot(t.x - b.x, t.z - b.z)) }))
   }
-  function setMove(p) {
-    order.move = { x: Math.round(p.x), z: Math.round(p.z) }
-    arm = 'target'
-    drawPanel()
+  /** Intelligence's ▲▼: a row (one target, or a segment's emplacements) up or down the list. */
+  function reorder(i, d) {
+    const rows = dossiers.targetRows(), j = i + d
+    if (j < 0 || j >= rows.length) return
+    ;[rows[i], rows[j]] = [rows[j], rows[i]]
+    order.prio = rows.flatMap(r => r.keys)
+    if (order.fire === 'primary' && order.override) overrideFrom()
   }
-  const fuelHere = () => myView.me.depots.find(d => d.segment === segmentOf(size, battery().z))?.alive
-  function drawPanel() {
-    const b = battery()
-    const tgt = $('#tgt')
-    if (order.target) {
-      const d = Math.hypot(order.target.x - b.x, order.target.z - b.z)
-      tgt.textContent = `${order.targetName} · ${km(d)} · ${deg(bearing(b, order.target))}`
-      $('#crewAz').textContent = `Azimuth ${deg(bearing(b, order.target))} from the target`
-    } else {
-      tgt.textContent = arm === 'target' ? 'None: tap the map, or a detected structure' : 'None'
-      $('#crewAz').textContent = ''
-    }
-    tgt.classList.toggle('set', !!order.target)
-    const fuel = fuelHere()
-    const sm = $('[data-mode="shoot-and-move"]')
-    sm.disabled = !fuel
-    if (!fuel && order.mode === 'shoot-and-move') order.mode = 'shoot'
-    sm.title = fuel ? '' : `No fuel: the ${segmentOf(size, b.z)} depot is lost`
-    $$('#battery .seg button').forEach(x => x.setAttribute('aria-checked', x.dataset.mode === order.mode))
-    $('#moveLine').hidden = order.mode !== 'shoot-and-move'
-    if (order.move) {
-      const mv = moveFor(match, 1, order.move)
-      const left = Math.hypot(order.move.x - b.x, order.move.z - b.z)
-      $('#moveTo').textContent = arm === 'move' ? 'Tap the map where the battery goes'
-        : `${km(left)} away · ${Math.max(1, Math.ceil(left / MOVE.speed))} round${left > MOVE.speed ? 's' : ''}` + (mv.blocked ? ` · ${mv.blocked}` : '')
-    } else $('#moveTo').textContent = 'Tap the map where the battery goes'
-    $('#moveBtn').setAttribute('aria-pressed', arm === 'move')
-    $('#overrideBtn').setAttribute('aria-pressed', order.override); $('#overrideBtn').textContent = order.override ? 'ON' : 'OFF'
-    $('#overrideBtn').disabled = !order.target
-    $('#sliders').hidden = !order.override
-    // the crew: its experience, whether it stayed put, and how far its bracket has closed
-    const lv = levelFor(b.xp)
-    $('#batState').textContent = `XP ${b.xp} · ${lv.name.toUpperCase()} · ${b.moving ? 'MOVED' : 'STATIONARY'}`
-    $('#crew').textContent = b.moving ? `${cap(lv.name)}; moved last round, so it starts a new bracket` : `${cap(lv.name)}; stationary, so a better solution`
-    if (order.target && !order.override) {
-      const o = outlook({ from: b, target: order.target, xp: b.xp, moved: b.moving, bracket: b.bracket })
-      $('#bracket').textContent = o.sure ? `Shot ${o.k}: sure to hit` : `Shot ${o.k} · about ${Math.round(o.expected)} m off` + (o.sureBy ? ` · sure by shot ${o.sureBy}` : ' · none while moving')
-      $('#bracketBar').style.width = (o.sure ? 100 : 100 * (1 - lv.close ** (o.k - 1))) + '%'
-    } else {
-      $('#bracket').textContent = order.override ? 'Your override: the crew only watches' : '–'
-      $('#bracketBar').style.width = '0%'
-    }
-    const fires = !!order.target, moves = order.mode === 'shoot-and-move' && !!order.move
-    $('#fireBtn').dataset.label = fires && moves ? 'SHOOT<br>&amp; MOVE' : fires ? 'SHOOT' : moves ? 'MOVE' : 'HOLD'
-    paintFire()
-    $('#note').textContent = !b.alive ? 'Your battery is destroyed.' : !fires ? 'No target: the battery holds its fire.' : ''
-    drawOrderMarks()
-    drawIntel()
+  function setMove(p) { order.move = { x: Math.round(p.x), z: Math.round(p.z) }; order.mode = 'shoot-and-move'; arm = null; pill(''); changed() }
+  /** The order changed, or what you know: the marks on the map, the chips and the open dossier follow. */
+  function changed() {
+    if (match && !order.override && battery().alive) overrideFrom() // the override's fields show where the crew would start from
+    drawOrderMarks(); drawChips(); drawDossier()
   }
   function drawOrderMarks() {
-    aimPin.off = !order.target || !!order.targetId // a detected structure shows it on its own tag
-    for (const [key, it] of seenOnMap) it.pin.el.querySelector('.tag').classList.toggle('aimed', key === order.targetId)
-    if (order.target) { const c = fromMap(order.target); aimPin.move(c.x, c.z) }
-    const moving = order.mode === 'shoot-and-move' && order.move && phase === 'aim'
+    const c = match ? dossiers.current() : null
+    const onTag = !!(c?.key && seenOnMap.has(c.key)) // a detected structure shows it on its own tag
+    aimPin.off = !c || onTag
+    for (const [key, it] of seenOnMap) it.pin.el.querySelector('.tag').classList.toggle('aimed', key === c?.key)
+    if (c && !onTag) {
+      const q = fromMap(c.point); aimPin.move(q.x, q.z)
+      aimPin.el.querySelector('.tag').textContent = order.fire === 'manual' ? '✛ MANUAL' : '✛ PRIMARY'
+    }
+    const moving = !!(match && order.mode === 'shoot-and-move' && order.move)
     movePin.off = !moving
     moveLine?.dispose(); moveLine = null
     if (moving) {
@@ -340,10 +276,149 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       moveLine = CreateLines('move', { points: pts }, scene); moveLine.color = Color3.FromHexString(myNation().light)
     }
   }
-  // the round's time left, on the button too: at zero the order goes in as it stands
-  function paintFire() { $('#fireBtn').innerHTML = `${$('#fireBtn').dataset.label || 'SHOOT'}<small>${phase === 'aim' ? `0:${String(secs).padStart(2, '0')}` : ''}</small>` }
-  const orderNow = () => toOrder({ mode: order.mode, target: order.target, move: order.move, override: order.override ? { el: aim.el, charge: aim.ch } : null })
-  const settings = a => `${deg(a.az)} · ${a.el.toFixed(2)}° · ${a.charge.toFixed(2)}%`
+
+  // ---------- the advisors: chips at the left, a dossier each (src/advisors.js, src/dossiers.js) ----------
+  const read = {} // advisor id → the last event seq read in their dossier
+  const faces = {} // role → the expression their last line ended on
+  const ui = { round: 0, past: false } // Intelligence's report tab; past shots shown on the map
+  let open = null // the open dossier's advisor
+  const AUTOPAUSE = 'attrition.autopause'
+  let autopause = (() => { try { return localStorage.getItem(AUTOPAUSE) !== '0' } catch { return true } })()
+  let surrendering = 0 // SURRENDER asks once more, for 3 s
+  const hooks = { tutorial: null, pause: null } // main.js: replay the tutorial; slice 4: ask the other player to pause
+  const dossiers = makeDossiers({
+    view: () => match ? myView : null, order, aim, arm: () => arm, size, ui,
+    own: () => own.map(q => ({ name: q.name, tag: q.tag, ...toMap(q) })),
+    settings: () => ({ levels: { effects: levelOf('effects'), voices: levelOf('voices'), ambience: levelOf('ambience') }, muted: isMuted(), autopause, surrendering: !!surrendering }),
+  })
+  const chipsEl = $('#chips')
+  chipsEl.innerHTML = ADVISORS.map(a => `<button class="chip" data-id="${a.id}" aria-pressed="false"><img alt="" width="54" height="54"><span class="tag">${a.tag}</span><b class="count" hidden></b></button>`).join('')
+    + '<button id="mapBtn" hidden>MAP</button>'
+  function drawChips() {
+    const counts = match ? unread(myView.events, 1, read) : {}
+    for (const a of ADVISORS) {
+      const el = chipsEl.querySelector(`[data-id=${a.id}]`), u = counts[a.id] || { count: 0 }
+      el.setAttribute('aria-pressed', String(open === a.id))
+      const n = el.querySelector('.count'); n.hidden = !u.count; n.textContent = u.count; n.classList.toggle('bad', !!u.bad)
+      el.setAttribute('aria-label', `${a.title}, ${castName(a.role)}${u.count ? `, ${u.count} new` : ''}`)
+      // the face: how things stand for the front, else how their last line ended
+      const mood = a.id === 'front' && myView.front?.segments.some(g => g.state === 'collapsing') ? 'alarmed' : faces[a.role] || 'neutral'
+      const key = `${myNation().id}/${mood}`
+      if (el.dataset.face !== key) { el.dataset.face = key; face(el.querySelector('img'), myNation(), a.role, mood) }
+    }
+    $('#mapBtn').hidden = !open
+  }
+  function openDossier(id) {
+    open = id
+    if (id && match) read[id] = unread(myView.events, 1, read)[id].last // opening marks its events read
+    document.body.classList.toggle('dossier', !!id)
+    $('#dossier').hidden = !id
+    if (id) { play('ui-open', { bus: 'ui' }); arm = null }
+    drawChips(); drawDossier()
+    onOpen.forEach(f => f(id))
+  }
+  const onOpen = new Set() // the tutorial listens
+  function drawDossier() {
+    if (!open) return
+    if (document.activeElement?.matches?.('#dossier input.exact')) return // not while a value is being typed
+    if (open && match) read[open] = Math.max(read[open] ?? -1, unread(myView.events, 1, read)[open].last) // what you can see is read
+    const a = ADVISORS.find(x => x.id === open)
+    $('#dosTitle').textContent = a.title; $('#dosWho').textContent = castName(a.role)
+    $('#dosBody').innerHTML = dossiers.render(open)
+    $('#dossier').dataset.id = open
+    $('#showBtn').hidden = open === 'help'
+  }
+  chipsEl.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return
+    if (b.id === 'mapBtn') return openDossier(null)
+    openDossier(open === b.dataset.id ? null : b.dataset.id) // the open chip again closes it
+  }
+  $('#showBtn').onclick = () => {
+    const p = dossiers.subject(open); openDossier(null)
+    if (!p) return centre()
+    const c = fromMap(p); camera.flyTo({ x: c.x, z: c.z, radius: Math.min(camera.radius, 0.3 * s) })
+  }
+  holdBarks(() => !!open) // remarks wait while a dossier covers the map
+  // a remark sits beside its speaker's chip, and the chip's face follows what they said
+  onLine((line, when) => {
+    if (when === 'start') {
+      const a = ADVISORS.find(x => x.role === line.role), el = a && chipsEl.querySelector(`[data-id=${a.id}]`)
+      const top = el && getComputedStyle(chipsEl).display !== 'none' ? el.getBoundingClientRect().top : 0
+      $('#bark').style.top = top ? `${Math.round(Math.min(top, innerHeight - 110))}px` : ''
+    } else { faces[line.role] = line.expression; drawChips() }
+  })
+  // the dossiers' buttons
+  const body = $('#dosBody')
+  body.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'); if (!b || b.disabled) return
+    const act = b.dataset.act, v = b.dataset.v
+    if (act === 'fire') {
+      order.fire = v
+      if (v === 'manual' && !order.manual) pill('LONG-PRESS THE MAP FOR A MANUAL TARGET', 2400)
+      if (order.override) overrideFrom()
+    } else if (act === 'mode') {
+      order.mode = v
+      if (v === 'shoot-and-move') { openDossier(null); arm = 'move'; pill('TAP WHERE THE BATTERY GOES') } else { order.move = null; arm = null }
+    } else if (act === 'override') { order.override = !order.override; if (order.override) overrideFrom() }
+    else if (act === 'nudge') { if (e.detail === 0 && order.override) nudge(b) } // the keyboard's Enter; a finger is pointerdown's
+    else if (act === 'up' || act === 'down') reorder(+b.dataset.i, act === 'up' ? -1 : 1)
+    else if (act === 'round') ui.round = +v
+    else if (act === 'past') { ui.past = !ui.past; showShots() }
+    else if (act === 'mute') setMuted(!isMuted())
+    else if (act === 'autopause') { autopause = !autopause; try { localStorage.setItem(AUTOPAUSE, autopause ? '1' : '0') } catch { } }
+    else if (act === 'tutorial') { openDossier(null); const was = paused; setPaused(true); hooks.tutorial?.(() => setPaused(was)); return }
+    else if (act === 'restart') return restart(new URLSearchParams(location.search).get('seed'))
+    else if (act === 'surrender') {
+      if (!surrendering) surrendering = setTimeout(() => { surrendering = 0; drawDossier() }, 3000)
+      else { clearTimeout(surrendering); surrendering = 0; return giveUp() }
+    }
+    changed()
+  })
+  // − and + step by 0.01, −− and ++ by 0.1; hold one down and it repeats
+  const nudge = b => { const k = b.dataset.k; setAim({ [k]: keep(k, aim[k] + Number(b.dataset.by)) }) }
+  body.addEventListener('pointerdown', e => {
+    const b = e.target.closest('[data-act=nudge]'); if (!b || !order.override) return
+    e.preventDefault(); nudge(b)
+    let again = 0
+    const wait = setTimeout(() => { again = setInterval(() => nudge(b), 70) }, 400)
+    const stop = () => { clearTimeout(wait); clearInterval(again); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop) }
+    addEventListener('pointerup', stop); addEventListener('pointercancel', stop)
+  })
+  body.addEventListener('focusin', e => { if (e.target.matches('input.exact')) e.target.select() })
+  body.addEventListener('keydown', e => {
+    const i = e.target.closest('input.exact')
+    if (i && (e.key === 'Enter' || e.key === 'Escape')) { if (e.key === 'Escape') i.value = aim[i.dataset.k].toFixed(2); i.blur() }
+  })
+  body.addEventListener('focusout', e => {
+    const i = e.target.closest('input.exact'); if (!i) return
+    const v = parseFloat(i.value.replace(',', '.'))
+    if (Number.isFinite(v)) setAim({ [i.dataset.k]: keep(i.dataset.k, v) })
+    i.value = aim[i.dataset.k].toFixed(2)
+  })
+  body.addEventListener('input', e => {
+    const r = e.target.closest('input[data-level]'); if (!r) return
+    setLevel(r.dataset.level, r.value / 100); r.style.setProperty('--p', r.value + '%')
+  })
+
+  // ---------- PAUSE and NEXT PHASE, beside the centre button ----------
+  let paused = false
+  function setPaused(on) {
+    paused = on
+    $('#pauseBtn').setAttribute('aria-pressed', String(on)); $('#pauseBtn').setAttribute('aria-label', on ? 'Resume' : 'Pause')
+    $('#paused').hidden = !on
+    drawClock()
+  }
+  // against the AI, pausing is always granted; with two players (slice 4) the room will ask the other side first: hooks.pause
+  $('#pauseBtn').onclick = () => (hooks.pause || setPaused)(!paused)
+  $('#skipBtn').onclick = () => nextPhase()
+  /** NEXT PHASE: on past anything waiting. */
+  function nextPhase() {
+    if (phase === 'setup') return $('#startBtn').click()
+    if (phase === 'aim') return setPhase('locked')
+    if (phase === 'locked') return setPhase('resolve')
+    if (phase === 'resolve') return flights.length ? finish(true) : toReport()
+    if (phase === 'report') return nextRound()
+  }
 
   // ---------- fog: what your shells' paths have shown, on the map and one panel each ----------
   const seenOnMap = new Map() // "side:id" → { mesh, pin }
@@ -361,30 +436,8 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       it.mesh.material = d.alive ? enemyMat : lostMat
       const tag = it.pin.el.querySelector('.tag')
       tag.className = `tag ${d.alive ? 'r' : 'k'}`; tag.textContent = d.alive ? nameOf(d).tag : `${nameOf(d).tag} ✕`
-      // a target that is gone is no target: the battery waits for a new one
-      if (!d.alive && order.targetId === keyOf(d)) { order.target = null; order.targetId = null; order.targetName = ''; order.override = false }
     }
   }
-  function drawIntel() {
-    const b = battery(), seen = [...(myView.detected || [])].sort((p, q) => q.alive - p.alive || p.round - q.round)
-    $('#intel').innerHTML = seen.map(d => {
-      const aimed = order.targetId === keyOf(d), dist = Math.hypot(d.x - b.x, d.z - b.z)
-      return `<div class="card glass${aimed ? ' aimed' : ''}${d.alive ? '' : ' gone'}" data-augmented-ui="tl-clip border" data-key="${keyOf(d)}">
-        <div class="head"><span>${enemyName(d).toUpperCase()}</span><span class="k">${d.alive ? 'STANDING' : 'DESTROYED'}</span></div>
-        <p>Seen in round ${d.round}, under the path of shot ${d.n}. ${km(dist)} away, bearing ${deg(bearing(b, d))}.</p>
-        <button data-target>${aimed ? 'TARGETED' : 'TARGET THIS'}</button></div>`
-    }).join('')
-  }
-  function targetSeen(d) {
-    setTarget(d, enemyName(d), keyOf(d))
-    if (phase === 'aim') openPanel(true)
-  }
-  $('#intel').addEventListener('click', e => {
-    const card = e.target.closest('.card'); if (!card || phase === 'setup') return
-    const d = myView.detected.find(x => keyOf(x) === card.dataset.key); if (!d) return
-    if (e.target.closest('[data-target]') && d.alive) targetSeen(d)
-    else camera.flyTo({ x: d.x - half, z: d.z - half, radius: Math.min(camera.radius, 0.3 * s) })
-  })
   // a path's cleared strip, draped over the ground: FOG.reveal either side of where the shell flew
   function clearAlong(track, impact) {
     if (impact) { // and the circle round its burst, FOG.impact all round
@@ -441,57 +494,67 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
 
   // ---------- the round ----------
   const shots = [] // your shots on the map: { lines: [edge, core], pin, flying }
-  let pastOn = false
-  let phase = 'setup', turn = 1, secs = TURN_SECONDS, flights = [], holding = 0
-  const PHASE = { setup: 'SETUP', aim: 'ORDERS', locked: 'ORDER IN', resolve: 'SHELLS IN FLIGHT', report: 'DAMAGE REPORT' }
-  const report = $('#report')
-  const pill = t => { $('#pill').textContent = t; $('#pill').hidden = !t }
-  const openPanel = on => { panel.classList.toggle('closed', !on); $('#aimBtn').hidden = on || phase !== 'aim' }
-  const openReport = on => { report.classList.toggle('closed', !on); $('#reportBtn').hidden = on || phase === 'resolve' || phase === 'setup' }
+  let phase = 'setup', turn = 1, secs = TURN_SECONDS, flights = [], holding = 0, reportLeft = 0
+  const PHASE = { setup: 'SETUP', aim: 'ORDERS', locked: 'RESOLVE', resolve: 'RESOLVE', report: 'REPORT', over: 'OVER' }
+  const pill = (t, ms = 0) => { $('#pill').textContent = t; $('#pill').hidden = !t; clearTimeout(pill.t); if (t && ms) pill.t = setTimeout(() => pill(''), ms) }
+  const clock = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`
+  /** The top band: the phase and, when it has one, its countdown. */
+  function drawClock() {
+    $('#phase').textContent = PHASE[phase]
+    const counting = phase === 'aim' || (phase === 'report' && !myView.outcome)
+    $('#clock').textContent = !counting ? '' : paused ? '❚❚' : clock(phase === 'aim' ? secs : reportLeft)
+  }
   function setPhase(p) {
     phase = p
-    $('#phase').textContent = PHASE[p]
-    openPanel(p === 'aim')
     $('#setup').hidden = p !== 'setup'
-    $('#intel').hidden = p === 'resolve' || p === 'setup'
-    $('#nextBtn').hidden = p !== 'report'
-    if (p === 'setup') { pill(''); openReport(false); drawPieces() }
+    document.body.dataset.phase = p
+    if (p === 'setup') { pill(''); drawPieces(); changed() }
     if (p === 'aim') {
-      secs = TURN_SECONDS; pill(''); openReport(false); shellCamera(false)
+      secs = TURN_SECONDS; pill(''); shellCamera(false)
       myView = viewFor(match, 1, secs * 1000) // the screen is your side's controller: it reads your view…
       showFront(myView.front)
       smoke.round(turn, myView.wind)
       ambience.front(myView.front.segments); ambience.wind(myView.wind)
-      showWind(myView.wind); drawIntel(); drawPanel(); drawOwn()
+      showWind(myView.wind); drawOwn(); changed()
       // fire control on the round, and the barracks sergeant if the front is being pushed
       const worst = myView.front.segments.filter(g => g.state === 'collapsing').sort((a, b) => b.pushed - a.pushed)[0]
       bark([...lines(turn === 1 ? 'aim.first' : 'aim.start', { round: turn, wind: `${myView.wind.speed.toFixed(1)} m/s` }),
         ...(worst ? lines('aim.pushed', { segment: worst.segment, pct: `${Math.round(worst.pushed * 100)}%` }) : [])])
     }
-    if (p === 'locked') {
+    if (p === 'locked') { // …and turns your standing order into the round's
       play('ui-confirm', { bus: 'ui' })
-      bark(secs === 0 ? lines('aim.timeout') : order.target ? lines('aim.fire', { target: order.targetName.toLowerCase() }) : lines('aim.hold'))
-      locked = { order: orderNow(), fired: { ...order } }; pill(ai ? 'ORDER IN · THE ENEMY IS DECIDING' : 'ORDER IN'); openReport(false); drawOrderMarks(); askEnemy() }
-    if (p === 'resolve') { pill(''); openReport(false); launch() }
+      const c = battery().alive ? dossiers.current() : null
+      bark(secs === 0 ? lines('aim.timeout') : c ? lines('aim.fire', { target: c.name.toLowerCase() }) : lines('aim.hold'))
+      locked = { order: orderNow(), fired: { name: c?.name || '', prio: order.prio } }
+      arm = null; pill('')
+      askEnemy()
+    }
+    if (p === 'resolve') { pill(''); launch() }
     if (p === 'report') {
-      pill(''); shellCamera(false); openReport(true); play('ui-open', { bus: 'ui' })
-      reportLeft = REPORT_SECONDS; $('#nextBtn').textContent = `NEXT ROUND ▸ ${reportLeft}`
-      hush()
-      // the intelligence officer presents the report (and whoever else has news); the countdown waits for them
-      talk(told).then(() => { if (myView.outcome && phase === 'report') showEnd() })
+      pill(''); shellCamera(false); reportLeft = REPORT_SECONDS
+      if (myView.outcome) showEnd()
     }
     if (p !== 'resolve') shots.forEach(x => { x.flying = false }) // the shell has landed: it is the last shot now
-    showShots()
+    showShots(); drawClock()
   }
   // ---------- the end of the match ----------
   const END = { won: 'VICTORY', lost: 'DEFEAT', draw: 'DRAW' }
   function showEnd() {
     const o = myView.outcome
+    phase = 'over'; document.body.dataset.phase = 'over'; drawClock()
     $('#end').className = `ui glass ${o.result}`
     $('#endTitle').textContent = END[o.result]
     $('#endWhy').textContent = `${cap(o.reason)}, in round ${o.round}.`
     $('#end').hidden = false
-    $('#nextBtn').textContent = 'MATCH OVER ▸'
+  }
+  /** SURRENDER, in Help: the match ends at once, lost. */
+  function giveUp() {
+    if (!match || match.outcome) return
+    surrender(match, 1)
+    myView = viewFor(match, 1)
+    openDossier(null); shellCamera(false); hush()
+    bark(lines('end.lost', { reason: myView.outcome.reason }))
+    changed(); showEnd()
   }
   const restart = seedText => { const q = new URLSearchParams(location.search); q.set('seed', seedText); keepChoice(); location.search = q.toString() }
   // the enemy's order for the round: the AI's answer, at least a moment after yours (or, if it never answers, its last order again)
@@ -499,40 +562,32 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   function askEnemy() {
     enemyOrder = null
     const ask = turn, t0 = performance.now(), go = () => { if (phase === 'locked' && turn === ask) setPhase('resolve') }
-    if (!ai) return setTimeout(go, 700)
+    if (!ai) return setTimeout(go, 500)
     const late = setTimeout(go, 5000)
     ai.onmessage = ({ data }) => {
       if (data.ask !== ask) return
       enemyOrder = data.order; clearTimeout(late)
-      setTimeout(go, Math.max(0, 900 - (performance.now() - t0)))
+      setTimeout(go, Math.max(0, 600 - (performance.now() - t0)))
     }
     ai.postMessage({ view: viewFor(match, 2), ask })
   }
   $('#lookBtn').onclick = () => { $('#end').hidden = true }
   $('#againBtn').onclick = () => restart(new URLSearchParams(location.search).get('seed'))
   $('#newBtn').onclick = () => restart(String(Math.floor(Math.random() * 1e6)))
-  $('#fireBtn').onclick = () => phase === 'aim' && setPhase('locked')
-  $('#aimHide').onclick = () => openPanel(false)
-  $('#aimBtn').onclick = () => openPanel(true)
-  $('#reportBtn').onclick = () => openReport(true)
-  $('#report .band').onclick = () => openReport(false)
-  $('#nextBtn').onclick = () => {
+  function nextRound() {
     if (myView.outcome) return showEnd() // the match is over: no next round
     turn++; $('#turnN').textContent = turn; setPhase('aim')
   }
-  let reportLeft = 0
+  // the clock: the orders' countdown, then the report's; PAUSE stops both
   setInterval(() => {
-    if (phase === 'report' && !myView.outcome && !talking()) { // the report's own countdown, on its button, once the cast has spoken
-      reportLeft = Math.max(0, reportLeft - 1)
-      $('#nextBtn').textContent = `NEXT ROUND ▸ ${reportLeft}`
-      if (!reportLeft) $('#nextBtn').click()
+    if (paused) return
+    if (phase === 'report' && !myView.outcome) { reportLeft = Math.max(0, reportLeft - 1); if (!reportLeft) return nextRound() }
+    if (phase === 'aim') {
+      secs = Math.max(0, secs - 1)
+      if (secs > 0 && secs <= 5) play('ui-tick', { bus: 'ui', rate: secs <= 2 ? 1.25 : 1 }) // the last seconds
+      if (!secs) return setPhase('locked') // out of time: the order goes in as it stands
     }
-    if (phase !== 'aim') { $('#clock').textContent = '–:––'; return }
-    secs = Math.max(0, secs - 1)
-    $('#clock').textContent = '0:' + String(secs).padStart(2, '0')
-    paintFire()
-    if (secs > 0 && secs <= 5) play('ui-tick', { bus: 'ui', rate: secs <= 2 ? 1.25 : 1 }) // the fire button's last seconds
-    if (!secs) setPhase('locked') // out of time: the order stands as it is
+    drawClock()
   }, 1000)
 
   const shellMat = mat('#ffffff'), enemyShellMat = mat('#ff5a4f')
@@ -541,7 +596,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   // everything further off; sound travels at its real speed, scaled like the fast playback.
   // the interface: every button clicks, an order going in confirms, the panel's last seconds tick
   preload(['ui-click', 'ui-confirm', 'ui-tick', 'ui-open'])
-  addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('#fireBtn')) play('ui-click', { bus: 'ui' }) }, true)
+  addEventListener('click', e => { if (e.target.closest('button')) play('ui-click', { bus: 'ui' }) }, true)
   preload(['launch-1', 'launch-2', 'whistle-1', 'whistle-2', 'impact-1', 'impact-2', 'impact-3', 'impact-4', 'impact-far-1', 'impact-far-2'])
   const pick = (base, n) => `${base}-${1 + Math.floor(Math.random() * n)}`
   const listenerGap = p => Math.hypot(p.x - camera.target.x, p.z - camera.target.z, camera.radius * 0.35)
@@ -577,15 +632,12 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   function showShots() {
     const last = shots.length - 1
     shots.forEach((s, i) => {
-      const on = s.flying || (phase !== 'resolve' && (i === last || (pastOn && phase === 'aim')))
+      const on = s.flying || (phase !== 'resolve' && (i === last || (ui.past && phase === 'aim')))
       s.lines.forEach(m => m.setEnabled(on))
       s.lines[1].greasedLineMaterial.color = i === last ? CORE.last : CORE.past
       if (s.pin) s.pin.off = !on
     })
-    $('#pastBtn').hidden = shots.length < 2
-    $('#pastBtn').setAttribute('aria-pressed', pastOn)
   }
-  $('#pastBtn').onclick = () => { pastOn = !pastOn; showShots() }
   let result = null, landed = false, fired = null, before = null, locked = null
   function launch() {
     // …and turns the panel into its order; the stand-in answers from its own view
@@ -658,10 +710,9 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   function toReport() { clearTimeout(holding); if (phase === 'resolve') setPhase('report') }
 
   const pinsShot = []
-  const li = (n, text, cls = '') => `<li class="${cls}" data-augmented-ui="tl-clip"><span>${n}</span><span>${text}</span></li>`
   // the miss is measured along the line from where the battery fired
   const fromBattery = sh => ({ x: sh.track[0][0], z: sh.track[0][2] })
-  let told = [] // what the cast says as the report opens
+  let told = [] // what the cast says once the shells have landed
   function land() {
     if (landed) return
     landed = true
@@ -676,66 +727,30 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     for (const d of myView.detected.filter(d => d.kind === 'depot' && !d.alive)) { const c = fromMap(d); smoke.burn(`2:${d.id}`, c.x, c.z); ambience.fire(`2:${d.id}`, c.x, c.z) }
     ambience.front(myView.front.segments)
     showFront(myView.front)
-    const lines = []
     const shot = result.shots.find(x => x.side === 1)
     if (shot) {
-      const record = myView.myShots.find(x => x.n === shot.n)
-      const enemyHits = record.hits.filter(h => h.side !== 1), ownHits = record.hits.filter(h => h.side === 1)
-      let told
-      if (!shot.impact) told = 'lost off the map.'
-      else {
-        const mm = miss(fromBattery(shot), shot.order.target, shot.impact)
-        told = `${Math.round(Math.abs(mm.long))} m ${mm.long > 0 ? 'long' : 'short'}, ${Math.round(Math.abs(mm.right))} m ${mm.right > 0 ? 'right' : 'left'} of the target.`
-        if (enemyHits.length) told += ` Destroyed: enemy ${enemyHits.map(h => h.name.toLowerCase()).join(', ')}.`
-        if (ownHits.length) told += ` It hit your own ${ownHits.map(h => h.name.toLowerCase()).join(', ')}.`
-      }
-      const c = shot.crew
-      const by = shot.order.override ? 'your override' : `the crew, shot ${c.k} of its bracket${c.lucky ? ', a lucky one' : c.sure ? ', sure' : ''}${c.windRead ? '' : ', wind misread'}`
-      const flew = `${Math.round(shot.seconds)} s in the air, wind ${result.wind.speed.toFixed(1)} m/s.`
-      lines.push(li(String(shot.n).padStart(2, '0'), `Shot at ${fired.targetName.toLowerCase()}, ${settings(shot.aim)} (${by}): ${cap(told)} ${flew}`, record.hits.length ? 'hit' : ''))
       clearAlong(shot.track, shot.impact)
-      if (shot.seen.length) {
-        const names = shot.seen.map(x => myView.detected.find(d => d.side === x.side && d.id === x.id)).map(d => enemyName(d).toLowerCase())
-        lines.push(li('◉', `Shot ${shot.n}'s path and burst cleared the fog: ${names.join(', ')}.`, 'seen'))
-      }
-      if (shot.impact) {
-        const c = fromMap(shot.impact)
+      if (shot.impact) { // its number on the map, with the settings that fired it
+        const record = myView.myShots.find(x => x.n === shot.n), c = fromMap(shot.impact)
+        const enemyHits = record.hits.filter(h => h.side !== 1)
         shots[shots.length - 1].pin = pinsShot[pinsShot.length] = pin(c.x, c.z, `<span><i>${shot.n}</i></span><em>${settings(shot.aim)}</em>`, `pin hitmark recent${enemyHits.length ? ' hit' : ''}`)
         pinsShot.slice(0, -RECENT).forEach(p => p.el.classList.remove('recent'))
       }
-    } else lines.push(li('––', 'No target given: the battery held its fire.'))
-    // theirs lands too; under fog you see only the crater, and what you lost
-    for (const x of myView.incoming.filter(i => i.round === result.round)) {
-      const c = fromMap(x.impact)
-      const near = own.map(q => ({ q, d: Math.hypot(c.x - q.x, c.z - q.z) })).sort((a, b) => a.d - b.d)[0]
-      lines.push(li('!!', x.lost.length ? `Incoming: lost ${x.lost.map(n => n.toLowerCase()).join(', ')}.` : `Incoming: a crater ${Math.round(near.d)} m from ${near.q.tag}. Nothing lost.`, x.lost.length ? 'hit' : ''))
     }
     // the round ends: the battery stands at its new place
     const mv = result.moves[1]
     if (mv) {
-      lines.push(li('▸', mv.moved > 0.5 ? `The battery moved ${Math.round(mv.moved)} m${mv.blocked ? `, then stopped: ${mv.blocked}` : ''}.` : `The battery couldn't move: ${mv.blocked || 'it is where it was sent'}.`))
       const c = fromMap(mv.to)
       place(gun, c.x, c.z)
       if (order.move && Math.hypot(order.move.x - mv.to.x, order.move.z - mv.to.z) < 1) { order.move = null; order.mode = 'shoot' } // arrived
     }
-    // the front: what it lost and gained this round, and any segment that collapsed
-    const now = new Set(myView.front.emplacements.map(e => e.id)), was = new Set(before.emplacements.map(e => e.id))
-    const out = side => before.emplacements.filter(e => e.side === side && !now.has(e.id)).length
-    const fresh = side => myView.front.emplacements.filter(e => e.side === side && !was.has(e.id)).length
-    lines.push(li('⚔', `Front: lost ${out(1)} emplacement${out(1) === 1 ? '' : 's'}, knocked out ${out(2)} of theirs; ${fresh(1)} replacement${fresh(1) === 1 ? '' : 's'} came up, ${fresh(2)} of theirs.`))
-    const pushed = myView.front.segments.filter(g => g.state === 'collapsing')
-    if (pushed.length) lines.push(li('⚠', `Your front is outnumbered and being pushed back (${pushed.map(g => `${g.segment} ${Math.round(g.pushed * 100)}%`).join(', ')}): they have more barracks feeding it. Destroy one to even it out.`, 'hit'))
-    for (const c of result.front.collapsed) {
-      lines.push(li('⚑', c.side === 1 ? `Your ${c.segment} segment has collapsed: the enemy can push into it and fire into your flanks.`
-        : `The enemy's ${c.segment} segment has collapsed: your emplacements push into it and fire into their flanks.`, c.side === 1 ? 'hit' : 'seen'))
-    }
-    if (myView.outcome) lines.unshift(li('★', `${END[myView.outcome.result]}: ${myView.outcome.reason}.`, 'hit'))
-    $('#bdr').innerHTML = lines.join('')
-    $('#bdrTurn').textContent = turn
-    drawSeen()
-    drawIntel()
-    drawOwn()
-    drawOrderMarks()
+    if (locked && order.prio === locked.fired.prio) order.prio = null // the list you sent is the view's now, new sightings ranked in
+    ui.round = result.round // Intelligence's report opens on this round
+    drawSeen(); drawOwn(); changed()
+    bark(told.slice(0, BARK_QUEUE))
+    // auto-pause on big events: something of yours lost, or a segment of yours pushed back or collapsing
+    const big = myView.events.filter(e => e.round === result.round && e.touched?.side === 1 && ['lost', 'collapsing', 'collapsed'].includes(e.type))
+    if (big.length && autopause && !myView.outcome && !paused) { setPaused(true); pill('AUTO-PAUSED · ▸ TO GO ON', 3000) }
   }
 
   // the round in the cast's words: the shot, what the fog showed, what was lost, the front, and the end
@@ -745,7 +760,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     const shot = result.shots.find(x => x.side === 1)
     if (shot) {
       const record = myView.myShots.find(x => x.n === shot.n), hits = record.hits.filter(h => h.side !== 1)
-      const target = fired.targetName.toLowerCase()
+      const target = fired.name.toLowerCase()
       if (hits.length) say('report.hit', { target, what: hits.map(h => h.name.toLowerCase()).join(', ') })
       else if (shot.impact) {
         const mm = miss(fromBattery(shot), shot.order.target, shot.impact)
@@ -780,8 +795,6 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       tag.className = `tag ${ok ? 'b' : 'k'}`
       tag.textContent = ok ? q.tag : `${q.tag} ✕`
     }
-    const fronts = (myView.front?.segments || []).map(g => `<li><span>Front, ${g.segment} · ${g.mine} v ${g.theirs}</span><span class="${g.state === 'holding' ? 'm' : 'd'}">${g.state.toUpperCase()}</span></li>`)
-    $('#sector').innerHTML = fronts.join('') + own.map(q => `<li><span>${q.name}</span><span class="${alive[q.id] !== false ? 'm">STANDING' : 'd">DESTROYED'}</span></li>`).join('')
   }
 
   setPhase('setup')
@@ -796,21 +809,25 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     const c = fromMap({ x, z }), mine = own.map(q => ({ q, gap: Math.hypot(q.x - c.x, q.z - c.z) })).sort((a, b) => a.gap - b.gap)[0]
     if (mine.gap < 90) {
       const all = lines(`explain.${mine.q.kind}`)
-      return explained.has(mine.q.kind) ? bark(all.slice(0, 1)) : (explained.add(mine.q.kind), talk(all))
+      return bark(explained.has(mine.q.kind) ? all.slice(0, 1) : (explained.add(mine.q.kind), all))
     }
-    if (!battery().alive) return
-    // a tap on (or near) a detected structure aims at it; anywhere else, at that spot
-    const near = (myView.detected || []).filter(d => d.alive).map(d => ({ d, gap: Math.hypot(d.x - x, d.z - z) })).sort((a, b) => a.gap - b.gap)[0]
-    if (near && near.gap < 150) return targetSeen(near.d)
-    // or an enemy emplacement on the front
-    const em = myView.front.emplacements.filter(q => q.side !== 1).map(q => ({ q, gap: Math.hypot(q.x - x, q.z - z) })).sort((a, b) => a.gap - b.gap)[0]
-    if (em && em.gap < 80) return setTarget({ x: em.q.x, z: em.q.z }, `Emplacement, ${em.q.segment}`)
-    setTarget({ x, z }, 'Spot')
+    if (!match || !battery().alive || phase === 'over') return
+    // a tap on (or near) a target you can see makes it your primary
+    const near = dossiers.targets().map(t => ({ t, gap: Math.hypot(t.x - x, t.z - z) })).sort((a, b) => a.gap - b.gap)[0]
+    if (near && near.gap < (near.t.kind === 'emplacement' ? 80 : 150)) return makePrimary(near.t.key)
+    pill('LONG-PRESS FOR A MANUAL TARGET', 1600)
+  }
+  // a long press on the map: a manual target, and the battery fires on it
+  function longPress(x, z) {
+    if (!match || phase === 'setup' || phase === 'over' || open || !battery().alive) return
+    setManual({ x, z })
+    pill('MANUAL TARGET · FIRE ON MANUAL', 1600)
   }
   // your nation, picked on the splash after the map was made
   function recolour() {
     ownMat.emissiveColor = Color3.FromHexString(myNation().map); enemyMat.emissiveColor = Color3.FromHexString(theirNation().map)
     frontView.recolour()
+    drawChips()
   }
-  return { tap, recolour, smoke, ambience }
+  return { tap, longPress, recolour, smoke, ambience, hooks, pause: setPaused, isOpen: () => !!open, open: openDossier }
 }

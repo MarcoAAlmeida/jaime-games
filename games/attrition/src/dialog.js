@@ -3,9 +3,12 @@
 // portrait (src/portraits.js). While a line types out, the mouth flaps
 // between neutral and talking; then the face rests on the line's expression.
 //   talk(lines)  blocks: a panel at the bottom, a tap shows the whole line or
-//                goes on to the next, SKIP ends it. For the report and the tutorial
-//   bark(lines)  doesn't: a short line beside the map that goes by itself. While you aim
+//                goes on to the next, SKIP ends it. For the tutorial only: a match never waits on it
+//   bark(lines)  doesn't: a remark beside the advisor chips, one line at a time, queued
+//                (at most BARK_QUEUE waiting), each going by itself; a tap skips to the next.
+//                holdBarks(f) keeps them waiting while f() is true (a dossier is open)
 //   speaker(el)  types lines into any box with .face, .name, .role and .text (the tutorial's panel)
+//   onLine(f)    hears every line as it starts and ends (f(line, 'start' | 'end')): the chips' faces
 // Each line is spoken too, in a gibberish voice per character (src/voice.js); over
 // the radio (talk and bark; not the drill instructor beside you in the tutorial) it
 // opens with a key-up and closes with a squelch.
@@ -34,9 +37,12 @@ function shown(parts, n) {
   return out
 }
 
+/** A cast member's name in your nation's script. */
+export const castName = role => SCRIPTS[myNation().id].cast[role] || role
+
 /** A face that falls back to the placeholder if the real portrait doesn't load. */
 const failed = new Set()
-function face(img, nation, role, expression) {
+export function face(img, nation, role, expression) {
   const url = portraitUrl(nation, role, expression)
   img.onerror = () => { failed.add(url); img.src = placeholder(nation, role, expression) }
   img.src = failed.has(url) ? placeholder(nation, role, expression) : url
@@ -52,6 +58,11 @@ export function lines(event, values = {}) {
   lastTake[event] = i
   return takes[i].map(l => ({ ...l, text: fill(l.text, values), name: script.cast[l.role] || l.role }))
 }
+
+const heard = new Set()
+/** Calls f(line, 'start' | 'end') for every line any speaker says. */
+export const onLine = f => heard.add(f)
+const tell = (line, when) => { for (const f of heard) f(line, when) }
 
 /** Types lines into a box: speak(line) resolves once the line is all there; done() shows it all now. */
 export function speaker(root, { radio: radioByDefault = true } = {}) {
@@ -71,6 +82,7 @@ export function speaker(root, { radio: radioByDefault = true } = {}) {
     face(img, nation, line.role, 'neutral')
     const plain = parts.map(p => p.t).join('')
     if (radio) keyUp()
+    tell(line, 'start')
     return new Promise(resolve => {
       finish = () => {
         stop(); finish = null
@@ -78,6 +90,7 @@ export function speaker(root, { radio: radioByDefault = true } = {}) {
         face(img, nation, line.role, line.expression)
         root.classList.remove('typing')
         if (radio) squelch(true)
+        tell(line, 'end')
         resolve()
       }
       flap = setInterval(() => { // the mouth, and a syllable each time it opens on a word
@@ -128,22 +141,34 @@ shade.addEventListener('pointerup', tapTalk)
 talkEl.addEventListener('pointerup', e => { if (!e.target.closest('.skip')) tapTalk(e) })
 talkEl.querySelector('.skip').addEventListener('click', e => { e.stopPropagation(); skipped = true; talker.done(); next?.(); next = null })
 
-// ---------- bark: a short line beside the map, gone by itself ----------
+// ---------- bark: remarks beside the advisor chips, queued, never blocking ----------
+export const BARK_QUEUE = 4 // lines waiting at most: the oldest go first, so it never becomes noise
 const barkEl = $('#bark'), barker = speaker(barkEl)
-let barkTimer = 0
-/** Says the lines beside the map, one after another, without waiting for taps. */
-export async function bark(list) {
-  if (!list.length) return
-  clearTimeout(barkTimer)
-  const mine = Symbol('bark'); bark.current = mine
-  barkEl.hidden = false
-  for (const line of list) {
-    await barker.speak(line)
-    if (bark.current !== mine) return // a newer line took over
-    await new Promise(r => { barkTimer = setTimeout(r, 1800 + line.text.length * 35) })
-    if (bark.current !== mine) return
-  }
-  barkEl.hidden = true
+const queue = []
+let barking = false, held = () => false, skip = null, gen = 0
+const wait = ms => new Promise(r => { const t = setTimeout(r, ms); skip = () => { clearTimeout(t); r() } })
+/** Queues the lines; each is said beside its speaker's chip, then goes by itself. */
+export function bark(list) {
+  queue.push(...list)
+  while (queue.length > BARK_QUEUE) queue.shift()
+  if (!barking) run()
 }
-export function hush() { bark.current = null; clearTimeout(barkTimer); barker.stop(); barkEl.hidden = true }
-barkEl.addEventListener('pointerup', () => hush())
+async function run() {
+  barking = true
+  const mine = gen
+  while (queue.length && mine === gen) {
+    while (held() && mine === gen) { barkEl.hidden = true; await new Promise(r => setTimeout(r, 200)) }
+    if (mine !== gen) break
+    const line = queue.shift()
+    barkEl.hidden = false
+    await barker.speak(line)
+    if (mine !== gen) break
+    await wait(1800 + line.text.length * 35)
+  }
+  if (mine === gen) { barkEl.hidden = true; barking = false }
+}
+/** Keeps the remarks waiting while f() is true. */
+export const holdBarks = f => { held = f }
+/** Stops every remark, and drops the ones waiting. */
+export function hush() { queue.length = 0; gen++; barking = false; skip?.(); barker.stop(); barkEl.hidden = true }
+barkEl.addEventListener('pointerup', () => { if (barker.typing()) barker.done(); else skip?.() })

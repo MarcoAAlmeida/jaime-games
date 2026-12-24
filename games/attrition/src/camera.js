@@ -12,6 +12,7 @@
 // flies to a preset view (the screen's Map, Oblique, sectors), and any gesture
 // takes over again at once.
 //   a short tap or click without moving: `onTap` with the ground point
+//   a long press (LONG_PRESS ms, one finger or the left button, without moving): `camera.onLongPress`, if set, with the ground point
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera.js'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js'
 import '@babylonjs/core/Culling/ray.js' // scene.createPickingRay
@@ -24,6 +25,7 @@ const TWIST = 0.17 // radians two fingers twist (about 10°) before the map star
 const TURN_SPEED = 0.006 // radians per px of sideways right-drag
 const GESTURE_PX = 12 // two fingers move this far before the gesture is read as tilt or pinch
 const TAP_MOVE = 10, TAP_TIME = 450 // a tap moves less (px) and lasts less (ms)
+const LONG_PRESS = 500 // ms held still: a long press
 const PAN_SPEED = 1.5 // the map moves this many times as far as the finger (Marco: a little faster)
 
 export function makeCamera(scene, canvas, t, onTap) {
@@ -222,7 +224,14 @@ export function makeCamera(scene, canvas, t, onTap) {
     try { canvas.setPointerCapture(e.pointerId) } catch { } // not every pointer can be captured
     const p = local(e)
     down.set(e.pointerId, p)
-    if (down.size === 1) gesture = { start: p, t0: performance.now(), multi: false, button: e.button, moved: 0 }
+    if (down.size === 1) {
+      const g = gesture = { start: p, t0: performance.now(), multi: false, button: e.button, moved: 0, long: false }
+      if (e.button === 0) g.timer = setTimeout(() => { // still there, one finger, not moved: a long press
+        if (gesture !== g || g.multi || g.moved >= TAP_MOVE || !camera.onLongPress) return
+        const hit = pick(g.start.x, g.start.y)
+        if (hit) { g.long = true; camera.onLongPress(hit.x + half, hit.z + half) }
+      }, LONG_PRESS)
+    }
     else if (gesture) gesture.multi = true
     if (down.size === 2) pinch = { ...twoFinger(), mode: null, start: twoFinger(), twist: 0, turning: false }
     if (down.size === 1) reading = null
@@ -271,7 +280,8 @@ export function makeCamera(scene, canvas, t, onTap) {
     if (down.size === 1) reading = null // the finger left behind only holds the map
     report()
     if (down.size === 0 && gesture) {
-      const tap = !gesture.multi && gesture.button === 0 && gesture.moved < TAP_MOVE && performance.now() - gesture.t0 < TAP_TIME
+      const tap = !gesture.multi && !gesture.long && gesture.button === 0 && gesture.moved < TAP_MOVE && performance.now() - gesture.t0 < TAP_TIME
+      clearTimeout(gesture.timer)
       gesture = null
       if (tap) {
         const hit = pick(p.x, p.y)
@@ -280,7 +290,7 @@ export function makeCamera(scene, canvas, t, onTap) {
     }
   }
   canvas.addEventListener('pointerup', up)
-  canvas.addEventListener('pointercancel', (e) => { down.delete(e.pointerId); gesture = null; pinch = null; report() })
+  canvas.addEventListener('pointercancel', (e) => { down.delete(e.pointerId); clearTimeout(gesture?.timer); gesture = null; pinch = null; report() })
   canvas.addEventListener('contextmenu', e => e.preventDefault())
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault()

@@ -74,7 +74,7 @@ barracks (grim): Sir, the {segment} is giving ground, {pct} of the way. They've 
 
 barracks (alarmed): {segment} line's being pushed, {pct}. We need one of their barracks gone, sir, soon.
 
-# ---------- the damage report (blocks until you tap) ----------
+# ---------- the damage report (remarks beside the chips, as the shells land; never blocking) ----------
 
 # our shot destroyed something. {target} {what}
 == report.hit
@@ -214,6 +214,12 @@ drill: The **compass** shows where north is. Tap it to turn north back up.
 
 == tutorial.centre
 drill: The **centre button** brings the whole map back into view.
+
+== tutorial.chips
+drill: Your staff, at the left. **Tap a face** and that officer opens their file on the whole screen.
+
+== tutorial.map
+drill: Tap **MAP**, or the same face again, to put the file away. The clock does not stop while you read. Remember that.
 
 == tutorial.good
 drill: Adequate.

@@ -74,7 +74,7 @@ barracks (alarmed): The {segment}'s going backwards, {pct}! Not retreating, comr
 
 barracks (grim): {segment} is being pushed, {pct}. They've got more barracks on it. Knock one down!
 
-# ---------- the damage report (blocks until you tap) ----------
+# ---------- the damage report (remarks beside the chips, as the shells land; never blocking) ----------
 
 # our shot destroyed something. {target} {what}
 == report.hit
@@ -216,6 +216,12 @@ drill: The **compass** shows where north is! Tap it to turn north back up.
 
 == tutorial.centre
 drill: The **centre button** brings the whole map back into view!
+
+== tutorial.chips
+drill: Your staff, at the left! **Tap a face** and they open their file for you, the whole screen!
+
+== tutorial.map
+drill: Tap **MAP**, or the same face again, and the file goes away! The clock keeps running while you read, mind!
 
 == tutorial.good
 drill (pleased): Magnificent!
