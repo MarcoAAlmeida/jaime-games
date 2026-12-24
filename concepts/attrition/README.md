@@ -449,22 +449,44 @@ carries a multiplayer 3D game in the browser; neither plays like Attrition.
 
 ## Plan
 
-From small to big, one slice at a time. Each slice ends with something you can play on a phone and a desktop, and a gate you check by playing it.
+Reworked on 2026-12-24 (Marco). Slices 0 to 4 bootstrapped the game from nothing: a terrain, a gun, a front, voices, sound, advisors and two players. What comes next is not a list of slices yet but four tracks, each of which **opens with a discussion** before anything is specified. The order matters: the rules decide how a match is won, so they come before the AI learns to play, and before the look is designed around them.
 
-| Slice | What it adds | Gate |
+### Built
+
+| Slice | What it added | Built |
 | --- | --- | --- |
-| 0 · Desert sandbox | A seeded desert heightmap (dunes, ridges, a dry riverbed), low-poly and flat-shaded, seen from above; pan and pinch-zoom; tap to drop a crater | Panning feels good on a phone; the same seed gives the same map; the largest smooth map size is measured |
-| 1 · One gun, solo | Ballistics with wind in a shared module with no Babylon; the controller's view and order; live shell track played back fast; craters; numbered impacts with the settings that fired them; exact values and fine steps. Built 2026-12-22 | Walking three shots onto a marked spot feels good |
-| 2 · Command the battery | The interface rework (battery and structure panels, the large shell camera, the centre button, no preset bar); setup of the battery and a barracks and depot per segment; tap to target with free azimuth; crew gunnery with XP, the stationary bonus and luck; the override; SHOOT and SHOOT-AND-MOVE, with depots gating movement; fog cleared along shell paths; against a hidden, static enemy layout | Finding and destroying a hidden layout with your crew feels good |
-| 2b · Playable | A splash screen (the title, then Tutorial or Sandbox; Match once slice 3 exists). A first tutorial that teaches only the map: pan, pinch, turn, tilt, the compass, the centre button; each step waits until you've done it. The full tutorial waits until the round settles | Someone who has never seen Attrition finds their way around the map without help |
-| 2c · Voices and smoke | The dialog system with placeholder portraits: the fire-control officer while aiming, the intelligence officer presenting the report, the drill instructor in the tutorial; the quartermaster and barracks sergeant explaining their structures. Smoke rising from recent craters and burning fuel depots. Generated portraits replace the placeholders as boterie delivers them | The game talks to you, and the map shows where the fighting has been |
-| 3 · The front | The hex strips of the three segments; barracks placing emplacements; emplacements fighting by themselves, decided at resolve and animated all the time; collapse and flanking; both ways to lose; the enemy battery commanded by the built-in AI, with the same crew code, in a Web Worker; the rules run headless in Node | A whole match against the computer is worth finishing |
-| 3b · Sound | Pulled forward from slice 6, since everything so far runs in the browser and sound is the biggest missing piece of how the game feels. Web Audio unlocked on the first touch, a mute button, separate volumes for effects, ambience and voices; the gun's launch, the impact heard after its flash at the speed of sound (scaled to the fast playback) and duller with distance, the incoming whistle; the front's constant rumble and crackle, denser where a segment is pushed back; desert wind following the round's wind; fire crackling at burning depots; a gibberish voice per character with a radio squelch; interface sounds. Music comes later | With your eyes closed you can tell what is happening on the front |
-| 3c · Advisors | The advisor bar of five portraits with badges, expressions and remarks; a dossier per advisor that fits a phone without scrolling; the report moves into the intelligence officer's dossier and rounds flow on by themselves; PAUSE and NEXT PHASE beside centre-map; auto-pause on big events; the full override, azimuth included | A whole match is played without scrolling or waiting on a confirmation, and the faces tell you how it's going. Built 2026-12-24 |
-| 4 · Two players | The match room: two seats, simultaneous rounds, everything resolved on the server, each side sees only what it may; the server builds every controller's view | A full match between two people, on two phones |
-| 5 · AI and bots | Built-in AI in the room, one per difficulty; outside bots over WebSocket; match logs; the step interface for training | A match against AI is a fair fight at each difficulty, and a bot written outside the repo can play a match |
-| 6 · Feel | Collapsing buildings and debris (Havok), a livelier front, scorched ground, wind you can see | A match is fun to watch, not only to play |
-| 7 · Fog of war | Sight lines, fading last-known markers, a muzzle flash that gives a battery away, enemy shells that show only their crater | Nothing hidden is in the data a player’s browser receives |
-| Later | Recon and strike drones, missiles, counter-battery radar, supply | One addition per slice |
+| 0 · Desert sandbox | A seeded low-poly desert seen from above, pan and pinch-zoom, craters | 2026-12-21 |
+| 1 · One gun, solo | Ballistics with wind, the controller's view and order, fast playback, numbered impacts, exact values | 2026-12-21 |
+| 2 · Command the battery | Setup of the battery, barracks and depots; crew gunnery with XP and luck; the override; SHOOT and SHOOT-AND-MOVE; fog cleared along shell paths | 2026-12-22 |
+| 2b · Playable | Splash screen and a map tutorial | 2026-12-22 |
+| 2c · Voices and smoke | The dialog system, the cast's portraits from boterie, smoke from craters and burning depots | 2026-12-22 |
+| 3 · The front | Hex strips per segment, emplacements fighting by themselves, collapse, both ways to lose, the built-in AI in a Web Worker, the rules headless | 2026-12-22 |
+| 3b · Sound | Launch, whistle and burst at the speed of sound, gibberish voices over the radio, interface sounds (the front and land sounds are muted until the sound design is redone) | 2026-12-23 |
+| 3c · Advisors | Event and input logs; standing orders on a ranked target list; portrait chips and full-screen dossiers; rounds that flow on with PAUSE and NEXT PHASE | 2026-12-24 |
+| 4 · Two players | The match room resolves; a server clock; agreed pauses; forfeit on disconnect; logs in R2 and D1 (see "Two players, decided for slice 4") | in progress |
 
-Slices 0 to 3 need no server: the enemy layout, its front and its AI run in the browser, which is fine for solo play, even though a browser AI could peek. The room arrives in slice 4, and from then on the server holds every hidden layout.
+### Next: four tracks
+
+**A · Rules that decide the match.** First, because the AI and the look both depend on them. Three discussions, each changing how a match is won:
+
+- **Fog of war, reworked from scratch.** Shell paths clearing the map was a first try; it is not how scouting will work. To discuss: what reveals what (observers, the front line, recon, muzzle flashes, sound), what is remembered and how it fades, and what each side's view contains.
+- **Battery range.** Today a battery reaches the whole map, so where it stands hardly matters. A range should make placement a decision: barracks on the far side of the map are reachable only from a battery pushed close to the front, where it is easier to find.
+- **Battery movement, redesigned around range.** Once range matters, moving does too: how far, how often, how long a battery is silent and exposed while it moves, and what depots have to do with it. Discussed when range is settled.
+
+These may bring a change of board (the front's grid, hexes or not) that track C also cares about; decide the board once, with both in view. Matches played under the old rules stay in the logs under their rules version.
+
+**B · AI.** The reason for this whole exercise: to understand how AI works by building opponents for a game we know inside out. It opens with a discussion of realistic options before any code: scripted and utility-based players, search (lookahead, Monte Carlo), learning from logged matches, reinforcement learning by self-play, language models as players or advisors, and what each would teach. It builds on what exists: the controller's view and order, the event and input logs, forks that roll new dice, the room. It also brings solo matches into the room with the AI on the server (the browser's play code cleaned up then), and an AI that can take a disconnected seat. It starts once track A has settled the rules, so nothing is learned on rules about to change.
+
+**C · The look.** A separate discussion from rules and AI: how to make the game attractive. To explore, starting with what popular games of this kind use:
+
+- the camera: free 3D as now, or a fixed isometric view;
+- the board: a hexagonal grid as the natural shape for this kind of game, and a front that reads as a front instead of a grid laid over the map;
+- the terrain: the generated heightmap bootstrapped the game but adds little to play; what the map should be instead;
+- units and buildings with their own art, matching the look of the cast, made in boterie;
+- what was planned as "Feel": debris and collapsing buildings, a livelier front, scorched ground, wind you can see; and the sound design redone.
+
+The fog of war's look (no more green stain along shell paths) follows from track A.
+
+**D · Strategy.** The game of strategic decisions in "Direction": a setup phase with choices that differ by faction, and new unit types (recon and attack drones, missiles, air and missile defence). It waits on A for the rules and on B for opponents that can cope with choices.
+
+Later still: the other theaters (snow, jungle) with their own nations, music, and more seats.
