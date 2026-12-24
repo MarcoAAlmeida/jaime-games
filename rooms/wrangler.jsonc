@@ -19,6 +19,10 @@
       { "name": "AttritionRoom", "class_name": "AttritionRoom" }
     ]
   },
+  // Attrition's finished matches between people: a gzipped JSON file each, and a row to find it
+  // (rooms/src/attrition.ts; the table is rooms/migrations/0001_matches.sql)
+  "r2_buckets": [{ "binding": "MATCHES", "bucket_name": "jaime-games-matches" }],
+  "d1_databases": [{ "binding": "MATCHES_DB", "database_name": "jaime-games-matches", "database_id": "f13c3f54-63fa-4cdd-ae25-f7f1162870a2", "migrations_dir": "migrations" }],
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["LabRoom"] },
     { "tag": "v2", "new_sqlite_classes": ["TicTacToeRoom"] },
