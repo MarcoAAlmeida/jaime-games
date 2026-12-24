@@ -24,6 +24,7 @@ import { autoFullscreen } from './fullscreen.js'
 import { makeTutorial } from './tutorial.js'
 import { startChoice, setChoice } from './choice.js'
 import { NATIONS, myNation, setNation, paint } from './nation.js'
+import { unlock, isMuted, setMuted, ctx as audioCtx } from './sound.js'
 import 'augmented-ui/augmented-ui.min.css'
 import '@fontsource/chakra-petch/500.css'
 import '@fontsource/chakra-petch/600.css'
@@ -60,7 +61,12 @@ const drawNations = () => {
 drawNations()
 nations.onclick = e => { const b = e.target.closest('[data-nation]'); if (b) { setNation(b.dataset.nation); drawNations(); window.attrition?.screen.recolour() } }
 if (debug || chosen) splash.hidden = true
-autoFullscreen()
+// the first touch goes full screen (on a phone held sideways) and unlocks the sound
+autoFullscreen(unlock)
+const muteBtn = document.getElementById('muteBtn')
+const drawMute = () => { muteBtn.setAttribute('aria-pressed', String(isMuted())); muteBtn.setAttribute('aria-label', isMuted() ? 'Sound on' : 'Sound off') }
+muteBtn.onclick = () => { setMuted(!isMuted()); drawMute() }
+drawMute()
 const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, false)
 engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2))
 
@@ -118,6 +124,6 @@ worker.onmessage = ({ data: terrain }) => {
   setInterval(drawHud, 500)
   engine.runRenderLoop(() => scene.render())
   // for the smoke test and for measuring from the console
-  window.attrition = { scene, terrain, ground, screen, tour, camera }
+  window.attrition = { scene, terrain, ground, screen, tour, camera, audio: audioCtx }
 }
 addEventListener('resize', () => engine.resize())

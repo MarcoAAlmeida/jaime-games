@@ -17,12 +17,14 @@ async function enter() {
   } catch { } // refused or not supported: the page still works as it is
 }
 
-export function autoFullscreen() {
-  // pointerup and touchend count as the user's own action; pointerdown from a finger does not
-  const onRelease = () => { if (handheld() && landscape() && !installed()) enter() }
+export function autoFullscreen(onTouch = () => { }) {
+  // pointerup and touchend count as the user's own action; pointerdown from a finger does not.
+  // The same release unlocks the sound (onTouch), on any device
+  const onRelease = () => { onTouch(); if (handheld() && landscape() && !installed()) enter() }
   addEventListener('pointerup', onRelease, true)
   addEventListener('touchend', onRelease, true)
   addEventListener('keydown', (e) => {
+    onTouch()
     if (e.key !== 'f' && e.key !== 'F' || e.target.closest?.('input')) return
     if (document.fullscreenElement) document.exitFullscreen()
     else enter()

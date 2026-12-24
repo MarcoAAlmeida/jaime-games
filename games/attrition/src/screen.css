@@ -123,7 +123,7 @@ input[type=range]::-moz-range-thumb { width: 16px; height: 24px; border: 0; bord
 #sector li { display: flex; flex-direction: column; padding: 5px 8px; background: #0d0a09aa; font-size: 12px; line-height: 1.2; }
 #sector li span:last-child { font: 600 11px var(--mono); }
 #nextBtn { display: block; margin-top: 14px; width: 100%; height: 46px; background: var(--orange); color: #1d1410; font: 700 15px var(--hud); letter-spacing: .14em; --aug-tl: 10px; --aug-br: 10px; }
-#reportBtn { top: calc(var(--t) - 2px); z-index: 3; right: calc(var(--r) + 100px); padding: 8px 14px; font: 700 12px var(--mono); letter-spacing: .1em; --aug-tl: 10px; --aug-br: 10px; }
+#reportBtn { top: calc(var(--t) - 2px); z-index: 3; right: calc(var(--r) + 148px); padding: 8px 14px; font: 700 12px var(--mono); letter-spacing: .1em; --aug-tl: 10px; --aug-br: 10px; }
 
 /* the shell camera: large, only while shells fly; a second Babylon camera drawn into the hole in this frame */
 #shell { left: 50%; top: calc(var(--t) + 58px); translate: -50% 0; width: min(78vw, 980px); z-index: 5;
@@ -293,3 +293,9 @@ body.touring #report, body.touring #reportBtn { display: none !important; }
   #tour .speaker { grid-template-columns: 48px minmax(0, 1fr); gap: 9px; margin: 4px 0; }
 }
 #talk .text b, #bark .text b, #tour .text b { color: var(--orange); }
+
+/* the sound's mute button, beside the centre button; remembered between visits (src/sound.js) */
+#muteBtn { z-index: 9; /* above the splash, to mute before starting */ top: max(2px, calc(var(--t) - 4px)); right: calc(var(--r) + 96px); width: 44px; height: 44px; padding: 2px; border-radius: 50%; opacity: .8; }
+#muteBtn .dial { fill: rgb(40 28 20 / 0.62); stroke: rgb(251 238 214 / 0.5); stroke-width: 1; }
+#muteBtn .spk { fill: #fbeed6; } #muteBtn .wave, #muteBtn .off { fill: none; stroke: #fbeed6; stroke-width: 2; stroke-linecap: round; }
+#muteBtn .off { display: none; } #muteBtn[aria-pressed=true] .wave { display: none; } #muteBtn[aria-pressed=true] .off { display: inline; stroke: var(--danger); }
