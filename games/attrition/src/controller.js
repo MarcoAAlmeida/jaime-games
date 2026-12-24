@@ -405,9 +405,10 @@ export function resolveRound(match, terrain, orders) {
 }
 
 /** Side `id` gives up: the match ends at once, lost for it (an outcome event says so). */
-export function surrender(match, id) {
+/** `reason`: 'surrender', or 'left' (a seat that stayed disconnected past the grace period, in a match between people). */
+export function surrender(match, id, reason = 'surrender') {
   if (match.outcome) return match.outcome
-  const why = Object.fromEntries(match.sides.map(s => [s.id, s.id === id ? 'surrender' : null]))
+  const why = Object.fromEntries(match.sides.map(s => [s.id, s.id === id ? reason : null]))
   const winner = match.sides.find(s => s.id !== id)?.id ?? null
   match.outcome = { winner, round: match.round, why }
   emit(match, { type: 'outcome', side: winner, winner, why: { ...why } })
@@ -418,7 +419,7 @@ export function surrender(match, id) {
 export function outcomeFor(match, id) {
   const o = match.outcome
   if (!o) return null
-  const said = { battery: ['your battery is destroyed', 'the enemy battery is destroyed'], front: ['your whole front has collapsed', 'the enemy\'s whole front has collapsed'], surrender: ['you surrendered', 'the enemy surrendered'] }
+  const said = { battery: ['your battery is destroyed', 'the enemy battery is destroyed'], front: ['your whole front has collapsed', 'the enemy\'s whole front has collapsed'], surrender: ['you surrendered', 'the enemy surrendered'], left: ['you left the match', 'the enemy left the match'] }
   if (o.winner === null) return { result: 'draw', round: o.round, reason: 'both sides went out in the same round' }
   const loser = Object.keys(o.why).find(k => o.why[k])
   return o.winner === id

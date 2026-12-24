@@ -138,6 +138,16 @@ that centres the map) and the tactical screen over it.
   columns on a phone and 14 on a desktop (fires first, then the newest
   craters), and fewer puffs far from the camera (`SMOKE` in `src/smoke.js`).
 
+**The rules the room runs.** `src/rules.js` is the one entry to the rules
+(controller, simulation, crew, front, ballistics, terrain, layout) that the
+page and the match room (`rooms/src/attrition.ts`) both use; the rooms Worker
+bundles these files where they are, with no copy. `RULES_VERSION` is in it.
+`scripts/check.mjs` fails if anything it reaches imports Babylon or touches
+the DOM. Measured in workerd (wrangler dev, 2026-12-24): making the 10 km
+terrain takes 0.8–0.9 s, done once when a room wakes; the busiest resolve of
+a hard-against-hard match took 19 ms, most take 4–6 ms. The Workers limit is
+30 s of CPU per request, so a round is far from it.
+
 On a phone held sideways, the first touch goes full screen; installed to the
 home screen (the manifest), it starts full screen. iPhone Safari can't, so it
 gets a one-time hint to add it to the home screen. On a desktop, F toggles it.

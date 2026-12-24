@@ -12,6 +12,7 @@ import { FRONT, cellsFor } from '../src/front.js'
 import { aiOrder, aiMemory, DIFFICULTY } from '../src/ai.js'
 import { parseScript, problems } from '../src/script.js'
 import { readFileSync } from 'node:fs'
+import { RULES_VERSION } from '../src/rules.js'
 import { ADVISORS, ROUTE, unread } from '../src/advisors.js'
 import { makeDossiers } from '../src/dossiers.js'
 
@@ -416,6 +417,26 @@ assert.equal(toOrder({}, { fire: 'hold', manual: null }).fire, 'hold', 'fire car
   assert.ok(m.outcome && counted > 0, 'the match ends, and the chips counted its news')
   assert.match(d.render('intel'), /TARGETS · TOP IS PRIMARY/, 'Intelligence lists the targets')
   assert.ok(d.reportOf(m.round - 1).some(([k]) => k === 'END'), 'and the last report says how it ended')
+}
+
+// the rules the room runs: everything src/rules.js reaches is plain JavaScript, with no Babylon and no DOM
+{
+  const seen = new Set(), todo = ['rules.js']
+  while (todo.length) {
+    const file = todo.pop()
+    if (seen.has(file)) continue
+    seen.add(file)
+    const code = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8')
+    const bare = code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/(['"`])(?:\\.|(?!\1).)*\1/g, '""')
+    for (const m of code.matchAll(/(?:import|export)[^'"]*from\s+['"]([^'"]+)['"]/g)) {
+      assert.ok(m[1].startsWith('./'), `${file} imports only the rules' own files, not ${m[1]}`)
+      todo.push(m[1].slice(2))
+    }
+    const dom = bare.match(/\b(document|window|localStorage|sessionStorage|navigator|requestAnimationFrame|HTMLElement|Worker|BABYLON)\b/)
+    assert.equal(dom, null, `${file} uses ${dom?.[1]}: the room has no DOM`)
+  }
+  assert.ok(seen.has('controller.js') && seen.has('sim.js') && seen.has('front.js'), 'the rules include the controller, the simulation and the front')
+  assert.ok(Number.isInteger(RULES_VERSION) && RULES_VERSION >= 1, 'a rules version')
 }
 
 // the cast's script files: each nation has lines for every event, a name for every role, and only the values each event gives
