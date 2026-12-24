@@ -1,6 +1,8 @@
 // Fetches original sound files from Freesound, CC0 only, for a game's sounds.
 // Freesound gives originals only through OAuth2: you authorise this script
 // once in your own browser (no password here), and it keeps a 24-hour token.
+// Freesound requires PKCE: auth makes a one-time verifier (kept in the .env)
+// and sends its SHA-256 in the link; code sends the verifier back.
 // The credentials and the token live in localdev/.env (gitignored; see
 // localdev/.env.example) and are never printed.
 //
@@ -10,6 +12,7 @@
 //                                                   and records it in <folder>/sources.json
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { randomBytes, createHash } from 'node:crypto'
 
 const API = 'https://freesound.org/apiv2'
 const ENV = join(import.meta.dirname, '..', 'localdev', '.env')
@@ -32,6 +35,19 @@ function setEnv(values) { // rewrites or appends lines, keeping the rest of the 
   }
   writeFileSync(ENV, text)
 }
+// keeps the access token and the refresh token, so the browser step happens only once
+function saveToken(out) {
+  setEnv({ FREESOUND_TOKEN: out.access_token, FREESOUND_TOKEN_EXPIRES: new Date(Date.now() + (out.expires_in || 86400) * 1000).toISOString(), ...(out.refresh_token ? { FREESOUND_REFRESH: out.refresh_token } : {}) })
+}
+async function refresh(env) {
+  const body = new URLSearchParams({ client_id: need(env, 'FREESOUND_CLIENT_ID'), client_secret: need(env, 'FREESOUND_CLIENT_SECRET'), grant_type: 'refresh_token', refresh_token: need(env, 'FREESOUND_REFRESH') })
+  const res = await fetch(`${API}/oauth2/access_token/`, { method: 'POST', body })
+  const out = await res.json().catch(() => ({}))
+  if (!res.ok || !out.access_token) fail(`couldn't renew the token (HTTP ${res.status}): run auth and code again`)
+  saveToken(out)
+  console.log('token renewed')
+  return out.access_token
+}
 function fail(why) { console.error(`freesound: ${why}`); process.exit(1) }
 const need = (env, k) => env[k] || fail(`${k} is empty in localdev/.env`)
 
@@ -40,24 +56,27 @@ const env = readEnv()
 
 if (cmd === 'auth') {
   const id = need(env, 'FREESOUND_CLIENT_ID')
+  const verifier = randomBytes(48).toString('base64url')
+  const challenge = createHash('sha256').update(verifier).digest('base64url')
+  setEnv({ FREESOUND_PKCE_VERIFIER: verifier })
   console.log('Open this in the browser where you are signed in to Freesound, and authorise:')
-  console.log(`  ${API}/oauth2/authorize/?client_id=${encodeURIComponent(id)}&response_type=code`)
+  console.log(`  ${API}/oauth2/authorize/?client_id=${encodeURIComponent(id)}&response_type=code&code_challenge=${challenge}&code_challenge_method=S256`)
   console.log('Then, within 10 minutes:  node scripts/freesound.mjs code <the code it shows>')
 }
 else if (cmd === 'code') {
   const code = args[0] || fail('usage: node scripts/freesound.mjs code <code>')
-  const body = new URLSearchParams({ client_id: need(env, 'FREESOUND_CLIENT_ID'), client_secret: need(env, 'FREESOUND_CLIENT_SECRET'), grant_type: 'authorization_code', code })
+  const body = new URLSearchParams({ client_id: need(env, 'FREESOUND_CLIENT_ID'), client_secret: need(env, 'FREESOUND_CLIENT_SECRET'), grant_type: 'authorization_code', code, code_verifier: need(env, 'FREESOUND_PKCE_VERIFIER') })
   const res = await fetch(`${API}/oauth2/access_token/`, { method: 'POST', body })
   const out = await res.json().catch(() => ({}))
   if (!res.ok || !out.access_token) fail(`Freesound refused the code (HTTP ${res.status}${out.error ? `, ${out.error}` : ''}): authorise again for a fresh one`)
-  setEnv({ FREESOUND_TOKEN: out.access_token, FREESOUND_TOKEN_EXPIRES: new Date(Date.now() + (out.expires_in || 86400) * 1000).toISOString() })
+  saveToken(out)
   console.log(`token saved in localdev/.env, good until ${new Date(Date.now() + (out.expires_in || 86400) * 1000).toLocaleString()}`)
 }
 else if (cmd === 'get') {
   const [folder, ...ids] = args
   if (!folder || !ids.length) fail('usage: node scripts/freesound.mjs get <folder> <id>…')
-  const token = need(env, 'FREESOUND_TOKEN')
-  if (env.FREESOUND_TOKEN_EXPIRES && new Date(env.FREESOUND_TOKEN_EXPIRES) < new Date()) fail('the token has expired: run auth and code again')
+  const stale = !env.FREESOUND_TOKEN || (env.FREESOUND_TOKEN_EXPIRES && new Date(env.FREESOUND_TOKEN_EXPIRES) < new Date(Date.now() + 60000))
+  const token = stale && env.FREESOUND_REFRESH ? await refresh(env) : need(env, 'FREESOUND_TOKEN')
   const auth = { Authorization: `Bearer ${token}` }
   mkdirSync(folder, { recursive: true })
   const list = join(folder, 'sources.json')
