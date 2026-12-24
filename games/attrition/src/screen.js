@@ -35,6 +35,7 @@ import { myNation, theirNation } from './nation.js'
 import { lines, talk, bark, talking, hush } from './dialog.js'
 import { makeSmoke } from './smoke.js'
 import { play, heard, preload } from './sound.js'
+import { makeAmbience } from './ambience.js'
 
 const TURN_SECONDS = 30
 const RECENT = 3 // the last few impacts show their settings on the map
@@ -110,6 +111,8 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   const showFront = f => { frontView.update(f); for (const l of Object.values(frontView.labels)) l.off = false }
   // smoke from recent craters, fire from destroyed fuel depots (src/smoke.js)
   const smoke = makeSmoke({ scene, camera, at })
+  // the front, the wind and burning depots heard all the time (src/ambience.js)
+  const ambience = makeAmbience({ camera, size })
   // the order on the map: where the battery aims, and where it goes
   const aimPin = pin(0, 0, '<span class="tag r">✛ TARGET</span>'), movePin = pin(0, 0, '<span class="tag b">MOVE ▸</span>')
   aimPin.off = movePin.off = true
@@ -457,6 +460,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       myView = viewFor(match, 1, secs * 1000) // the screen is your side's controller: it reads your view…
       showFront(myView.front)
       smoke.round(turn, myView.wind)
+      ambience.front(myView.front.segments); ambience.wind(myView.wind)
       showWind(myView.wind); drawIntel(); drawPanel(); drawOwn()
       // fire control on the round, and the barracks sergeant if the front is being pushed
       const worst = myView.front.segments.filter(g => g.state === 'collapsing').sort((a, b) => b.pushed - a.pushed)[0]
@@ -662,8 +666,9 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     // this round's craters smoke, and any fuel depot destroyed burns
     for (const sh of result.shots) if (sh.side === 1 && sh.impact) { const c = fromMap(sh.impact); smoke.crater(c.x, c.z) }
     for (const x of myView.incoming.filter(i => i.round === result.round)) { const c = fromMap(x.impact); smoke.crater(c.x, c.z) }
-    for (const d of myView.me.depots.filter(d => !d.alive)) { const q = own.find(o => o.id === d.id); smoke.burn(`1:${d.id}`, q.x, q.z) }
-    for (const d of myView.detected.filter(d => d.kind === 'depot' && !d.alive)) { const c = fromMap(d); smoke.burn(`2:${d.id}`, c.x, c.z) }
+    for (const d of myView.me.depots.filter(d => !d.alive)) { const q = own.find(o => o.id === d.id); smoke.burn(`1:${d.id}`, q.x, q.z); ambience.fire(`1:${d.id}`, q.x, q.z) }
+    for (const d of myView.detected.filter(d => d.kind === 'depot' && !d.alive)) { const c = fromMap(d); smoke.burn(`2:${d.id}`, c.x, c.z); ambience.fire(`2:${d.id}`, c.x, c.z) }
+    ambience.front(myView.front.segments)
     showFront(myView.front)
     const lines = []
     const shot = result.shots.find(x => x.side === 1)
@@ -801,5 +806,5 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     ownMat.emissiveColor = Color3.FromHexString(myNation().map); enemyMat.emissiveColor = Color3.FromHexString(theirNation().map)
     frontView.recolour()
   }
-  return { tap, recolour, smoke }
+  return { tap, recolour, smoke, ambience }
 }
