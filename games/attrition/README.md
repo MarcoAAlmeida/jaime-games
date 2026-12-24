@@ -3,7 +3,7 @@
 Turn-based artillery on a desert front you can scar. The concept and the
 plan are in [concepts/attrition/README.md](../../concepts/attrition/README.md).
 
-## Now: slice 2c, voices and smoke (on slices 2, 2b and 3: the battery, playable, the front)
+## Now: slice 3b, sound (on slices 2, 2b, 2c and 3: the battery, playable, voices and smoke, the front)
 
 A seeded desert seen from above, full screen, with slice 0's gestures (pan,
 pinch, twist to turn, two-finger tilt, the compass, and a button beside it
@@ -92,6 +92,21 @@ that centres the map) and the tactical screen over it.
   in the game's media (`import.meta.env.MEDIA`), as boterie delivers them;
   until `game.json` has `"media"`, and for any file that doesn't load, a
   placeholder by the same names stands in.
+- **Sound.** Silent until the first touch (the one that also goes full screen),
+  then Web Audio; a mute button in the top band, remembered, reachable from the
+  splash; every volume in `VOLUME` (`src/sound.js`). The shells: a launch, a
+  whistle as one comes down, and its burst after its flash, at the speed of
+  sound scaled to the fast playback, quieter and duller the further it is from
+  where you look. The front, all the time: a far-off battle, a rumble made in
+  code, crackle along each segment's line, denser as it is pushed back and
+  quiet where it has collapsed; the desert wind following the round's wind;
+  fire at burning depots (`src/ambience.js`). The cast speaks in a gibberish
+  voice per character, made in code, over a radio squelch (`src/voice.js`).
+  Buttons click, an order confirms, the fire button's last 5 seconds tick.
+  Recordings are CC0, listed with their sources in `sounds.json` and
+  `docs/03-knowledge/assets.md`, cut by `scripts/cut-sounds.mjs`; one-shots in
+  `public/sounds/`, the long loops in the media bucket. On an iPhone the sound
+  follows the silent switch.
 - **Smoke and fire.** A fresh crater smokes in a column that thins out over 3
   rounds; a destroyed fuel depot (yours, or theirs once detected) burns, with
   flames, a black column and the odd flare-up; the wind leans them. At most 6
@@ -133,6 +148,10 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 | `src/script.js` | reads a script file, and lists the events and the values each fills in; no Babylon, no DOM |
 | `src/dialog.js` | the cast talking: a blocking panel (the report, the tutorial), a short line beside the map, the typing and the mouth flap |
 | `src/portraits.js` | where a portrait is: the media file, or a placeholder drawn for the nation, role and expression |
+| `src/sound.js` | the sound engine: unlocking, mute, the volumes, loading, one-shots, loops, how far away a sound is heard |
+| `src/ambience.js` | the front, the wind and burning depots, heard all the time |
+| `src/voice.js` | the cast's gibberish voices and the radio squelch, made in code |
+| `sounds.json`, `scripts/cut-sounds.mjs` | every recorded sound with its source, and the script that cuts them to short mono WAVs |
 | `src/smoke.js` | smoke from craters and fire from depots, particle systems, capped on phones |
 | `src/tutorial.js` | the first tutorial: six steps that teach the map, each watching the camera until you have done it |
 | `src/fullscreen.js` | full screen with no button |
