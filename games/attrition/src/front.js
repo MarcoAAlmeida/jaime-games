@@ -70,7 +70,7 @@ const barracksOf = side => side.structures.filter(x => x.kind === 'barracks' && 
 /** A side's emplacements where the fight still is: segments neither side has lost (a garrison in a won segment doesn't count). */
 const contested = (match, id) => match.front.emplacements.filter(e => e.side === id && e.hp > 0
   && !match.sides.some(s => match.front.collapsed[s.id][e.segment])).length
-const frontRandom = (match, round) => random(((match.seed ^ 0xf407f407) ^ Math.imul(round + 1, 0x2c1b3c6d)) >>> 0)
+const frontRandom = (match, round) => random((((match.dice ?? match.seed) ^ 0xf407f407) ^ Math.imul(round + 1, 0x2c1b3c6d)) >>> 0)
 
 /** Starts the front: FRONT.start emplacements per side per segment. Call once, from makeMatch. */
 export function makeFront(match) {

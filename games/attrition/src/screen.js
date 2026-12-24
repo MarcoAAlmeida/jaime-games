@@ -26,7 +26,7 @@ import { CreateRibbon } from '@babylonjs/core/Meshes/Builders/ribbonBuilder.js'
 import { heightAt } from './terrain.js'
 import { aimAt, miss, windFor } from './ballistics.js'
 import { sectorsFor, seededLayout, pieces, nameOf, whyNot, segmentOf, KINDS } from './layout.js'
-import { makeMatch, viewFor, resolveRound, toOrder, moveFor, MOVE, FOG } from './controller.js'
+import { makeMatch, viewFor, resolveRound, toOrder, moveFor, logsOf, MOVE, FOG } from './controller.js'
 import { DIFFICULTY } from './ai.js'
 import { outlook, levelFor } from './crew.js'
 import { makeFrontView } from './frontview.js'
@@ -149,6 +149,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       { id: 1, sector: sectors[0], layout: Object.fromEntries(mapped().map(q => [q.id, { x: q.x, z: q.z }])), xp: xpStart },
       { id: 2, sector: sectors[1], layout: theirs, xp: ai ? DIFFICULTY[level].xp : 0 },
     ] })
+    window.__attrition = { logs: () => logsOf(match) } // a dev hook: the match's event and input logs, as JSON
     setPhase('aim')
   }
 

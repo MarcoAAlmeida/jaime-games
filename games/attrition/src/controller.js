@@ -17,6 +17,7 @@
 //     front: { emplacements: [{ id, side, x, z, segment, hp }],      // the front line: both sides see all of it
 //              segments: [{ segment, mine, theirs, state, theirState }] }, // state: holding | collapsing | collapsed
 //     outcome: null | { result: 'won' | 'lost' | 'draw', round, reason },
+//     events: [event],  // every event of the match this side may see, all rounds, oldest first (see below)
 //   }
 //   order = { mode: 'shoot' | 'shoot-and-move', target: { x, z } | null, move: { x, z } | null,
 //             override: { el, charge } | null }              // degrees, percent
@@ -34,12 +35,28 @@
 // A side is out when its battery is destroyed or all three of its segments
 // have collapsed; the last side in wins, and if the last ones go out in the
 // same round it is a draw.
+//
+// Events (see "Events: what a match is made of" in the concept): everything
+// a resolve produces goes into the match's event log, match.events:
+//   event = { seq, round, t, type, side, touched, at, visibleTo, ... }
+//     seq:     its place in the log, from 0; a client keeps the last seq it has read as its cursor
+//     t:       seconds into the round's resolve (shells' flight time; the round's end for what happens then)
+//     side:    the side that caused it; touched: what it touched ({ side, id, kind, name } or { side, segment })
+//     visibleTo: the sides that may see it, from SEEN (the same fog rule the view's fields follow)
+//   types: launch, impact, hit, lost (a structure destroyed), detected, pushed, collapsing, collapsed,
+//          moved (a battery), outcome
+// A side's view carries the events it may see, all of them, oldest first;
+// the screen counts what is new past its own cursor. The input log,
+// match.inputs, keeps what was decided: the seed, the dice, the settings,
+// both layouts and every side's order per round, so a match can be forked.
+// Rolls (the crew's, the front's) come from match.dice, the seed by default:
+// a fork may keep the dice or roll new ones. logsOf(match) gives both logs.
 import { windFor, shell, playbackFor } from './ballistics.js'
 import { simulate } from './sim.js'
 import { crater, random } from './terrain.js'
 import { crewAim } from './crew.js'
-import { pieces, nameOf, KINDS, segmentOf } from './layout.js'
-import { makeFront, frontView, emplacementsStruck, frontFire, applyFire, frontRound, frontLost } from './front.js'
+import { pieces, nameOf, KINDS, segmentOf, SEGMENTS } from './layout.js'
+import { makeFront, frontView, emplacementsStruck, frontFire, applyFire, frontRound, frontLost, stateOf, pushedOf } from './front.js'
 
 export const CONTRACT = 3 // the view and order's version, so old bots keep working (3: the front)
 export const CRATER = { radius: 40, depth: 9 } // metres: the blast reaches this far, and the crater it leaves
@@ -64,9 +81,13 @@ export function toOrder(o = {}) {
 }
 
 /** A new match. `sides`: [{ id, sector, layout: { [piece id]: { x, z } } (layout.js), xp }]. */
-export function makeMatch({ seed, size, sides }) {
+export function makeMatch({ seed, size, sides, dice = seed }) {
   const match = {
-    seed, size, round: 1, craters: [], outcome: null,
+    seed, dice, size, round: 1, craters: [], outcome: null, events: [],
+    inputs: {
+      seed, dice, settings: { size, contract: CONTRACT, sides: sides.map(s => ({ id: s.id, sector: s.sector, xp: s.xp ?? 0 })) },
+      setup: Object.fromEntries(sides.map(s => [s.id, structuredClone(s.layout)])), orders: [],
+    },
     sides: sides.map(s => ({
       id: s.id, sector: s.sector,
       structures: pieces().map(p => ({ ...p, ...nameOf(p), x: s.layout[p.id].x, z: s.layout[p.id].z, alive: true })),
@@ -102,8 +123,34 @@ export function viewFor(match, id, timeLeftMs = 0) {
     }),
     front: frontView(match, id),
     outcome: outcomeFor(match, id),
+    events: match.events.filter(e => e.visibleTo.includes(id)),
   })
 }
+
+/**
+ * Who may see an event, by its type: the one fog rule. 'all': both sides
+ * (craters, the front and the end are public); 'self': only the side that
+ * caused it (your shell's launch, what it showed you, where your battery
+ * went); 'both': the side that caused it and the side it touched (a hit and
+ * what it destroyed: your shot's record names it, and the owner counts its
+ * loss). A hit on an emplacement is public, as the front is.
+ */
+export const SEEN = { launch: 'self', impact: 'all', hit: 'both', lost: 'both', detected: 'self', pushed: 'all', collapsing: 'all', collapsed: 'all', moved: 'self', outcome: 'all', 'no-shot': 'self' }
+export function visibleTo(match, e) {
+  const all = match.sides.map(s => s.id)
+  const rule = e.type === 'hit' && e.touched?.kind === 'emplacement' ? 'all' : SEEN[e.type]
+  if (rule === 'all') return all
+  if (rule === 'self') return [e.side]
+  return all.filter(id => id === e.side || id === e.touched?.side)
+}
+function emit(match, e) {
+  const ev = { seq: match.events.length, round: match.round, t: 0, side: null, touched: null, ...e }
+  ev.visibleTo = visibleTo(match, ev)
+  match.events.push(ev)
+  return ev
+}
+/** Both logs, as plain JSON: what happened, and what was decided. */
+export const logsOf = match => structuredClone({ events: match.events, inputs: match.inputs })
 
 /** The structures and emplacements (any side's) the blast at `impact` reaches: its footprint within the crater's radius. */
 export function struck(match, impact) {
@@ -163,7 +210,7 @@ export function moveFor(match, id, to) {
 
 /** The match's random source for a side in a round: from the seed alone, so a round can be replayed. */
 export function randomFor(match, id, round = match.round) {
-  return random(((match.seed ^ Math.imul(round, 0x9e3779b1)) ^ Math.imul(id, 0x85ebca6b)) >>> 0)
+  return random((((match.dice ?? match.seed) ^ Math.imul(round, 0x9e3779b1)) ^ Math.imul(id, 0x85ebca6b)) >>> 0)
 }
 
 /** The crew's firing solution for `order` from where the battery stands (src/crew.js); it keeps the crew's bracket. */
@@ -194,6 +241,7 @@ export function resolveRound(match, terrain, orders) {
     const order = orders[s.id] ? toOrder(orders[s.id]) : s.lastOrder
     if (!order) continue
     s.lastOrder = given[s.id] = order
+    if (orders[s.id]) match.inputs.orders.push({ round, side: s.id, order: structuredClone(order) })
     const b = batteryOf(s)
     if (!b.alive || !order.target) continue
     const g = gunnery(match, s.id, order, terrain, wind)
@@ -207,7 +255,9 @@ export function resolveRound(match, terrain, orders) {
     f.impact = e && e.type === 'impact' ? e.at : null
     f.seconds = e ? e.t : run.time
     f.playback = playbackFor(f.seconds)
+    emit(match, { type: 'launch', side: f.side, n: f.n, at: { x: f.from.x, z: f.from.z }, target: f.order.target, aim: { ...f.aim } })
   }
+  for (const f of shots) emit(match, { type: 'impact', t: f.seconds, side: f.side, n: f.n, at: f.impact && { x: f.impact.x, z: f.impact.z }, lost: !f.impact })
   // the fog clears along every path: what each side's shell flew over, it has seen
   for (const f of shots) {
     const s = sideOf(match, f.side)
@@ -216,6 +266,8 @@ export function resolveRound(match, terrain, orders) {
       if (s.detected.some(d => d.side === x.side && d.id === x.id)) continue
       s.detected.push({ ...x, round, n: f.n })
       f.seen.push(x)
+      const q = sideOf(match, x.side).structures.find(y => y.id === x.id)
+      emit(match, { type: 'detected', t: f.seconds, side: f.side, n: f.n, touched: { side: x.side, id: q.id, kind: q.kind, name: q.name }, at: { x: q.x, z: q.z } })
     }
   }
   // the damage, judged before any crater changes the ground or any battery moves: the shells' and
@@ -223,8 +275,11 @@ export function resolveRound(match, terrain, orders) {
   const front = { shots: frontFire(match) }
   for (const f of shots) f.hits = f.impact ? struck(match, f.impact) : []
   for (const f of shots) for (const h of f.hits) {
-    if (h.kind === 'emplacement') match.front.emplacements.find(e => e.id === h.id).hp = 0
-    else sideOf(match, h.side).structures.find(x => x.id === h.id).alive = false
+    emit(match, { type: 'hit', t: f.seconds, side: f.side, n: f.n, touched: { ...h }, at: { x: f.impact.x, z: f.impact.z } })
+    if (h.kind === 'emplacement') { match.front.emplacements.find(e => e.id === h.id).hp = 0; continue }
+    const x = sideOf(match, h.side).structures.find(q => q.id === h.id)
+    if (x.alive) emit(match, { type: 'lost', t: f.seconds, side: f.side, n: f.n, touched: { ...h }, at: { x: x.x, z: x.z } })
+    x.alive = false
   }
   applyFire(match, front.shots)
   const dug = []
@@ -241,23 +296,35 @@ export function resolveRound(match, terrain, orders) {
     dug.push(crater(terrain, impact.x, impact.z, CRATER.radius, CRATER.depth))
   }
   // the round ends: moving batteries reach their new places
-  const moves = {}
+  const moves = {}, end = Math.max(run.time, ...shots.map(f => f.seconds))
   for (const s of match.sides) {
     const o = given[s.id], b = batteryOf(s)
     if (o && o.mode === 'shoot-and-move' && o.move) {
       const m = moves[s.id] = moveFor(match, s.id, o.move)
       b.x = m.to.x; b.z = m.to.z
       s.crew.moved = m.moved > 0.5
+      emit(match, { type: 'moved', t: end, side: s.id, touched: { side: s.id, id: b.id, kind: 'battery', name: b.name }, from: m.from, at: m.to, moved: Math.round(m.moved), blocked: m.blocked })
     } else s.crew.moved = false
   }
   // the front's round ends: replacements, and segments that collapse
+  const was = match.sides.map(s => SEGMENTS.map(seg => ({ side: s.id, seg, state: stateOf(match, s.id, seg), pushed: pushedOf(match, s.id, seg) }))).flat()
   Object.assign(front, frontRound(match))
+  for (const w of was) {
+    const foe = match.sides.find(s => s.id !== w.side)?.id ?? null, state = stateOf(match, w.side, w.seg), pushed = pushedOf(match, w.side, w.seg)
+    const e = { t: end, side: foe, touched: { side: w.side, segment: w.seg }, pushed: Math.round(pushed * 100) / 100 }
+    if (state === 'collapsed' && w.state !== 'collapsed') emit(match, { type: 'collapsed', ...e })
+    else if (state === 'collapsing' && w.state === 'holding') emit(match, { type: 'collapsing', ...e })
+    else if (state !== 'collapsed' && pushed - w.pushed >= 0.05) emit(match, { type: 'pushed', ...e })
+  }
   // the match is over once one side or none is still in: a battery standing, and a segment not collapsed
   if (!match.outcome) {
     const why = s => !batteryOf(s).alive ? 'battery' : frontLost(match, s.id) ? 'front' : null
     const out = Object.fromEntries(match.sides.map(s => [s.id, why(s)]))
     const standing = match.sides.filter(s => !out[s.id])
-    if (standing.length <= 1) match.outcome = { winner: standing[0]?.id ?? null, round, why: out }
+    if (standing.length <= 1) {
+      match.outcome = { winner: standing[0]?.id ?? null, round, why: out }
+      emit(match, { type: 'outcome', t: end, side: match.outcome.winner, winner: match.outcome.winner, why: { ...out } })
+    }
   }
   match.round++
   return { round, wind, shots, dug, moves, front, outcome: match.outcome }

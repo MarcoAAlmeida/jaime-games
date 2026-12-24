@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { makeTerrain, seedFrom, crater, heightAt } from '../src/terrain.js'
 import { fire, windFor, aimAt, solve, shell, LONGEST } from '../src/ballistics.js'
 import { simulate } from '../src/sim.js'
-import { makeMatch, viewFor, resolveRound, standIn, toOrder, moveFor, struck, MOVE, CRATER, FOG } from '../src/controller.js'
+import { makeMatch, viewFor, resolveRound, standIn, toOrder, moveFor, struck, logsOf, SEEN, MOVE, CRATER, FOG } from '../src/controller.js'
 import { sectorsFor, seededLayout, segmentOf, bandOf, KINDS } from '../src/layout.js'
 import { crewAim, outlook, CREW } from '../src/crew.js'
 import { random } from '../src/terrain.js'
@@ -235,6 +235,48 @@ assert.deepEqual(toOrder({ mode: 'shoot', target: { x: 1.234, z: 5 }, move: { x:
   const sm = fresh()
   assert.ok(struck(sm, { x: e2.x + 30, z: e2.z }).some(h => h.id === e2.id && h.kind === 'emplacement'), 'a shell\'s blast reaches an emplacement it lands on')
   assert.ok(!struck(sm, { x: e2.x, z: e2.z + FRONT.size.d / 2 + CRATER.radius + 5 }).some(h => h.id === e2.id), 'and not one out of its reach')
+}
+
+// ---------- events ----------
+// every kind of event appears, each seen by the right sides, and a side's view holds only what it may see
+{
+  const seed = seedFrom('dunes'), size = 10240, sec = sectorsFor(size)
+  const fresh = t => makeMatch({ seed, size, sides: sec.map(x => ({ id: x.side, sector: x, layout: seededLayout(seed, t, x) })) })
+  // side 1 moves once, then walks its shells onto the enemy battery until the match ends
+  const t1 = makeTerrain(seed, size, 8), a = fresh(t1), eb = a.sides[1].structures[0]
+  for (let r = 0; r < 20 && !a.outcome; r++) {
+    const b = a.sides[0].structures[0]
+    resolveRound(a, t1, { 1: { mode: r ? 'shoot' : 'shoot-and-move', target: { x: eb.x, z: eb.z }, move: { x: b.x + 300, z: b.z } } })
+  }
+  assert.ok(a.outcome && a.outcome.winner === 1, `the battery walked onto the enemy battery wins (round ${a.outcome?.round})`)
+  // side 2 loses two barracks, so its front is pushed back and collapses
+  const t2 = makeTerrain(seed, size, 8), f = fresh(t2)
+  for (const id of ['barracks-north', 'barracks-south']) f.sides[1].structures.find(x => x.id === id).alive = false
+  for (let r = 0; r < 40 && !f.outcome; r++) resolveRound(f, t2, {})
+  const events = [...a.events, ...f.events], both = [1, 2]
+  const want = { launch: [1], impact: both, detected: [1], hit: both, lost: both, moved: [1], pushed: both, collapsing: both, collapsed: both, outcome: both }
+  for (const [type, sides] of Object.entries(want)) {
+    const of = events.filter(e => e.type === type && !(type === 'hit' && e.touched.kind === 'emplacement'))
+    assert.ok(of.length, `a ${type} event appears`)
+    for (const e of of) assert.deepEqual(e.visibleTo, sides, `a ${type} event is seen by side${sides.length > 1 ? 's' : ''} ${sides.join(' and ')}`)
+  }
+  assert.ok(Object.keys(want).every(k => k in SEEN), 'every kind has a visibility rule')
+  assert.ok(f.events.filter(e => e.type !== 'outcome').every(e => e.touched.side === 2 && e.side === 1), 'the front\'s events name who pushed and whose segment it was')
+  assert.ok(a.events.every((e, i) => e.seq === i) && a.events.every(e => Number.isFinite(e.t) && e.round >= 1), 'each event has its place, round and time')
+  for (const m of [a, f]) for (const id of [1, 2]) {
+    const seen = viewFor(m, id).events
+    assert.ok(seen.every(e => e.visibleTo.includes(id)), `side ${id}'s view holds only events it may see`)
+    assert.equal(seen.length, m.events.filter(e => e.visibleTo.includes(id)).length, `and every one of them`)
+  }
+  const two = JSON.stringify(viewFor(a, 2).events)
+  assert.ok(!/"type":"(launch|detected|moved)"/.test(two), 'the enemy sees none of your launches, sightings or moves')
+  const logs = logsOf(a)
+  assert.equal(logs.inputs.orders.length, a.round - 1, 'the input log keeps every order given')
+  assert.ok(logs.inputs.seed === seed && logs.inputs.dice === seed && logs.inputs.setup[2].battery, 'with the seed, the dice and both layouts')
+  assert.doesNotThrow(() => JSON.parse(JSON.stringify(logs)), 'and both logs are plain JSON')
+  // the dice: the same dice roll the same front; new dice, other rolls on the same position
+  const t3 = makeTerrain(seed, size, 8), g = makeMatch({ seed, size, dice: seed + 1, sides: sec.map(x => ({ id: x.side, sector: x, layout: seededLayout(seed, t3, x) })) })
+  assert.notDeepEqual(g.front.emplacements.map(e => e.cell), fresh(t3).front.emplacements.map(e => e.cell), 'new dice roll a different front from the same position')
 }
 
 // ---------- the AI ----------
