@@ -503,6 +503,14 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     $('#phase').textContent = PHASE[phase]
     const counting = phase === 'aim' || (phase === 'report' && !myView.outcome)
     $('#clock').textContent = !counting ? '' : paused ? '❚❚' : clock(phase === 'aim' ? secs : reportLeft)
+    const box = $('#phaseBox')
+    box.dataset.phase = phase; box.classList.toggle('paused', paused && counting)
+    box.classList.toggle('urgent', phase === 'aim' && !paused && secs <= 5)
+  }
+  // with each second of a countdown the box's background flashes, faintly; in the orders' last 5 s, red, with the tick
+  function flash() {
+    const box = $('#phaseBox')
+    box.classList.remove('tick'); void box.offsetWidth; box.classList.add('tick')
   }
   function setPhase(p) {
     phase = p
@@ -588,6 +596,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       if (!secs) return setPhase('locked') // out of time: the order goes in as it stands
     }
     drawClock()
+    if (phase === 'aim' || phase === 'report') flash()
   }, 1000)
 
   const shellMat = mat('#ffffff'), enemyShellMat = mat('#ff5a4f')

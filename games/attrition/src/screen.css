@@ -31,8 +31,8 @@ button:disabled { opacity: .4; cursor: default; }
 .wind svg { fill: var(--orange); }
 
 /* top-right: slice 0's compass, and beside it the button that centres the map */
-#compass { z-index: 3; top: max(2px, calc(var(--t) - 4px)) !important; right: var(--r) !important; }
-#centreBtn { z-index: 3; top: max(2px, calc(var(--t) - 4px)); right: calc(var(--r) + 48px); width: 44px; height: 44px; padding: 2px; border-radius: 50%; opacity: .8; }
+#compass { z-index: 3; top: max(2px, calc(var(--t) - 4px)) !important; right: calc(var(--r) + 48px) !important; }
+#centreBtn { z-index: 3; top: max(2px, calc(var(--t) - 4px)); right: calc(var(--r) + 96px); width: 44px; height: 44px; padding: 2px; border-radius: 50%; opacity: .8; }
 #centreBtn .dial { fill: rgb(40 28 20 / 0.62); stroke: rgb(251 238 214 / 0.5); stroke-width: 1; }
 #centreBtn .mark { fill: none; stroke: #fbeed6; stroke-width: 2.2; stroke-linecap: round; }
 #centreBtn:active { opacity: 1; }
@@ -202,13 +202,35 @@ body.touring #setup, body.touring #skipBtn { display: none !important; }
 /* top-right, left of the centre button: PAUSE (❚❚, ▸ while paused) and the red NEXT PHASE */
 #pauseBtn, #skipBtn { z-index: 3; top: max(2px, calc(var(--t) - 4px)); width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
   background: rgb(40 28 20 / 0.62); box-shadow: inset 0 0 0 1px rgb(251 238 214 / 0.5); fill: #fbeed6; }
-#pauseBtn { right: calc(var(--r) + 96px); }
+#pauseBtn { right: calc(var(--r) + 144px); }
 #pauseBtn .pl, #pauseBtn[aria-pressed=true] .ps { display: none; } #pauseBtn[aria-pressed=true] .pl { display: block; }
 #pauseBtn[aria-pressed=true] { background: var(--orange); fill: #1d1410; }
-#skipBtn { right: calc(var(--r) + 144px); background: var(--red); box-shadow: none; fill: #fff; }
-#paused { top: calc(var(--t) + 50px); right: var(--r); padding: 3px 10px; font: 700 11px var(--mono); letter-spacing: .16em; color: #1d1410; background: var(--orange); }
+#skipBtn { right: calc(var(--r) + 192px); background: var(--red); box-shadow: none; fill: #fff; }
+#paused { top: calc(var(--t) + 46px); right: calc(var(--r) + 254px); border-radius: 0 0 6px 6px; padding: 3px 10px; font: 700 11px var(--mono); letter-spacing: .16em; color: #1d1410; background: var(--orange); }
 body[data-phase=setup] #skipBtn, body[data-phase=setup] #pauseBtn, body[data-phase=over] #skipBtn, body[data-phase=over] #pauseBtn { display: none; }
-#status #clock { margin-left: 4px; }
+/* right of the compass: full screen */
+#fullBtn { z-index: 3; top: max(2px, calc(var(--t) - 4px)); right: var(--r); width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: rgb(40 28 20 / 0.62); box-shadow: inset 0 0 0 1px rgb(251 238 214 / 0.5); opacity: .8; }
+#fullBtn path { fill: none; stroke: #fbeed6; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#fullBtn .out, #fullBtn[aria-pressed=true] .in { display: none; } #fullBtn[aria-pressed=true] .out { display: inline; }
+#fullBtn:active { opacity: 1; }
+/* the phase and its countdown: a widget of its own, left of NEXT PHASE; it flashes faintly with each second */
+#phaseBox { z-index: 3; top: max(2px, calc(var(--t) - 4px)); right: calc(var(--r) + 240px); height: 44px; box-sizing: border-box; padding: 0 14px;
+  display: flex; align-items: center; gap: 10px; border-radius: 22px; background: rgb(40 28 20 / 0.72); box-shadow: inset 0 0 0 1px #feb16899;
+  font: 700 13px var(--mono); letter-spacing: .1em; color: var(--orange); white-space: nowrap; }
+#phaseBox #clock { color: var(--ink); font-weight: 600; letter-spacing: .04em; min-width: 4ch; text-align: right; }
+#phaseBox #clock:empty { display: none; }
+#phaseBox.tick { animation: tick 0.7s ease-out; }
+#phaseBox.urgent { box-shadow: inset 0 0 0 1px var(--danger); color: var(--danger); }
+#phaseBox.urgent.tick { animation: tick-red 0.7s ease-out; }
+#phaseBox.paused { animation: paused 1.6s ease-in-out infinite; }
+#phaseBox[data-phase=resolve] { color: var(--ink); }
+@keyframes tick { from { background: rgb(254 177 104 / 0.30); } to { background: rgb(40 28 20 / 0.72); } }
+@keyframes tick-red { from { background: rgb(255 112 102 / 0.42); } to { background: rgb(40 28 20 / 0.72); } }
+@keyframes paused { 50% { background: rgb(254 177 104 / 0.18); } }
+@media (prefers-reduced-motion: reduce) { #phaseBox.tick, #phaseBox.urgent.tick, #phaseBox.paused { animation: none; } }
+body[data-phase=setup] #phaseBox, body[data-phase=over] #phaseBox { right: calc(var(--r) + 144px); }
+body[data-phase=setup].touring #phaseBox { display: none; }
 
 /* left: the advisors' chips; each a portrait whose face follows the mood, and the unread count routed to it (src/advisors.js) */
 #chips { left: var(--l); top: calc(var(--t) + 48px); z-index: 4; display: flex; flex-direction: column; gap: 4px; }
@@ -293,6 +315,7 @@ body[data-phase=setup]:not(.touring) #chips, body[data-phase=resolve] #chips { d
 body.dossier #pill, body.dossier #bark { display: none; }
 #dossier .hint { margin-top: 4px; }
 @media (max-height: 520px) {
+  #phaseBox { font-size: 11.5px; padding: 0 11px; gap: 8px; }
   #chips { top: calc(var(--t) + 40px); }
   #dossier { top: calc(var(--t) + 34px); }
   #paused { top: calc(var(--t) + 40px); }
