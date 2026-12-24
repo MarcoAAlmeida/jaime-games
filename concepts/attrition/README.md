@@ -283,6 +283,19 @@ Rounds are simultaneous: both sides give their orders at the same time, and ever
 
 Difficulty is set by three numbers: the size of the first error, how fast it shrinks, and how well wind is read. An easy AI walks its shots in slowly; a hard one is on target by its third round. The AI never sees through the fog.
 
+**Two players, decided for slice 4 (Marco, 2026-12-24):**
+
+- **The room resolves.** Browsers send orders; the match room (a Durable Object, on the shared `MatchRoom` of `rooms/`) runs the rules, writes the event and input logs, and sends each side only its view and the parts of flights it may see. The browser draws the terrain from the seed, plays rounds back, and owns sound and dossiers.
+- **A server clock.** The room's alarm ends each phase, so rounds end on time with both phones asleep.
+- **Rounds:** simultaneous orders; a round resolves when both have committed or the clock runs out (a side that didn't answer repeats its last order). NEXT PHASE means "ready": a phase moves on when both are ready or its clock ends, and each side sees whether the other is ready.
+- **Pause:** either side asks, and the pause starts only when the other agrees. No limit on how many. A pause lasts at least 15 s (set per match); after that either side may resume, and the other is told.
+- **Setup:** both sides lay out their sectors at once, hidden from each other, on a setup clock. The match's creator picks the nation; the guest gets the other.
+- **A disconnect is a forfeit**, after a short grace period for a locked phone or a dropped network (set per match). An AI taking the seat waits until realistic AI options have been discussed.
+- **Finding a match:** a share link or a QR code, nothing else.
+- **Logs kept:** when a match ends, one compressed file in R2 (bucket `jaime-games-matches`) and a row in D1 (date, nations, result, reason, rounds, rules version, the file's key).
+- **One rules version:** the page and the room each carry it; on a mismatch the page reloads; a match keeps the version it started on.
+- **Solo stays in the browser** for slice 4. In slice 5 solo also moves into the room, with the AI on the server, and the browser's own play code is cleaned up then.
+
 ## Controllers: every seat plugs in the same way
 
 A seat is played by a **controller**, and a person is just one kind. Each turn a controller gets its side's **view** and must return an **order** before the timer runs out; a controller that doesn't answer fires with its last order.
