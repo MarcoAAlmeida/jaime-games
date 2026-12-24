@@ -3,7 +3,7 @@
 Turn-based artillery on a desert front you can scar. The concept and the
 plan are in [concepts/attrition/README.md](../../concepts/attrition/README.md).
 
-## Now: slice 3b, sound (on slices 2, 2b, 2c and 3: the battery, playable, voices and smoke, the front)
+## Now: slice 3c, advisors (on slices 2 to 3b: the battery, playable, voices and smoke, the front, sound)
 
 A seeded desert seen from above, full screen, with slice 0's gestures (pan,
 pinch, twist to turn, two-finger tilt, the compass, and a button beside it
@@ -12,25 +12,43 @@ that centres the map) and the tactical screen over it.
 - **Splash.** While the map is made, the title, then TUTORIAL, SANDBOX (the
   enemy battery holds its fire) and MATCH against the built-in AI, easy,
   normal or hard.
-- **Tutorial: the map.** Six steps, each waiting until you have done it:
-  drag, pinch (or the wheel), twist (or right-drag sideways), two-finger tilt
-  (or right-drag up and down), the compass, the centre button. SKIP or the
-  last step's SANDBOX goes on to the game. The full tutorial waits until the
-  round settles.
+- **Tutorial: the map and your staff.** Eight steps, each waiting until you
+  have done it: drag, pinch (or the wheel), twist (or right-drag sideways),
+  two-finger tilt (or right-drag up and down), the compass, the centre button,
+  an advisor's chip (opens their dossier), MAP (closes it). SKIP or the last
+  step's SANDBOX goes on to the game; Help's REPLAY THE TUTORIAL runs it again
+  mid-match, paused, and comes back. The full tutorial waits until the round
+  settles.
 
 - **Setup.** Before round 1 you lay out your sector (the west third): your
   battery, and a barracks and a fuel depot in each segment (the map's thirds,
   north, centre and south). The seed gives a first layout; pick a piece and
   tap where it goes, then START. The enemy's layout, in the east third, comes
   from the seed too and stays hidden.
-- **Orders.** Each round (30 s, counting down on the fire button too; at zero
-  the order goes in as it stands) you give the battery one order in its panel:
-  tap the map for a target (or a detected structure, or its panel's TARGET
-  THIS), and the azimuth comes free; SHOOT, or SHOOT & MOVE toward a point you
-  tap. The battery moves 250 m a round, only inside a segment whose fuel
-  depot stands; it is hit where it started the round and stands at its new
-  place when the round ends. OVERRIDE sets elevation and charge yourself (−
-  and + step by 0.01, −− and ++ by 0.1, or type the value).
+- **Advisors.** Your staff is the interface: a column of five chips at the
+  left, FIRE (fire control), INTEL (intelligence), FRONT (the barracks
+  sergeant), SUPPLY (the quartermaster) and HELP (the drill instructor). Each
+  shows its officer's portrait, whose face follows how things stand, and a
+  count of the events routed to them since you last looked (one table,
+  `ROUTE` in `src/advisors.js`: red for bad news, orange otherwise). A chip
+  opens its dossier over the map, right of the chips and under the band,
+  never scrolling on a phone held sideways; the same chip again, or MAP,
+  closes it, and SHOW ON MAP flies the camera to its subject. The clock keeps
+  running while you read. Their remarks queue beside the chips and go by
+  themselves; none blocks the game.
+- **Orders** stand until you change them, round after round. Fire control's
+  dossier: FIRE ON PRIMARY (the top of Intelligence's list), MANUAL (a spot
+  you long-press on the map) or HOLD; the target and its note; SHOOT, or
+  SHOOT & MOVE toward a spot you tap; the bracket and the shots walking in;
+  the battery's XP, position, wind read and shells; and OVERRIDE, which
+  sets azimuth, elevation and charge yourself (− and + step by 0.01, −− and
+  ++ by 0.1, or type the value). Intelligence's dossier holds the target
+  list, ranked battery, barracks, depot, emplacement and then by distance:
+  new sightings go in by rank, ▲▼ reorder it and your order is kept, a
+  destroyed target drops to the bottom, struck through. A tap on a target on
+  the map makes it the primary. The battery moves 250 m a round, only inside
+  a segment whose fuel depot stands; it is hit where it started the round and
+  stands at its new place when the round ends.
 - **The crew** works out elevation and charge and walks its shells in, long
   and short in turn. Its XP (from shots and hits) reads the wind more often
   and closes the bracket faster; a battery that stayed put last round gets a
@@ -44,11 +62,18 @@ that centres the map) and the tactical screen over it.
   sees through the fog: whatever of the enemy's layout it flies over shows.
 - **The round** resolves every shell in one simulation, with a large shell
   camera while yours flies and a smaller INCOMING one in its corner on the
-  enemy's (or the large one, if you held fire); dismissing it opens the damage report: your
-  shot, what it hit, what the fog showed, what you lost, where the battery
-  went. It goes on to the next round by itself after 15 s (counting down on
-  NEXT ROUND). A tap on the map, or TARGET THIS, picks the target at any
-  time: outside the order phase it is the next round's.
+  enemy's (or the large one, if you held fire). No confirmations: the order
+  goes in when the 30 s run out, or on NEXT PHASE (the red ▸▸| beside PAUSE),
+  which skips any wait; the report phase counts 5 s and goes on by itself.
+  The round's report is in Intelligence's dossier, a tab per round (OUR SHOT,
+  INCOMING, FOUND, the front), built from the event log; the cast says the
+  gist beside the chips. PAUSE (❚❚) stops the clock, always granted against
+  the AI; auto-pause on a loss or a pushed segment is a Help setting, on by
+  default. The top band reads QASR v AI · HARD, the round, the phase and its
+  countdown (ORDERS 0:17, RESOLVE, REPORT 0:05), and the wind.
+- **Help.** Volumes for effects, voices and ambience, sound on or off (all
+  remembered), auto-pause, replay the tutorial, restart the match, and
+  SURRENDER (tap twice), which ends the match as lost.
 - **The front.** Across the middle of no man's land each segment has a strip
   of hexes, 250 m across, four deep on each side of the line. A side's
   barracks, together, keep its front: each sends 2 replacements a round and
@@ -82,9 +107,9 @@ that centres the map) and the tactical screen over it.
   each with its speaker's portrait; while a line types out, the mouth flaps
   between neutral and talking. Fire control speaks beside the map while you
   aim (the round, a target picked, the order going in); the intelligence
-  officer presents each report, with the quartermaster and the barracks
-  sergeant when a depot or barracks is lost or the front is pushed back, and
-  the report's countdown waits for them; the drill instructor runs the
+  officer sums up each round, with the quartermaster and the barracks
+  sergeant when a depot or barracks is lost or the front is pushed back; all
+  of them as remarks beside the chips, queued, never blocking; the drill instructor runs the
   tutorial and, at its end, explains the front's stalemate. Tap one of your
   own pieces and whoever runs it explains it (the barracks sergeant: the count
   rule). The enemy has no cast yet.
@@ -93,8 +118,8 @@ that centres the map) and the tactical screen over it.
   until `game.json` has `"media"`, and for any file that doesn't load, a
   placeholder by the same names stands in.
 - **Sound.** Silent until the first touch (the one that also goes full screen),
-  then Web Audio; a mute button in the top band, remembered, reachable from the
-  splash; every volume in `VOLUME` (`src/sound.js`). The shells: a launch, a
+  then Web Audio; mute and the volumes for effects, voices and ambience in
+  Help, remembered; every volume in `VOLUME` (`src/sound.js`). The shells: a launch, a
   whistle as one comes down, and its burst after its flash, at the speed of
   sound scaled to the fast playback, quieter and duller the further it is from
   where you look. The front, all the time: a far-off battle, a rumble made in
@@ -122,7 +147,7 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 - `?cell=` metres between height samples (default 8).
 - `?reveal` shows the enemy's layout on the map (grey tags with a ?), to try things out without the hunt.
 - `?xp=` your crew's starting experience (0 green, 6 trained, 15 seasoned, 28 veteran, 45 elite), to try the levels.
-- `?play=sandbox` or `?play=match` straight into the game, past the splash, this once (the address then drops it); `?ai=easy|normal|hard` the AI in a match. What you pick on the splash is kept for the tab, not in the address: a reload shows the splash again, SAME MAP and NEW MAP play the same way past it. The top band says which you're in (SANDBOX · ENEMY HOLDS FIRE, or VS AI · NORMAL).
+- `?play=sandbox` or `?play=match` straight into the game, past the splash, this once (the address then drops it); `?ai=easy|normal|hard` the AI in a match. What you pick on the splash is kept for the tab, not in the address: a reload shows the splash again, SAME MAP and NEW MAP play the same way past it. The top band says which you're in (QASR · SANDBOX, or QASR v AI · NORMAL).
 - `?debug` slice 0's readout (seed, frame rate, tiles, triangles, timings), and a tap drops a crater.
 
 | File | What |
@@ -130,34 +155,36 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 | `src/terrain.js` | the heightmap from the seed (hills, ridges, dunes, one dry riverbed) and craters; no Babylon, so it runs in the worker and can run on the server |
 | `src/worker.js` | makes the map off the main thread and hands the arrays over |
 | `src/ground.js` | the terrain on screen: heights and marks as GPU textures; one 32×32 grid reused as tiles, fine near the camera and coarser far away (a quadtree), stitched where sizes meet; flat shading and colours in the shader; a crater uploads only its patch |
-| `src/camera.js` | the camera from above, tilt following zoom within limits; pan, pinch, twist to turn, two-finger or right-drag tilt and turn, wheel, tap; `flyTo` |
+| `src/camera.js` | the camera from above, tilt following zoom within limits; pan, pinch, twist to turn, two-finger or right-drag tilt and turn, wheel, tap, long press; `flyTo` |
 | `src/overlay.js` | on top of the map: a compass that turns with it (tap: north up), a ring under each finger, a label naming the gesture |
 | `src/sim.js` | the flight simulation: bodies with flight models, one fixed-step integrator (1/50 s) over the heightmap, events (impact, lost). No Babylon, no DOM |
 | `src/ballistics.js` | shells on the simulation, the wind for each round, a first solution, a solution walked in on the real ground, how far a shot missed |
 | `src/layout.js` | what a side lays out: the pieces, the segments, where a piece may stand, a layout from the seed |
 | `src/crew.js` | crew gunnery: the bracketing model, XP levels, the stationary bonus, the sure shot, luck; every number in `CREW` |
-| `src/controller.js` | the controller contract (version 3): each side's view, its order, a round resolved from the orders alone (gunnery, one simulation, damage, fog, the front, movement, the outcome) |
+| `src/controller.js` | the controller contract (version 4): each side's view, its standing order (fire on the primary, a manual target or hold; the ranked target list), a round resolved from the orders alone (gunnery, one simulation, damage, fog, the front, movement, the outcome); the event log with who may see each event, the input log, the dice; surrender |
 | `src/front.js` | the front's rules: the hex strip, emplacements placed, firing and knocked out, segments holding, collapsing and collapsed; every number in `FRONT`. No Babylon, no DOM |
 | `src/ai.js` | the built-in AI: an order from its side's view, at a difficulty (`DIFFICULTY`). No Babylon, no DOM |
 | `src/aiworker.js` | the AI's seat in the browser, a Web Worker |
 | `src/frontview.js` | the front on screen: the strip, emplacements, each segment's balance, tracers |
-| `src/screen.js`, `src/screen.css` | the tactical screen: status and wind, setup, the battery panel, detected-structure panels, the damage report, the shell camera, the end, labels pinned to the ground, and the round |
+| `src/screen.js`, `src/screen.css` | the tactical screen: the top band, PAUSE and NEXT PHASE, setup, the advisor chips and their dossiers, the standing order, the shell camera, the end, labels pinned to the ground, long press and taps, and the round flowing on |
+| `src/advisors.js` | the five advisors, `ROUTE` (which advisor each event goes to, and whether it is bad news) and the unread counts; no Babylon, no DOM |
+| `src/dossiers.js` | each advisor's dossier as HTML from the side's view and events: fire control, intelligence (the list and the report by round), the front, logistics, help; no Babylon |
 | `src/choice.js` | what was picked on the splash, kept for the tab |
 | `src/nation.js`, `src/emblems/` | the two nations: names, colours, the emblems (SVG, drawn by hand); your pick, remembered |
 | `script/qasr.txt`, `script/dunes.txt` | every line the cast says, one file per nation, plain text to edit without touching code |
 | `src/script.js` | reads a script file, and lists the events and the values each fills in; no Babylon, no DOM |
-| `src/dialog.js` | the cast talking: a blocking panel (the report, the tutorial), a short line beside the map, the typing and the mouth flap |
+| `src/dialog.js` | the cast talking: a blocking panel (the tutorial only), remarks beside the chips (queued, never blocking), the typing and the mouth flap |
 | `src/portraits.js` | where a portrait is: the media file, or a placeholder drawn for the nation, role and expression |
 | `src/sound.js` | the sound engine: unlocking, mute, the volumes, loading, one-shots, loops, how far away a sound is heard |
 | `src/ambience.js` | the front, the wind and burning depots, heard all the time |
 | `src/voice.js` | the cast's gibberish voices and the radio squelch, made in code |
 | `sounds.json`, `scripts/cut-sounds.mjs` | every recorded sound with its source, and the script that cuts them to short mono WAVs |
 | `src/smoke.js` | smoke from craters and fire from depots, particle systems, capped on phones |
-| `src/tutorial.js` | the first tutorial: six steps that teach the map, each watching the camera until you have done it |
+| `src/tutorial.js` | the first tutorial: eight steps that teach the map and the chips, each waiting until you have done it |
 | `src/fullscreen.js` | full screen with no button |
 | `src/main.js` | the page: engine, the splash, the debug readout, the URL parameters |
 | `public/manifest.webmanifest` | installed to the home screen: full screen, landscape |
-| `scripts/check.mjs` | runs with `npm run check`: same seed, same map; a crater digs and scorches; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; bodies fly the same together or alone; a headless match ends the same from the same seed and orders, and a view holds nothing hidden; movement needs a depot; a moving battery is hit where it started; a path detects only what it flew over; the front holds with equal barracks and is overwhelmed with fewer, and losing it all loses; both nations' scripts have every event, a name for every role, and only the values each event gives; an AI-against-AI match ends, the same way from the same seed; a stationary crew hits within N at every level; win, lose, draw |
+| `scripts/check.mjs` | runs with `npm run check`: same seed, same map; a crater digs and scorches; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; bodies fly the same together or alone; a headless match ends the same from the same seed and orders, and a view holds nothing hidden; movement needs a depot; a moving battery is hit where it started; a path detects only what it flew over; the front holds with equal barracks and is overwhelmed with fewer, and losing it all loses; both nations' scripts have every event, a name for every role, and only the values each event gives; an AI-against-AI match ends, the same way from the same seed; a stationary crew hits within N at every level; win, lose, draw, surrender; every event kind has a route, every dossier renders every round of an AI match and opening them leaves nothing unread |
 | `scripts/tune.mjs` | `npm run tune -w games/attrition [-- trials seed]`: many crews walk shells in at each XP level, stationary and moving; prints the shots they needed |
 
 `npm run dev -w games/attrition` serves it on port 5176, also to phones on

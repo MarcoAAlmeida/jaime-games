@@ -299,14 +299,14 @@ view = {
   incoming: [{ impact: { x, z }, lost: 'F2' }],            // under fog, only craters
 }
 // the order: what the battery does this round; later also ammunition and drones
-order = { mode: 'shoot-and-move', target: { x, z }, move: { x, z }, override: { el: 38, charge: 72 } }
+order = { fire: 'primary', manual: null, priorities: ['2:barracks-centre', '2:depot-north'], mode: 'shoot-and-move', move: { x, z }, override: null } // contract 4; override: { az, el, charge }
 ```
 
 Setting up is a turn of its own: a controller gets the map and its sector, and answers with a layout (where the battery and each barracks and depot go). Emplacements are placed by the barracks, by rules, not by any controller.
 
 **Kinds of controller, one interface:**
 
-- **A person:** the screen turns taps on the map and the battery panel into an order.
+- **A person:** the screen turns the advisors' dossiers, taps and long-presses on the map into an order.
 - **A built-in AI** in JavaScript, run in a Web Worker: in the browser at first, in the match room once it exists. The bracketing gun crew above is the first one; each difficulty is a set of parameters or a separate module.
 - **An outside bot** that joins a match over a WebSocket, as a phone does: written in Python, Java or anything else, or an LLM such as Claude reading the view as JSON and replying with an order. "Bring your own AI" matches are a natural showcase for jaime.stream.
 
@@ -447,7 +447,7 @@ From small to big, one slice at a time. Each slice ends with something you can p
 | 2c · Voices and smoke | The dialog system with placeholder portraits: the fire-control officer while aiming, the intelligence officer presenting the report, the drill instructor in the tutorial; the quartermaster and barracks sergeant explaining their structures. Smoke rising from recent craters and burning fuel depots. Generated portraits replace the placeholders as boterie delivers them | The game talks to you, and the map shows where the fighting has been |
 | 3 · The front | The hex strips of the three segments; barracks placing emplacements; emplacements fighting by themselves, decided at resolve and animated all the time; collapse and flanking; both ways to lose; the enemy battery commanded by the built-in AI, with the same crew code, in a Web Worker; the rules run headless in Node | A whole match against the computer is worth finishing |
 | 3b · Sound | Pulled forward from slice 6, since everything so far runs in the browser and sound is the biggest missing piece of how the game feels. Web Audio unlocked on the first touch, a mute button, separate volumes for effects, ambience and voices; the gun's launch, the impact heard after its flash at the speed of sound (scaled to the fast playback) and duller with distance, the incoming whistle; the front's constant rumble and crackle, denser where a segment is pushed back; desert wind following the round's wind; fire crackling at burning depots; a gibberish voice per character with a radio squelch; interface sounds. Music comes later | With your eyes closed you can tell what is happening on the front |
-| 3c · Advisors | The advisor bar of five portraits with badges, expressions and remarks; a dossier per advisor that fits a phone without scrolling; the report moves into the intelligence officer's dossier and rounds flow on by themselves; PAUSE and NEXT PHASE beside centre-map; auto-pause on big events; the full override, azimuth included | A whole match is played without scrolling or waiting on a confirmation, and the faces tell you how it's going |
+| 3c · Advisors | The advisor bar of five portraits with badges, expressions and remarks; a dossier per advisor that fits a phone without scrolling; the report moves into the intelligence officer's dossier and rounds flow on by themselves; PAUSE and NEXT PHASE beside centre-map; auto-pause on big events; the full override, azimuth included | A whole match is played without scrolling or waiting on a confirmation, and the faces tell you how it's going. Built 2026-12-24 |
 | 4 · Two players | The match room: two seats, simultaneous rounds, everything resolved on the server, each side sees only what it may; the server builds every controller's view | A full match between two people, on two phones |
 | 5 · AI and bots | Built-in AI in the room, one per difficulty; outside bots over WebSocket; match logs; the step interface for training | A match against AI is a fair fight at each difficulty, and a bot written outside the repo can play a match |
 | 6 · Feel | Collapsing buildings and debris (Havok), a livelier front, scorched ground, wind you can see | A match is fun to watch, not only to play |
