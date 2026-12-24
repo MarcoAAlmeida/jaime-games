@@ -2,6 +2,20 @@
 
 Concept, drafted in the Claude Doc [Attrition: vision and plan](https://claude.ai/artifact/YD92Q1KssnJ95cDUd4uXLT) (2026-12-21). This copy is the one that counts; change it here.
 
+## Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Side, nation | One of the two players; in the desert, the Emirate of Qasr or the Republic of the Dunes |
+| Round | One cycle of orders, resolve and report |
+| Phase | A part of a round: orders, resolve, report. The top band shows the phase and, when it has one, its countdown |
+| Unit | Something that acts by itself: a battery, an emplacement; later drones, missiles, air defence |
+| Structure | Something that stands: a barracks, a fuel depot |
+| Advisor | A member of your staff who owns one domain (fire control, intelligence, the front, logistics, help; later the commander) |
+| Dossier | An advisor's full-screen view: what they know about their domain and the decisions that belong there |
+| Event | Something the simulation produced at a tick: a launch, an impact, a hit, a detection, a segment pushed back. Events are what a match is made of |
+| Primary | The top of your target priority list; the battery fires on it unless told otherwise |
+
 ## Pitch and pillars
 
 Attrition (a working title) is a turn-based artillery game in low-poly 3D, played in the browser, one side against another: for now a person against an AI. It takes the classic 90s artillery-duel loop (aim, set the charge, fire, watch the arc, crater the ground) and puts it in a front-line war of attrition. You can’t see the enemy until you find them, and every shot leaves its mark on the map.
@@ -64,7 +78,18 @@ Attrition started as a 1v1 artillery shooter and is becoming a game of command (
 
 Open questions, still being discussed:
 
-Recommended (2026-12-24), to confirm: standing orders yes; setup by points per faction; a command decision every few rounds; air and missile defence fire by themselves, with manual interception as an optional override.
+Decided for the dossiers (Marco, 2026-12-24):
+
+- **The top band** shows the phase and its countdown and nothing more (`ORDERS 0:17`, `RESOLVE`, `REPORT 0:05`): no labels where a clock already says it.
+- **Dossiers cover the map.** The top band and the advisor chips stay; each dossier has "Show on map", which closes it and flies the camera to the thing. The clock runs while you read; PAUSE is manual.
+- **Advisor chips** show the number of unread events.
+- **Targeting lives in Intelligence:** an ordered list of everything detected that can be targeted, ranked by type at first (battery above barracks above fuel depots), and reordered by you. The top of the list is the **primary**; when it is destroyed, the next becomes primary by itself.
+- **A ground target:** a long-press on the map sets a coordinate as the manual target, until you set another.
+- **Fire control** carries targeting out and keeps its setting until you change it: **fire on the primary**, **fire on the manual target**, or **hold**. It also has SHOOT or SHOOT & MOVE (movement lives here for now), the bracket, the walking-in log and the full override.
+- **The front** and **logistics** are informative for now.
+- **Help** is minimal: settings, replay the tutorial, restart, surrender.
+
+Earlier recommendations (2026-12-24), to confirm: standing orders yes; setup by points per faction; a command decision every few rounds; air and missile defence fire by themselves, with manual interception as an optional override.
 
 1. **Standing orders.** Does the battery keep needing a target each round, or does it get a posture and priorities ("hunt barracks", "support the front", "stay hidden") that it follows until told otherwise?
 2. **How setup choices are made.** A budget of points per faction to spend on options (Qasr richer, the Dunes with more troops), or picking a few cards from a faction's hand?
@@ -306,6 +331,33 @@ What each technique would learn:
 | LLMs | Reading the view as text and reasoning about it, with no training at all |
 
 A trained model then plays as a controller like any other: exported to ONNX and run in the Web Worker or the room, or served from outside as a bot.
+
+## Events: what a match is made of
+
+Everything that happens in a match is an **event**, produced by the simulation at a tick of its fixed step: a launch, an impact, a hit, a structure detected, a segment pushed back or collapsed, a depot lost. Events feed everything else.
+
+**Two logs per match:**
+
+- **The event log** is the truth of what happened. Each event carries its tick and round, its type, who caused it, what it touched, and **who may see it**. Replays read it; they never rerun the simulation.
+- **The input log** is what was decided: the seed, the match settings, the setup choices and every side's order per round. It is what a fork starts from.
+
+**Dice, not determinism.** Attrition is a tabletop game with dice: a crew's wind read, a lucky hit, the front's losses are rolls. Running the same decisions again need not give the same outcome.
+
+- **Replay** shows a real match from its event log, so it needs neither determinism nor the same version of the rules: an old match plays back after the rules change.
+- **Fork** starts from a match's state at any round, or from its starting conditions, and **rolls new dice by default**: the same position, new luck. That is what training wants: many outcomes from one decision, to learn which decisions are good on average.
+- **The same dice on request.** Rolls come from seeded random streams, so a fork can reuse the original rolls when that helps (chasing a bug, or comparing two AIs on the same luck). Nothing depends on it.
+
+**One stream, three uses:**
+
+- **Fog:** a side's view is the event log filtered by visibility, so people, the built-in AI and outside bots all see exactly what they may.
+- **The interface:** each kind of event is routed to an advisor. Unread events are the numbers on the advisor chips; the dossiers read the same stream; the remarks are written from it.
+- **Training:** every match, a person's included, becomes data: views, orders and the events that followed.
+
+**Where events are kept:**
+
+- During a match, solo in the browser and later in the match room's storage.
+- When a match ends, one compressed file per match in **R2**, and a row per match in **D1** (date, sides, difficulty, winner, rules version) to find it again.
+- For training at scale, later, a pipeline into tables that can be queried.
 
 ## Flight simulation and the source of truth
 
