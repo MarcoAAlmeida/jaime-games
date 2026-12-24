@@ -139,7 +139,11 @@ export function create(game: Game, message: Record<string, unknown>): Game {
     const v = Number(asked[k])
     if (asked[k] !== undefined && Number.isFinite(v)) settings[k] = Math.round(clamp(v, ...LIMITS[k]))
   }
-  return { ...game, created: true, settings, nations: [nation, nation === 'qasr' ? 'dunes' : 'qasr'] }
+  const seed = Number(message.seed) // the creator's map: the one they are looking at
+  return {
+    ...game, created: true, settings, nations: [nation, nation === 'qasr' ? 'dunes' : 'qasr'],
+    seed: Number.isInteger(seed) && seed >= 0 && seed < 2 ** 32 ? seed : game.seed
+  }
 }
 
 function begin(game: Game, now: number): Game {

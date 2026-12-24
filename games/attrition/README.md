@@ -3,15 +3,15 @@
 Turn-based artillery on a desert front you can scar. The concept and the
 plan are in [concepts/attrition/README.md](../../concepts/attrition/README.md).
 
-## Now: slice 3c, advisors (on slices 2 to 3b: the battery, playable, voices and smoke, the front, sound)
+## Now: slice 4, two players (on slices 2 to 3c: the battery, playable, voices and smoke, the front, sound, advisors)
 
 A seeded desert seen from above, full screen, with slice 0's gestures (pan,
 pinch, twist to turn, two-finger tilt, the compass, and a button beside it
 that centres the map) and the tactical screen over it.
 
 - **Splash.** While the map is made, the title, then TUTORIAL, SANDBOX (the
-  enemy battery holds its fire) and MATCH against the built-in AI, easy,
-  normal or hard.
+  enemy battery holds its fire) and MATCH: against the built-in AI, easy,
+  normal or hard, or against a person (see "Two players" below).
 - **Tutorial: the map and your staff.** Eight steps, each waiting until you
   have done it: drag, pinch (or the wheel), twist (or right-drag sideways),
   two-finger tilt (or right-drag up and down), the compass, the centre button,
@@ -137,6 +137,50 @@ that centres the map) and the tactical screen over it.
   flames, a black column and the odd flare-up; the wind leans them. At most 6
   columns on a phone and 14 on a desktop (fires first, then the newest
   craters), and fewer puffs far from the camera (`SMOKE` in `src/smoke.js`).
+
+**Two players.** MATCH → AGAINST A PERSON picks the orders' clock (30, 45
+or 60 s) and INVITE opens a room (`?room=<id>`, the rooms Worker's
+`AttritionRoom`, `rooms/src/attrition.ts`) on the map you are looking at,
+with your nation; a panel gives its link, a QR code, COPY and the phone's
+SHARE. Whoever opens the link takes the other seat, sector (the east third)
+and nation; a third person gets nothing (`null`), even after the end, and
+the splash says the match is full. The room keeps the rules, the clocks and
+every hidden thing; the page (`src/net.js`, and the `net` path in
+`src/screen.js`) sends your layout and order as they change and "ready",
+and plays back what the room sends, with the same screen, dossiers, sound
+and cast.
+
+- Setup is hidden and at once, 90 s; START is "ready", and the round starts
+  when both are ready or the clock runs out (a missing layout is the seed's).
+  The same goes for the orders and the report: NEXT PHASE is "ready", and the
+  band shows ENEMY READY under it. A side that sends no order repeats its last.
+- The round's report starts when both pages have played the shells back, or
+  after 25 s, then runs its own 5 s.
+- PAUSE asks the other player, who may agree or not; again before they
+  answer withdraws it. A pause stops both clocks for at least 15 s, then
+  either side may RESUME, and the other is told. There is no limit on pauses.
+- A page that loses the room says so with the time left; the other side
+  sees the same countdown. Back within 60 s, the match goes on where it is;
+  later, that side loses ("you left the match"). Closing the page is the same.
+- Every message carries `RULES_VERSION`; a page on other rules reloads once,
+  and a match whose rules change under it ends with a note.
+- When the match ends the room writes it to the R2 bucket
+  `jaime-games-matches`, at `matches/<yyyy>/<mm>/<id>.json.gz` (rules version,
+  settings, nations, input and event logs, outcome), and a row to the D1
+  database `jaime-games-matches` (table in `rooms/migrations/0001_matches.sql`),
+  after the players are told, retrying once on failure.
+
+How a match differs from solo, kept small: the room, not the page, resolves
+and keeps the clocks; your side may be the east one; auto-pause and Help's
+tutorial don't stop the room's clocks; SURRENDER asks the room; SAME MAP and
+NEW MAP go back to the splash. Solo, the tutorial and the sandbox run in the
+page as before (the AI moves into the room in slice 5).
+
+Locally: `npm run dev:rooms` (the rooms Worker on 8787, with local R2 and
+D1; once, `npx wrangler d1 migrations apply jaime-games-matches --local -c
+rooms/wrangler.jsonc`) beside the game's Vite server; the page talks to
+`<host>:8787` in dev. `test/attrition-room.test.ts` plays whole matches
+through the room's rules headless.
 
 **The rules the room runs.** `src/rules.js` is the one entry to the rules
 (controller, simulation, crew, front, ballistics, terrain, layout) that the

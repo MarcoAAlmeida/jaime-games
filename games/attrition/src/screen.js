@@ -18,7 +18,12 @@
 // hidden, from the seed. The map's thirds north to south are the segments.
 // Each round the screen builds your side's view (src/controller.js), turns
 // your standing order into its order, and the round is resolved from the
-// orders alone. Positions here are centred on the map (−half..half); the
+// orders alone.
+// Solo (the sandbox, against the AI) runs that here, in the page. In a match
+// between people (`net`, src/net.js) the room runs it (rooms/src/attrition.ts):
+// the screen sends its order, layout and "ready", follows the room's phases and
+// clocks, and plays back the flights the room sends; that path is marked
+// "in a match" below, and moves to the room for solo too in slice 5. Positions here are centred on the map (−half..half); the
 // shared modules use map metres (0..size).
 import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector.js'
 import { Color3 } from '@babylonjs/core/Maths/math.color.js'
@@ -30,10 +35,10 @@ import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js'
 import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder.js'
 import { CreateGreasedLine } from '@babylonjs/core/Meshes/Builders/greasedLineBuilder.js'
 import { CreateRibbon } from '@babylonjs/core/Meshes/Builders/ribbonBuilder.js'
-import { heightAt } from './terrain.js'
+import { heightAt, crater } from './terrain.js'
 import { aimAt, miss, windFor } from './ballistics.js'
 import { sectorsFor, seededLayout, pieces, nameOf, whyNot, KINDS } from './layout.js'
-import { makeMatch, viewFor, resolveRound, toOrder, surrender, logsOf, FOG } from './controller.js'
+import { makeMatch, viewFor, resolveRound, toOrder, surrender, logsOf, FOG, CRATER } from './controller.js'
 import { DIFFICULTY } from './ai.js'
 import { makeFrontView } from './frontview.js'
 import { choice, keepChoice } from './choice.js'
@@ -53,7 +58,9 @@ const INCOMING = 1 // how much of the enemy shell's flight its camera shows, fro
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
 
-export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
+export function makeScreen({ scene, canvas, camera, terrain, ground, seed, side = 1, net = null }) {
+  const me = side, them = 3 - side // side ids: 1 plays the west sector; a match's guest plays 2, the east
+  let duel = null // in a match between people: the room's side of things (below)
   const size = terrain.size, half = size / 2, s = size
   const groundY = (x, z) => heightAt(terrain, Math.min(size, Math.max(0, x + half)), Math.min(size, Math.max(0, z + half)))
   const at = (x, z, up = 0) => new Vector3(x, groundY(x, z) + up, z)
@@ -70,7 +77,8 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   const fogMat = mat('#4ed8af'); fogMat.alpha = 0.16; fogMat.backFaceCulling = false
   // your sector: the pieces you lay out, starting from the seed's layout (src/layout.js)
   const sectors = sectorsFor(size)
-  const start = seededLayout(seed, terrain, sectors[0])
+  const mySector = sectors[me - 1], theirSector = sectors[them - 1]
+  const start = seededLayout(seed, terrain, mySector)
   const own = pieces().map(p => {
     const c = fromMap(start[p.id]), k = KINDS[p.kind]
     const q = { ...p, ...nameOf(p), x: c.x, z: c.z }
@@ -82,13 +90,14 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   function place(q, x, z) { q.x = x; q.z = z; q.mesh.position = at(x, z, KINDS[q.kind].h / 2); q.pin.move(x, z) }
   // the enemy's, from the seed too. Hidden from the map until detected, but
   // there in the world: the shell camera, flying over them, shows them
-  const theirs = seededLayout(seed, terrain, sectors[1])
+  // (in a match the enemy's layout is theirs to choose and the room's to keep: nothing of it here)
+  const theirs = net ? null : seededLayout(seed, terrain, theirSector)
   const MAP = 0x0fffffff, HIDDEN = 0x10000000, MAP_ONLY = 0x20000000 // camera layers: both cameras', what only the shell camera sees, what only the map shows
   const reveal = new URLSearchParams(location.search).has('reveal') // ?reveal: show the enemy layout on the map too
-  const theirMeshes = Object.fromEntries(pieces().map(p => {
+  const theirMeshes = net ? {} : Object.fromEntries(pieces().map(p => {
     const c = fromMap(theirs[p.id]), k = KINDS[p.kind], b = box(c.x, c.z, k.w, k.d, k.h, enemyMat)
     b.layerMask = HIDDEN; b.isPickable = false
-    return [`2:${p.id}`, b]
+    return [`${them}:${p.id}`, b]
   }))
   // the sector borders and the segments' edges, draped over the ground
   const drape = (pts, hex) => { CreateLines('border', { points: pts }, scene).color = Color3.FromHexString(hex) }
@@ -114,7 +123,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   pin(0, 0.45 * s, '<span class="tag sector">NO MAN’S LAND</span>')
   pin(s / 3, 0.45 * s, '<span class="tag k sector">ENEMY SECTOR · HIDDEN</span>')
   // the front across no man's land (src/frontview.js): shown once the match starts
-  const frontView = makeFrontView({ scene, camera, size, at, pin })
+  const frontView = makeFrontView({ scene, camera, size, at, pin, me })
   for (const l of Object.values(frontView.labels)) l.off = true
   const showFront = f => { frontView.update(f); for (const l of Object.values(frontView.labels)) l.off = false }
   // smoke from recent craters, fire from destroyed fuel depots (src/smoke.js)
@@ -175,11 +184,11 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     picked = own.find(q => q.id === b.dataset.id); drawPieces(); say('')
     camera.flyTo({ x: picked.x, z: picked.z, radius: Math.max(camera.radius * 0.8, 0.25 * s) })
   }
-  $('#startBtn').onclick = () => { begin(); drawPieces() }
+  $('#startBtn').onclick = () => { if (net) return duel.start(); begin(); drawPieces() }
   function setupTap(c) {
     const near = own.find(q => q !== picked && Math.hypot(q.x - c.x, q.z - c.z) < 100)
     if (near) { picked = near; drawPieces(); say(''); return } // a tap on another piece picks it
-    const why = whyNot(terrain, sectors[0], picked, c.x + half, c.z + half, mapped())
+    const why = whyNot(terrain, mySector, picked, c.x + half, c.z + half, mapped())
     if (why) return say(`${picked.name}: ${why}.`, true)
     place(picked, c.x, c.z)
     say(`${picked.name} moved. Pick another, or START.`)
@@ -253,6 +262,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   function setMove(p) { order.move = { x: Math.round(p.x), z: Math.round(p.z) }; order.mode = 'shoot-and-move'; arm = null; pill(''); changed() }
   /** The order changed, or what you know: the marks on the map, the chips and the open dossier follow. */
   function changed() {
+    duel?.changed() // in a match: the room hears your order (or layout) as it stands
     if (match && !order.override && battery().alive) overrideFrom() // the override's fields show where the crew would start from
     drawOrderMarks(); drawChips(); drawDossier()
   }
@@ -295,7 +305,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   chipsEl.innerHTML = ADVISORS.map(a => `<button class="chip" data-id="${a.id}" aria-pressed="false"><img alt="" width="54" height="54"><span class="tag">${a.tag}</span><b class="count" hidden></b></button>`).join('')
     + '<button id="mapBtn" hidden>MAP</button>'
   function drawChips() {
-    const counts = match ? unread(myView.events, 1, read) : {}
+    const counts = match ? unread(myView.events, me, read) : {}
     for (const a of ADVISORS) {
       const el = chipsEl.querySelector(`[data-id=${a.id}]`), u = counts[a.id] || { count: 0 }
       el.setAttribute('aria-pressed', String(open === a.id))
@@ -310,7 +320,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   }
   function openDossier(id) {
     open = id
-    if (id && match) read[id] = unread(myView.events, 1, read)[id].last // opening marks its events read
+    if (id && match) read[id] = unread(myView.events, me, read)[id].last // opening marks its events read
     document.body.classList.toggle('dossier', !!id)
     $('#dossier').hidden = !id
     if (id) { play('ui-open', { bus: 'ui' }); arm = null }
@@ -321,7 +331,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   function drawDossier() {
     if (!open) return
     if (document.activeElement?.matches?.('#dossier input.exact')) return // not while a value is being typed
-    if (open && match) read[open] = Math.max(read[open] ?? -1, unread(myView.events, 1, read)[open].last) // what you can see is read
+    if (open && match) read[open] = Math.max(read[open] ?? -1, unread(myView.events, me, read)[open].last) // what you can see is read
     const a = ADVISORS.find(x => x.id === open)
     $('#dosTitle').textContent = a.title; $('#dosWho').textContent = castName(a.role)
     $('#dosBody').innerHTML = dossiers.render(open)
@@ -415,7 +425,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   function nextPhase() {
     if (phase === 'setup') return $('#startBtn').click()
     if (phase === 'aim') return setPhase('locked')
-    if (phase === 'locked') return setPhase('resolve')
+    if (phase === 'locked') return net ? null : setPhase('resolve') // in a match: the room resolves when both are ready
     if (phase === 'resolve') return flights.length ? finish(true) : toReport()
     if (phase === 'report') return nextRound()
   }
@@ -494,15 +504,15 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
 
   // ---------- the round ----------
   const shots = [] // your shots on the map: { lines: [edge, core], pin, flying }
-  let phase = 'setup', turn = 1, secs = TURN_SECONDS, flights = [], holding = 0, reportLeft = 0
+  let phase = 'setup', turn = 1, secs = TURN_SECONDS, flights = [], holding = 0, reportLeft = 0, setupLeft = null
   const PHASE = { setup: 'SETUP', aim: 'ORDERS', locked: 'RESOLVE', resolve: 'RESOLVE', report: 'REPORT', over: 'OVER' }
   const pill = (t, ms = 0) => { $('#pill').textContent = t; $('#pill').hidden = !t; clearTimeout(pill.t); if (t && ms) pill.t = setTimeout(() => pill(''), ms) }
   const clock = n => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`
   /** The top band: the phase and, when it has one, its countdown. */
   function drawClock() {
     $('#phase').textContent = PHASE[phase]
-    const counting = phase === 'aim' || (phase === 'report' && !myView.outcome)
-    $('#clock').textContent = !counting ? '' : paused ? '❚❚' : clock(phase === 'aim' ? secs : reportLeft)
+    const counting = phase === 'aim' || (phase === 'report' && !myView.outcome) || (net && phase === 'setup' && setupLeft !== null)
+    $('#clock').textContent = !counting ? '' : paused ? '❚❚' : clock(phase === 'aim' ? secs : phase === 'setup' ? setupLeft : reportLeft)
     const box = $('#phaseBox')
     box.dataset.phase = phase; box.classList.toggle('paused', paused && counting)
     box.classList.toggle('urgent', phase === 'aim' && !paused && secs <= 5)
@@ -519,7 +529,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     if (p === 'setup') { pill(''); drawPieces(); changed() }
     if (p === 'aim') {
       secs = TURN_SECONDS; pill(''); shellCamera(false)
-      myView = viewFor(match, 1, secs * 1000) // the screen is your side's controller: it reads your view…
+      myView = net ? duel.view : viewFor(match, me, secs * 1000) // the screen is your side's controller: it reads your view…
       showFront(myView.front)
       smoke.round(turn, myView.wind)
       ambience.front(myView.front.segments); ambience.wind(myView.wind)
@@ -535,11 +545,13 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       bark(secs === 0 ? lines('aim.timeout') : c ? lines('aim.fire', { target: c.name.toLowerCase() }) : lines('aim.hold'))
       locked = { order: orderNow(), fired: { name: c?.name || '', prio: order.prio } }
       arm = null; pill('')
-      askEnemy()
+      if (net) duel.ready(locked.order) // in a match: to the room, which moves on when both are ready
+      else askEnemy()
     }
     if (p === 'resolve') { pill(''); launch() }
     if (p === 'report') {
       pill(''); shellCamera(false); reportLeft = REPORT_SECONDS
+      if (net) { duel.played(); myView = duel.view } // the match may have ended while the shells flew
       if (myView.outcome) showEnd()
     }
     if (p !== 'resolve') shots.forEach(x => { x.flying = false }) // the shell has landed: it is the last shot now
@@ -557,14 +569,15 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   }
   /** SURRENDER, in Help: the match ends at once, lost. */
   function giveUp() {
+    if (net) return net.send({ type: 'surrender' }) // in a match: the room ends it, and says so
     if (!match || match.outcome) return
-    surrender(match, 1)
-    myView = viewFor(match, 1)
+    surrender(match, me)
+    myView = viewFor(match, me)
     openDossier(null); shellCamera(false); hush()
     bark(lines('end.lost', { reason: myView.outcome.reason }))
     changed(); showEnd()
   }
-  const restart = seedText => { const q = new URLSearchParams(location.search); q.set('seed', seedText); keepChoice(); location.search = q.toString() }
+  const restart = seedText => { const q = new URLSearchParams(location.search); q.set('seed', seedText); q.delete('room'); if (!net) keepChoice(); location.search = q.toString() }
   // the enemy's order for the round: the AI's answer, at least a moment after yours (or, if it never answers, its last order again)
   let enemyOrder = null
   function askEnemy() {
@@ -583,11 +596,13 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   $('#againBtn').onclick = () => restart(new URLSearchParams(location.search).get('seed'))
   $('#newBtn').onclick = () => restart(String(Math.floor(Math.random() * 1e6)))
   function nextRound() {
+    if (net) return duel.ready() // in a match: ready, and the room starts the next round when both are
     if (myView.outcome) return showEnd() // the match is over: no next round
     turn++; $('#turnN').textContent = turn; setPhase('aim')
   }
   // the clock: the orders' countdown, then the report's; PAUSE stops both
   setInterval(() => {
+    if (net) return duel.tick() // in a match the room keeps the clocks
     if (paused) return
     if (phase === 'report' && !myView.outcome) { reportLeft = Math.max(0, reportLeft - 1); if (!reportLeft) return nextRound() }
     if (phase === 'aim') {
@@ -652,11 +667,14 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     // …and turns the panel into its order; the stand-in answers from its own view
     fired = locked.fired // the order as it was when it went in: taps since are for the next round
     before = myView.front
-    const orders = { 1: locked.order }
-    if (ai && enemyOrder) orders[2] = enemyOrder
-    result = resolveRound(match, terrain, orders)
+    if (net) result = duel.result() // in a match: the round the room resolved, as this side may see it
+    else {
+      const orders = { [me]: locked.order }
+      if (ai && enemyOrder) orders[them] = enemyOrder
+      result = resolveRound(match, terrain, orders)
+    }
     landed = false
-    const mineShot = result.shots.find(x => x.side === 1), theirShot = result.shots.find(x => x.side !== 1)
+    const mineShot = result.shots.find(x => x.side === me), theirShot = result.shots.find(x => x.side !== me)
     flights = []
     if (mineShot) {
       const shell = CreateSphere('shell', { diameter: 40 }, scene); shell.material = shellMat
@@ -665,7 +683,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       showShots()
       flights.push({ pts: path, playback: mineShot.playback, shell, t: 0, wait: 0, cam: shellCam, mine: true, scale: mineShot.playback / Math.max(1, mineShot.seconds) })
     }
-    if (theirShot && theirShot.track.length > 2) { // the enemy's, landing as yours does
+    if (theirShot && theirShot.track.length > 1) { // the enemy's, landing as yours does
       const all = pts(theirShot.track), tail = all.slice(Math.floor(all.length * (1 - INCOMING)))
       const shell = CreateSphere('incoming', { diameter: 40 }, scene); shell.material = enemyShellMat
       shell.setEnabled(false)
@@ -727,27 +745,28 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     landed = true
     for (const range of result.dug) ground.update(range) // every crater of the round appears as the shells land
     const prior = myView.me
-    myView = viewFor(match, 1) // what you know now
+    myView = net ? duel.view : viewFor(match, me) // what you know now
+    if (net) duel.dig()
     told = toldOf(prior)
     // this round's craters smoke, and any fuel depot destroyed burns
-    for (const sh of result.shots) if (sh.side === 1 && sh.impact) { const c = fromMap(sh.impact); smoke.crater(c.x, c.z) }
+    for (const sh of result.shots) if (sh.side === me && sh.impact) { const c = fromMap(sh.impact); smoke.crater(c.x, c.z) }
     for (const x of myView.incoming.filter(i => i.round === result.round)) { const c = fromMap(x.impact); smoke.crater(c.x, c.z) }
-    for (const d of myView.me.depots.filter(d => !d.alive)) { const q = own.find(o => o.id === d.id); smoke.burn(`1:${d.id}`, q.x, q.z); ambience.fire(`1:${d.id}`, q.x, q.z) }
-    for (const d of myView.detected.filter(d => d.kind === 'depot' && !d.alive)) { const c = fromMap(d); smoke.burn(`2:${d.id}`, c.x, c.z); ambience.fire(`2:${d.id}`, c.x, c.z) }
+    for (const d of myView.me.depots.filter(d => !d.alive)) { const q = own.find(o => o.id === d.id); smoke.burn(`${me}:${d.id}`, q.x, q.z); ambience.fire(`${me}:${d.id}`, q.x, q.z) }
+    for (const d of myView.detected.filter(d => d.kind === 'depot' && !d.alive)) { const c = fromMap(d); smoke.burn(`${them}:${d.id}`, c.x, c.z); ambience.fire(`${them}:${d.id}`, c.x, c.z) }
     ambience.front(myView.front.segments)
     showFront(myView.front)
-    const shot = result.shots.find(x => x.side === 1)
+    const shot = result.shots.find(x => x.side === me)
     if (shot) {
       clearAlong(shot.track, shot.impact)
       if (shot.impact) { // its number on the map, with the settings that fired it
         const record = myView.myShots.find(x => x.n === shot.n), c = fromMap(shot.impact)
-        const enemyHits = record.hits.filter(h => h.side !== 1)
+        const enemyHits = record.hits.filter(h => h.side !== me)
         shots[shots.length - 1].pin = pinsShot[pinsShot.length] = pin(c.x, c.z, `<span><i>${shot.n}</i></span><em>${settings(shot.aim)}</em>`, `pin hitmark recent${enemyHits.length ? ' hit' : ''}`)
         pinsShot.slice(0, -RECENT).forEach(p => p.el.classList.remove('recent'))
       }
     }
     // the round ends: the battery stands at its new place
-    const mv = result.moves[1]
+    const mv = result.moves[me]
     if (mv) {
       const c = fromMap(mv.to)
       place(gun, c.x, c.z)
@@ -758,17 +777,17 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     drawSeen(); drawOwn(); changed()
     bark(told.slice(0, BARK_QUEUE))
     // auto-pause on big events: something of yours lost, or a segment of yours pushed back or collapsing
-    const big = myView.events.filter(e => e.round === result.round && e.touched?.side === 1 && ['lost', 'collapsing', 'collapsed'].includes(e.type))
-    if (big.length && autopause && !myView.outcome && !paused) { setPaused(true); pill('AUTO-PAUSED · ▸ TO GO ON', 3000) }
+    const big = myView.events.filter(e => e.round === result.round && e.touched?.side === me && ['lost', 'collapsing', 'collapsed'].includes(e.type))
+    if (big.length && autopause && !net && !myView.outcome && !paused) { setPaused(true); pill('AUTO-PAUSED · ▸ TO GO ON', 3000) }
   }
 
   // the round in the cast's words: the shot, what the fog showed, what was lost, the front, and the end
   function toldOf(was) {
     const out = [], say = (event, values) => out.push(...lines(event, values))
     if (myView.outcome) say(`end.${myView.outcome.result}`, { reason: myView.outcome.reason })
-    const shot = result.shots.find(x => x.side === 1)
+    const shot = result.shots.find(x => x.side === me)
     if (shot) {
-      const record = myView.myShots.find(x => x.n === shot.n), hits = record.hits.filter(h => h.side !== 1)
+      const record = myView.myShots.find(x => x.n === shot.n), hits = record.hits.filter(h => h.side !== me)
       const target = fired.name.toLowerCase()
       if (hits.length) say('report.hit', { target, what: hits.map(h => h.name.toLowerCase()).join(', ') })
       else if (shot.impact) {
@@ -791,7 +810,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     for (const b of barracksGone) say('report.barracksLost', { segment: b.segment, left: myView.me.barracks.filter(x => x.alive).length })
     const pushed = myView.front.segments.filter(g => g.state === 'collapsing')
     if (pushed.length && !barracksGone.length) say('report.pushed', { segments: pushed.map(g => `${g.segment} ${Math.round(g.pushed * 100)}%`).join(', ') })
-    for (const c of result.front.collapsed) say(c.side === 1 ? 'report.collapsed' : 'report.enemyCollapsed', { segment: c.segment })
+    for (const c of result.front.collapsed) say(c.side === me ? 'report.collapsed' : 'report.enemyCollapsed', { segment: c.segment })
     return out
   }
 
@@ -805,6 +824,158 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       tag.textContent = ok ? q.tag : `${q.tag} ✕`
     }
   }
+
+  // ---------- in a match between people: the room's phases, clocks and flights ----------
+  // The room (rooms/src/attrition.ts) runs the rules and sends this seat's view
+  // in every state: the screen follows its phase, shows its clocks, plays back
+  // the flights it sends, and sends your layout, order and "ready" back.
+  if (net) duel = (() => {
+    let g = null, before = null, sent = '', timer = 0, launched = 0, played = 0, lostAt = 0, said = ''
+    // the dev hook the smoke checks read, as solo's (no logs here: the room keeps them)
+    window.__attrition = { logs: () => null, state: () => ({ phase, turn, secs, paused, open, order: structuredClone(order), outcome: myView.outcome, room: g?.phase, pause: g?.pause.state, side: me, away: g?.away, roomNow: net.now() }) }
+    const send = m => net.send(m)
+    const layoutNow = () => Object.fromEntries(mapped().map(q => [q.id, { x: Math.round(q.x), z: Math.round(q.z) }]))
+    let dug = 0
+    function dig() { // the craters the room knows of, beyond those already in the ground
+      const all = g?.view?.map.craters || []
+      for (const c of all.slice(dug)) ground.update(crater(terrain, c.x, c.z, CRATER.radius, CRATER.depth))
+      dug = all.length
+    }
+    // what you say goes in a moment after you stop changing it, and again if it never arrived
+    function sendSoon() {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        const m = phase === 'setup' ? { type: 'layout', layout: layoutNow() } : match && phase === 'aim' && battery().alive ? { type: 'order', order: orderNow() } : null
+        if (!m) return
+        const j = JSON.stringify(m)
+        if (j !== sent && net.online) { send(m); sent = j }
+      }, 250)
+    }
+    function start() { // START in setup: your layout as it stands, and ready
+      send({ type: 'layout', layout: layoutNow() }); send({ type: 'ready' })
+      $('#startBtn').disabled = true; $('#startBtn').textContent = 'WAITING FOR THE ENEMY…'
+    }
+    function ready(o) {
+      if (o) { clearTimeout(timer); send({ type: 'order', order: o }); sent = '' }
+      send({ type: 'ready' })
+    }
+    // the round the room resolved, as this side may see it, in the shape the screen plays back
+    function result() {
+      const l = g.last
+      const shot = (f, s) => f && { ...f, side: s, order: { target: f.target } } // (solo's shots carry their order; the report reads its target)
+      return { round: l.round, wind: l.wind, shots: [shot(l.mine, me), shot(l.theirs, them)].filter(Boolean), dug: [],
+        moves: l.moved ? { [me]: l.moved } : {}, front: { collapsed: l.collapsed } }
+    }
+    const view = () => g.view && { ...g.view, outcome: g.outcome || g.view.outcome }
+    // the match begins (or, after a reload, is joined where it stands): your pieces where the room has them
+    function begin() {
+      match = { room: true } // the screen's "a match is on"; the match itself is the room's
+      const v = g.view.me, all = [...v.barracks, ...v.depots]
+      for (const q of own) {
+        const at2 = q.kind === 'battery' ? v.battery : all.find(d => d.id === q.id)
+        if (at2) { const c = fromMap(at2); place(q, c.x, c.z) }
+      }
+      dig()
+      launched = g.phase === 'resolve' ? g.last.round - 1 : g.last?.round ?? 0 // a round still playing is played; one past, not again
+      played = launched
+      turn = g.view.round; $('#turnN').textContent = turn
+      myView = view()
+      setPhase('aim'); tick()
+    }
+    function playback() { // the room resolved a round: play it as solo plays its own
+      launched = g.last.round
+      if (phase === 'aim') setPhase('locked')
+      setPhase('resolve')
+    }
+    function onState(s) {
+      before = g; g = s.game
+      if (!g) return
+      if (g.phase === 'waiting' || g.phase === 'setup') {
+        if (g.phase === 'setup') { $('#startBtn').disabled = g.ready.mine; if (!g.ready.mine) $('#startBtn').textContent = 'START ▸' }
+        return marks()
+      }
+      if (!match) begin()
+      if (g.phase === 'orders') {
+        if (phase === 'resolve' || phase === 'report' || g.view.round !== turn) {
+          if (phase === 'resolve' && flights.length) finish(true)
+          turn = g.view.round; $('#turnN').textContent = turn
+          setPhase('aim'); tick()
+        } else myView = view()
+      } else if ((g.phase === 'resolve' || g.phase === 'over' || g.phase === 'report') && g.last && g.last.round > launched) playback()
+      else if (g.phase === 'over' && phase !== 'over' && phase !== 'resolve') { // (a playback under way ends in the report, which shows the end)
+        myView = view(); openDossier(null); shellCamera(false); hush()
+        bark(lines(`end.${myView.outcome.result}`, { reason: myView.outcome.reason }))
+        changed(); showEnd()
+      }
+      marks()
+    }
+    // the band: who you play and whether they are ready; the room's pause; a link down, either side's
+    function marks() {
+      const pz = g.pause
+      if ((pz.state === 'on') !== paused) setPaused(pz.state === 'on')
+      $('#readyMark').hidden = !(g.ready.theirs && moving() && g.phase !== 'resolve')
+      $('#vs').innerHTML = `${myNation().emblem}${myNation().short.toUpperCase()} v ${theirNation().short.toUpperCase()}`
+      $('#skipBtn').dataset.mine = g.ready.mine ? 'ready' : ''
+      if (before?.pause.state === 'asked' && before.pause.mine && pz.state === 'none') notice('The enemy declined the pause.', 4000)
+      if (g.resumed && g.resumed.at !== before?.resumed?.at && !g.resumed.byMe) notice('The enemy resumed the match.', 4000)
+      panel()
+    }
+    let note = null, noteUntil = 0
+    function notice(text, ms) { note = text; noteUntil = Date.now() + ms; panel() }
+    const mmss = ms => clock(Math.max(0, Math.ceil(ms / 1000)))
+    // one panel under the band, for whatever needs saying or answering now
+    function panel() {
+      if (!g) return
+      const now = net.now(), pz = g.pause, el = $('#duel')
+      let text = '', buttons = ''
+      if (!net.online && lostAt && moving()) text = `Your link is down: reconnecting… Back within ${mmss(lostAt + g.settings.grace * 1000 - Date.now())}, or the match is lost.`
+      else if (g.away.theirs && moving()) text = `The enemy's link is down. They lose the match in ${mmss(g.away.theirs - now)} unless they come back.`
+      else if (pz.state === 'asked' && !pz.mine) { text = 'The enemy asks for a pause.'; buttons = '<button data-act="yes">PAUSE</button><button data-act="no">NO</button>' }
+      else if (pz.state === 'asked') { text = 'Pause asked: waiting for the enemy to agree.'; buttons = '<button data-act="withdraw">NEVER MIND</button>' }
+      else if (pz.state === 'on') {
+        const left = pz.until - now
+        text = left > 0 ? `PAUSED, the clocks stopped. Either side may resume in ${mmss(left)}.` : 'PAUSED, the clocks stopped. Either side may resume.'
+        buttons = `<button data-act="resume"${left > 0 ? ' disabled' : ''}>RESUME ▸</button>`
+      } else if (note && Date.now() < noteUntil) text = note
+      const key = text + buttons
+      if (key === said) return
+      said = key; el.hidden = !text
+      $('#duelText').textContent = text; $('#duelBtns').innerHTML = buttons
+    }
+    $('#duelBtns').onclick = e => {
+      const act = e.target.closest('[data-act]')?.dataset.act
+      if (act === 'yes' || act === 'no') send({ type: 'pause-answer', accept: act === 'yes' })
+      if (act === 'withdraw' || act === 'resume') send({ type: 'resume' })
+    }
+    const moving = () => g && ['setup', 'orders', 'resolve', 'report'].includes(g.phase)
+    // PAUSE: asks the enemy; again, withdraws the asking, or (once the minimum is past) resumes
+    hooks.pause = () => {
+      const pz = g?.pause
+      if (!pz || !moving()) return
+      if (pz.state === 'none') { send({ type: 'pause' }); notice('Pause asked.', 1500) }
+      else if (pz.state === 'asked') send(pz.mine ? { type: 'resume' } : { type: 'pause-answer', accept: true })
+      else if (net.now() >= pz.until) send({ type: 'resume' })
+    }
+    // every second: the room's clocks, as near as the room's time is known
+    function tick() {
+      panel()
+      if (!g || paused || !g.until) return drawClock()
+      const left = Math.max(0, Math.ceil((g.until - net.now()) / 1000))
+      if (phase === 'aim') {
+        if (left > 0 && left <= 5 && left !== secs) play('ui-tick', { bus: 'ui', rate: left <= 2 ? 1.25 : 1 })
+        secs = left
+      } else if (phase === 'report') reportLeft = left
+      else if (phase === 'setup') setupLeft = g.phase === 'setup' ? left : null // no clock while the other player is awaited
+      drawClock()
+      if (['aim', 'report', 'setup'].includes(phase)) flash()
+    }
+    return {
+      changed: sendSoon, start, ready, result, tick, onState, dig,
+      get view() { return view() },
+      played() { if (played < launched) { played = launched; send({ type: 'played' }) } },
+      link(on) { lostAt = on ? 0 : lostAt || Date.now(); if (on) { sent = ''; sendSoon() } panel() },
+    }
+  })()
 
   setPhase('setup')
   centre(1)
@@ -838,5 +1009,5 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     frontView.recolour()
     drawChips()
   }
-  return { tap, longPress, recolour, smoke, ambience, hooks, pause: setPaused, isOpen: () => !!open, open: openDossier }
+  return { tap, longPress, recolour, smoke, ambience, hooks, pause: setPaused, isOpen: () => !!open, open: openDossier, room: s => duel?.onState(s), link: on => duel?.link(on) }
 }

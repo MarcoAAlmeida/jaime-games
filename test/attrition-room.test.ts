@@ -84,7 +84,7 @@ function keepsSecrets(t: Table, viewer: Seat) {
   for (const p of t.view(viewer).last?.theirs?.track ?? []) expect(p[0]! >= sector.x0 && p[0]! <= sector.x1).toBe(false)
 }
 
-describe('a match between two people, in the room', () => {
+describe('a match between two people, in the room', { timeout: 30_000 }, () => { // each match makes its 10 km terrain
   it('sets up hidden and at once, the creator picking the nation; a bad layout gets the seed\'s', () => {
     const t = started()
     expect(t.game.phase).toBe('orders')

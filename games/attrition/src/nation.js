@@ -22,8 +22,11 @@ export const NATIONS = {
 const KEY = 'attrition.nation'
 const stored = () => { try { return localStorage.getItem(KEY) } catch { return null } }
 
-/** Your nation: the one picked on the splash, Qasr until one is. */
-export const myNation = () => NATIONS[stored()] || NATIONS.qasr
+let forced = null // in a match between people, the nation the room gave you (the creator's pick, or the other): not remembered
+/** Your nation: the match's, else the one picked on the splash, Qasr until one is. */
+export const myNation = () => NATIONS[forced] || NATIONS[stored()] || NATIONS.qasr
+/** For this page only: the nation a match between people gave you. */
+export function forceNation(id) { forced = NATIONS[id] ? id : null; paint() }
 export const theirNation = () => myNation().id === 'qasr' ? NATIONS.dunes : NATIONS.qasr
 export function setNation(id) { try { localStorage.setItem(KEY, id) } catch { /* private mode: for this page only */ } paint() }
 

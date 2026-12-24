@@ -463,7 +463,7 @@ Reworked on 2026-12-24 (Marco). Slices 0 to 4 bootstrapped the game from nothing
 | 3 · The front | Hex strips per segment, emplacements fighting by themselves, collapse, both ways to lose, the built-in AI in a Web Worker, the rules headless | 2026-12-22 |
 | 3b · Sound | Launch, whistle and burst at the speed of sound, gibberish voices over the radio, interface sounds (the front and land sounds are muted until the sound design is redone) | 2026-12-23 |
 | 3c · Advisors | Event and input logs; standing orders on a ranked target list; portrait chips and full-screen dossiers; rounds that flow on with PAUSE and NEXT PHASE | 2026-12-24 |
-| 4 · Two players | The match room resolves; a server clock; agreed pauses; forfeit on disconnect; logs in R2 and D1 (see "Two players, decided for slice 4") | in progress |
+| 4 · Two players | The match room resolves; a server clock; agreed pauses; forfeit on disconnect; logs in R2 and D1 (see "Two players, decided for slice 4") | 2026-12-24 |
 
 ### Next: four tracks
 

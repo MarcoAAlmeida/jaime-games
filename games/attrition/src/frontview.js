@@ -17,8 +17,9 @@ import { SEGMENTS, bandOf } from './layout.js'
 const RATE = 90 // ms between tracers
 const FLIGHT = 0.7 // s a tracer takes to cross
 
-export function makeFrontView({ scene, camera, size, at, pin }) {
-  const COLOUR = { 1: myNation().map, 2: theirNation().map } // yours, theirs: your nation's colour and the enemy's
+export function makeFrontView({ scene, camera, size, at, pin, me = 1 }) {
+  const them = 3 - me // side ids: yours (1, or 2 as a match's guest) and theirs
+  const COLOUR = { [me]: myNation().map, [them]: theirNation().map } // your nation's colour and the enemy's
   const half = size / 2
   const mat = (hex, k = 1) => {
     const m = new StandardMaterial('front', scene); m.disableLighting = true
@@ -124,7 +125,7 @@ export function makeFrontView({ scene, camera, size, at, pin }) {
     if (states !== drawnStates) { // a half that collapsed takes the colour of whoever took it
       drawnStates = states
       const st = Object.fromEntries(front.segments.map(g => [g.segment, g]))
-      drawStrip(c => c.half === 1 ? (st[c.segment].state === 'collapsed' ? 2 : 1) : (st[c.segment].theirState === 'collapsed' ? 1 : 2))
+      drawStrip(c => c.half === me ? (st[c.segment].state === 'collapsed' ? them : me) : (st[c.segment].theirState === 'collapsed' ? me : them))
     }
     drawEmplacements(front.emplacements)
     drawLabels(front.segments)
@@ -138,7 +139,7 @@ export function makeFrontView({ scene, camera, size, at, pin }) {
   }
   // your nation picked on the splash after the map was made: its colours
   function recolour() {
-    COLOUR[1] = myNation().map; COLOUR[2] = theirNation().map
+    COLOUR[me] = myNation().map; COLOUR[them] = theirNation().map
     for (const s of [1, 2]) for (let hp = 1; hp <= FRONT.hp; hp++) mats[s][hp].emissiveColor = Color3.FromHexString(COLOUR[s]).scale(0.45 + 0.55 * hp / FRONT.hp)
     drawnStates = '' // the strip is drawn again at the next update
   }

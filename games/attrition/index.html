@@ -52,6 +52,7 @@
     <button id="pauseBtn" class="ui" aria-label="Pause" aria-pressed="false"><svg class="ps" viewBox="0 0 12 14" width="12" height="14" aria-hidden="true"><rect x="1" width="3.5" height="14"/><rect x="7.5" width="3.5" height="14"/></svg><svg class="pl" viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M2 0 L13 7 L2 14 Z"/></svg></button>
     <button id="skipBtn" class="ui" aria-label="Next phase" title="Next phase"><svg viewBox="0 0 18 14" width="18" height="14" aria-hidden="true"><path d="M0 0 L8 7 L0 14 Z M8 0 L16 7 L8 14 Z"/><rect x="16" width="2" height="14"/></svg></button>
     <div id="paused" class="ui" hidden>PAUSED</div>
+    <div id="readyMark" class="ui" hidden>ENEMY READY</div>
     <button id="centreBtn" class="ui" aria-label="Centre the map"><svg viewBox="-20 -20 40 40" width="40" height="40" aria-hidden="true"><circle r="18" class="dial"/><circle r="6" class="mark"/><path d="M0 -14 V-9 M0 14 V9 M-14 0 H-9 M14 0 H9" class="mark"/></svg></button>
 
     <section id="setup" class="ui glass" data-augmented-ui="tr-clip border" aria-label="Lay out your sector" hidden>
@@ -91,6 +92,11 @@
           <span class="k">AGAINST THE AI:</span>
           <button data-level="easy">EASY</button><button data-level="normal">NORMAL</button><button data-level="hard">HARD</button>
         </div>
+        <div class="row" id="duelRow" hidden>
+          <span class="k">AGAINST A PERSON · ORDERS:</span>
+          <span id="duelClock" role="radiogroup" aria-label="Time for the orders"><button role="radio" data-orders="30" aria-checked="true">30 s</button><button role="radio" data-orders="45" aria-checked="false">45 s</button><button role="radio" data-orders="60" aria-checked="false">60 s</button></span>
+          <button id="inviteBtn">INVITE ▸</button>
+        </div>
         <p id="splashNote" class="k">Making the map…</p>
         <p id="fiction">Everything in Attrition is invented: its nations, people, symbols and events are fiction, not based on real ones, and any resemblance is coincidental.</p>
       </div>
@@ -101,6 +107,19 @@
       <div id="tourDots"></div>
       <div class="row" id="tourEnd" hidden><button id="tourAgain">AGAIN</button><button id="tourPlay">SANDBOX ▸</button></div>
     </section>
+    <!-- a match between people (src/net.js): the invitation while the other player is awaited, and what needs saying or answering -->
+    <section id="share" class="ui glass" data-augmented-ui="tl-clip br-clip border" aria-label="Invite the other player" hidden>
+      <div class="band"><span>MATCH · INVITE THE OTHER PLAYER</span></div>
+      <div class="cols">
+        <div id="qr" aria-hidden="true"></div>
+        <div>
+          <p id="shareNote" class="k">Send this link, or let them scan the code. The match starts when they open it.</p>
+          <input id="shareLink" readonly aria-label="The match's link">
+          <div class="row"><button id="copyBtn">COPY</button><button id="shareBtn" hidden>SHARE…</button><button id="leaveBtn">CANCEL</button></div>
+        </div>
+      </div>
+    </section>
+    <section id="duel" class="ui glass" data-augmented-ui="tl-clip br-clip border" aria-live="polite" hidden><p id="duelText"></p><div class="row" id="duelBtns"></div></section>
     <div id="pill" class="ui glass" data-augmented-ui="tl-clip br-clip border" hidden></div>
     <!-- the cast talking (src/dialog.js): a blocking panel, and a short line beside the map -->
     <div id="talkShade" hidden></div>
