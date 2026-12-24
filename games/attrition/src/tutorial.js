@@ -21,7 +21,7 @@ export function makeTutorial({ camera, scene, onDone }) {
     { event: 'compass', same: true, point: '#compass', click: '#compass' },
     { event: 'centre', same: true, point: '#centreBtn', click: '#centreBtn' },
   ]
-  const voice = speaker($('#tour .speaker'))
+  const voice = speaker($('#tour .speaker'), { radio: false }) // he's beside you, not on the radio
   const state = () => ({ x: camera.target.x, z: camera.target.z, radius: camera.radius, alpha: camera.alpha, tilt: camera.tilted() })
 
   let i = -1, from = null, passed = false, clicked = false
@@ -45,7 +45,7 @@ export function makeTutorial({ camera, scene, onDone }) {
   // the map is done: the drill instructor on the front, then AGAIN or SANDBOX
   async function finish() {
     panel.hidden = true
-    await talk([...lines('tutorial.end'), ...lines('tutorial.front')])
+    await talk([...lines('tutorial.end'), ...lines('tutorial.front')], { radio: false })
     if (!tour.active) return
     panel.hidden = false; $('#tourEnd').hidden = false
     voice.speak(said('end', ''))
@@ -75,7 +75,7 @@ export function makeTutorial({ camera, scene, onDone }) {
   tour.start = async () => {
     tour.active = true
     document.body.classList.add('touring')
-    await talk(lines('tutorial.start'))
+    await talk(lines('tutorial.start'), { radio: false })
     if (!tour.active) return
     panel.hidden = false
     show(0)

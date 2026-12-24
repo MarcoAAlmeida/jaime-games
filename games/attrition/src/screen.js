@@ -468,11 +468,12 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
         ...(worst ? lines('aim.pushed', { segment: worst.segment, pct: `${Math.round(worst.pushed * 100)}%` }) : [])])
     }
     if (p === 'locked') {
+      play('ui-confirm', { bus: 'ui' })
       bark(secs === 0 ? lines('aim.timeout') : order.target ? lines('aim.fire', { target: order.targetName.toLowerCase() }) : lines('aim.hold'))
       locked = { order: orderNow(), fired: { ...order } }; pill(ai ? 'ORDER IN · THE ENEMY IS DECIDING' : 'ORDER IN'); openReport(false); drawOrderMarks(); askEnemy() }
     if (p === 'resolve') { pill(''); openReport(false); launch() }
     if (p === 'report') {
-      pill(''); shellCamera(false); openReport(true)
+      pill(''); shellCamera(false); openReport(true); play('ui-open', { bus: 'ui' })
       reportLeft = REPORT_SECONDS; $('#nextBtn').textContent = `NEXT ROUND ▸ ${reportLeft}`
       hush()
       // the intelligence officer presents the report (and whoever else has news); the countdown waits for them
@@ -529,6 +530,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     secs = Math.max(0, secs - 1)
     $('#clock').textContent = '0:' + String(secs).padStart(2, '0')
     paintFire()
+    if (secs > 0 && secs <= 5) play('ui-tick', { bus: 'ui', rate: secs <= 2 ? 1.25 : 1 }) // the fire button's last seconds
     if (!secs) setPhase('locked') // out of time: the order stands as it is
   }, 1000)
 
@@ -536,6 +538,9 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   // ---------- the shells heard: launch, the whistle coming down, the burst after its flash ----------
   // The listener is where the map camera looks, raised by part of its height, so zooming out puts
   // everything further off; sound travels at its real speed, scaled like the fast playback.
+  // the interface: every button clicks, an order going in confirms, the panel's last seconds tick
+  preload(['ui-click', 'ui-confirm', 'ui-tick', 'ui-open'])
+  addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('#fireBtn')) play('ui-click', { bus: 'ui' }) }, true)
   preload(['launch-1', 'launch-2', 'whistle-1', 'whistle-2', 'impact-1', 'impact-2', 'impact-3', 'impact-4', 'impact-far-1', 'impact-far-2'])
   const pick = (base, n) => `${base}-${1 + Math.floor(Math.random() * n)}`
   const listenerGap = p => Math.hypot(p.x - camera.target.x, p.z - camera.target.z, camera.radius * 0.35)
