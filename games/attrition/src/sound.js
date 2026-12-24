@@ -96,3 +96,14 @@ export function loop(name, b = 'ambience', level = 1) {
   })
   return handle
 }
+
+/** How a sound at `metres` from the listener is heard: quieter, duller, and later at the speed of sound scaled to the playback (`scale`: playback seconds per real second). */
+export const SPEED_OF_SOUND = 343
+export function heard(metres, scale = 1, ground = metres) { // ground: the distance along the ground, which sets the delay
+  const d = Math.max(1, metres)
+  return {
+    gain: Math.min(1, Math.pow(700 / d, 0.75)),
+    lowpass: Math.max(450, Math.min(18000, 18000 * Math.pow(350 / d, 0.8))),
+    at: Math.max(0, ground) / SPEED_OF_SOUND * scale,
+  }
+}

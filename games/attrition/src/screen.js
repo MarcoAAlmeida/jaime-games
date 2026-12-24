@@ -34,6 +34,7 @@ import { choice, keepChoice } from './choice.js'
 import { myNation, theirNation } from './nation.js'
 import { lines, talk, bark, talking, hush } from './dialog.js'
 import { makeSmoke } from './smoke.js'
+import { play, heard, preload } from './sound.js'
 
 const TURN_SECONDS = 30
 const RECENT = 3 // the last few impacts show their settings on the map
@@ -528,6 +529,27 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   }, 1000)
 
   const shellMat = mat('#ffffff'), enemyShellMat = mat('#ff5a4f')
+  // ---------- the shells heard: launch, the whistle coming down, the burst after its flash ----------
+  // The listener is where the map camera looks, raised by part of its height, so zooming out puts
+  // everything further off; sound travels at its real speed, scaled like the fast playback.
+  preload(['launch-1', 'launch-2', 'whistle-1', 'whistle-2', 'impact-1', 'impact-2', 'impact-3', 'impact-4', 'impact-far-1', 'impact-far-2'])
+  const pick = (base, n) => `${base}-${1 + Math.floor(Math.random() * n)}`
+  const listenerGap = p => Math.hypot(p.x - camera.target.x, p.z - camera.target.z, camera.radius * 0.35)
+  function sound(name, p, scale, { gain = 1, ...o } = {}) {
+    const h = heard(listenerGap(p), scale, Math.hypot(p.x - camera.target.x, p.z - camera.target.z)) // height dulls it; the ground distance delays it
+    play(name, { gain: gain * h.gain, lowpass: h.lowpass, at: h.at, ...o })
+    return h
+  }
+  function launchSound(f) { sound(pick('launch', 2), f.pts[0], f.scale, { gain: f.mine ? 1 : 0.8 }) }
+  function whistleSound(f) { // heard where it will come down, loudest when that is near you
+    const name = pick('whistle', 2), lead = name === 'whistle-1' ? 1.68 : 2.14
+    sound(name, f.pts[f.pts.length - 1], 0, { gain: 0.8, rate: Math.min(1.6, Math.max(0.8, lead / Math.max(0.6, f.left))) })
+  }
+  function impactSound(f) {
+    const p = f.pts[f.pts.length - 1], d = listenerGap(p)
+    sound(pick('impact', 4), p, f.scale)
+    if (d > 1800) sound(pick('impact-far', 2), p, f.scale, { gain: 0.9 }) // far off, the roll across the plain
+  }
   const pts = track => track.map(([x, y, z]) => new Vector3(x - half, y, z - half))
   // your shots' tracks: wide lines, a dark edge round a bright core so they stand off the sand.
   // The last shot is white and always shown; past ones are orange, shown only with PAST SHOTS
@@ -570,14 +592,14 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
       const path = pts(mineShot.track)
       shots.push({ lines: trackLines(path), pin: null, flying: true })
       showShots()
-      flights.push({ pts: path, playback: mineShot.playback, shell, t: 0, wait: 0, cam: shellCam })
+      flights.push({ pts: path, playback: mineShot.playback, shell, t: 0, wait: 0, cam: shellCam, mine: true, scale: mineShot.playback / Math.max(1, mineShot.seconds) })
     }
     if (theirShot && theirShot.track.length > 2) { // the enemy's, landing as yours does
       const all = pts(theirShot.track), tail = all.slice(Math.floor(all.length * (1 - INCOMING)))
       const shell = CreateSphere('incoming', { diameter: 40 }, scene); shell.material = enemyShellMat
       shell.setEnabled(false)
       const playback = Math.max(1.5, theirShot.playback * INCOMING), mine = flights[0]
-      flights.push({ pts: tail, playback, shell, t: 0, wait: mine ? Math.max(0, mine.playback - playback) : 0, cam: mine ? enemyCam : shellCam })
+      flights.push({ pts: tail, playback, shell, t: 0, wait: mine ? Math.max(0, mine.playback - playback) : 0, cam: mine ? enemyCam : shellCam, mine: false, scale: playback / Math.max(1, theirShot.seconds * INCOMING) })
     }
     if (flights.length) {
       $('#camTitle').textContent = mineShot ? `SHELL CAM · SHOT ${mineShot.n}` : 'INCOMING · NO SHOT OF YOURS THIS ROUND'
@@ -594,7 +616,11 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
     for (const f of flights) {
       if (f.wait > 0) { f.wait -= dt; if (f.wait > 0) { follow(f, 0); continue } }
       f.shell.setEnabled(true)
+      if (!f.heard) { f.heard = 'launch'; if (INCOMING === 1 || f.mine) launchSound(f) }
       f.t = Math.min(1, f.t + dt / f.playback)
+      f.left = (1 - f.t) * f.playback
+      if (f.heard === 'launch' && f.left < 2) { f.heard = 'whistle'; whistleSound(f) }
+      if (f.heard !== 'burst' && f.t >= 1) { f.heard = 'burst'; impactSound(f) }
       follow(f, f.t)
     }
     if (flights.every(f => f.t >= 1)) finish()
@@ -613,7 +639,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed }) {
   }
   // every shell has landed (or the camera was dismissed): the craters, then the report
   function finish(now = false) {
-    for (const f of flights) f.shell.dispose()
+    for (const f of flights) { if (f.heard !== 'burst') { f.heard = 'burst'; impactSound(f) } f.shell.dispose() }
     flights = []
     land()
     clearTimeout(holding)
