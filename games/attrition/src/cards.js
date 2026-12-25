@@ -18,6 +18,14 @@ export const kmh = v => v / 3.6 // km/h to m/s
 export const BOARD = {
   tile: 256, // m across a hex's flats, east to west
   rock: { slope: 0.12, height: 0.82 }, // a hex is rock where the ground is steeper than this (rise over run), or higher than this share of the map's height range
+  // The ground is terraced: each hex is flat at one height (m), what the rules and the screen both use (src/terrain.js).
+  terrace: {
+    sand: 8, // m between sand levels
+    levels: [0.4, 0.65, 0.83, 0.94], // shares of the sand hexes below each step up (from the map's own heights, so the map keeps its shape): 5 levels
+    rock: [44, 76], // m: a rock hex's two cliff heights (the higher where the map rises highest)
+    bed: -6, // m: the dry riverbed, a step below the lowest sand
+    front: 1300, // m each side of the map's centre line where the ground is flat (level 0, sand), for the trenches
+  },
 }
 
 export const CARDS = {
@@ -67,7 +75,6 @@ export const CARDS = {
   shell: {
     name: 'Shell',
     blast: 40, // m: the blast reaches this far from where it lands
-    crater: 9, // m deep
   },
 }
 

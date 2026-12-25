@@ -10,7 +10,6 @@
 // as everywhere in the rules: x and z from 0 to the map's size.
 // No Babylon and no DOM.
 import { BOARD } from './cards.js'
-import { heightAt } from './terrain.js'
 
 const SQRT3 = Math.sqrt(3)
 
@@ -76,28 +75,13 @@ export function hexesWithin(g, x, z, radius) {
 
 export const GROUND = { sand: 's', rock: 'r' }
 /**
- * The ground's type in every hex, from the terrain as it is made (before any
- * crater): rock where it is steep or high, sand elsewhere. A string, one
- * letter per hex ('s' or 'r'), so a match can keep it and a view carry it.
+ * The ground's type in every hex: rock where it is steep or high, sand
+ * elsewhere (src/terrain.js terraces it). A string, one letter per hex ('s'
+ * or 'r'), so a match can keep it and a view carry it.
  */
 export function groundOf(terrain) {
-  const g = gridFor(terrain.size), h = terrain.height
-  let lo = Infinity, hi = -Infinity
-  for (const v of h) { if (v < lo) lo = v; if (v > hi) hi = v }
-  const high = lo + BOARD.rock.height * (hi - lo), probe = g.r * 0.6
-  let out = ''
-  for (let i = 0; i < g.count; i++) {
-    const c = centreOf(g, i), x = Math.min(terrain.size, c.x), z = Math.min(terrain.size, c.z), h0 = heightAt(terrain, x, z)
-    let steep = 0
-    for (let k = 0; k < 6; k++) {
-      const a = k * Math.PI / 3, px = Math.min(terrain.size, Math.max(0, x + probe * Math.cos(a))), pz = Math.min(terrain.size, Math.max(0, z + probe * Math.sin(a)))
-      steep = Math.max(steep, Math.abs(heightAt(terrain, px, pz) - h0) / probe)
-    }
-    out += steep > BOARD.rock.slope || h0 > high ? GROUND.rock : GROUND.sand
-  }
-  return out
+  return terrain.ground
 }
-
 /** The ground's type ('sand' or 'rock') under a point, from a match's board. */
 export function groundAt(board, x, z) {
   return board.ground[hexAt(gridFor(board.size), x, z)] === GROUND.rock ? 'rock' : 'sand'

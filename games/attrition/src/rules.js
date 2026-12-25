@@ -10,8 +10,9 @@
 // card's value included (src/cards.js). 1: slices 3 to 4; 2: slice 5 (drones,
 // range, driving, unit cards, the hex board); 3: barracks near the front, the
 // drone's square loop, the primary skipping targets out of reach; 4: a
-// stalemate after ROUND.max rounds, barracks within 2.4 km of the front.
-export const RULES_VERSION = 4
+// stalemate after ROUND.max rounds, barracks within 2.4 km of the front; 5:
+// the terraced hex ground, craters as marks, buildings on level ground.
+export const RULES_VERSION = 5
 
 export {
   CONTRACT, CRATER, FIRE, RANK, SEEN, DRONE_ORDERS,
@@ -19,6 +20,6 @@ export {
 } from './controller.js'
 export { CARDS, ROUND, BOARD, antiDroneChance, reachOnFlat, roundSeconds } from './cards.js'
 export { gridFor, hexAt, centreOf, neighbours, hexDistance, hexesWithin, groundOf, groundAt } from './hex.js'
-export { makeTerrain, crater, heightAt, seedFrom, random } from './terrain.js'
+export { makeTerrain, heightAt, seedFrom, random, TILE } from './terrain.js'
 export { sectorsFor, seededLayout, pieces, whyNot, segmentOf, bandOf, nameOf, KINDS, SEGMENTS } from './layout.js'
 export { windFor, playbackFor } from './ballistics.js'

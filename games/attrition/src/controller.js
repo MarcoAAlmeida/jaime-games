@@ -92,7 +92,7 @@
 // logsOf(match) gives both logs.
 import { windFor, shell, playbackFor, reaches } from './ballistics.js'
 import { simulate } from './sim.js'
-import { crater, random, makeTerrain } from './terrain.js'
+import { random, makeTerrain } from './terrain.js'
 import { crewAim } from './crew.js'
 import { pieces, nameOf, KINDS, segmentOf, bandOf, whyNot, SEGMENTS } from './layout.js'
 import { makeFront, frontView, emplacementsStruck, frontFire, applyFire, frontRound, frontLost, stateOf, pushedOf } from './front.js'
@@ -100,7 +100,7 @@ import { CARDS, ROUND, roundSeconds, kmh, antiDroneChance, reachOnFlat } from '.
 import { gridFor, hexesWithin, groundOf, groundAt } from './hex.js'
 
 export const CONTRACT = 5 // the view and order's version (3: the front; 4: events, fire and priorities; 5: drones, range, driving)
-export const CRATER = { radius: CARDS.shell.blast, depth: CARDS.shell.crater } // metres: the blast reaches this far, and the crater it leaves
+export const CRATER = { radius: CARDS.shell.blast } // metres: the blast reaches this far (the crater is a mark on the ground, not a hole: the ground never changes)
 const SENSE_EVERY = 5 // s of game time between the points a drone's sensor is checked at
 const SHOWN_EVERY = 5 // s between the points of a drone's or a battery's path kept for playback
 
@@ -323,10 +323,10 @@ const inSector = (p, sec) => p.x >= sec.x0 && p.x <= sec.x1
  * time runs in one simulation: every shell, drone and driving battery over
  * the same ground. Then the barracks shoot at the drones that came near, the
  * drones' sensors uncover what they flew over until they fell, the shells'
- * damage is judged where everything stood when each landed, the craters are
- * dug, and the front fights. The order the sides are listed in doesn't matter.
+ * damage is judged where everything stood when each landed (a crater is a
+ * mark: the ground never changes), and the front fights. The order the sides are listed in doesn't matter.
  * Returns { round, wind, seconds, shots: [{ side, n, order, aim, crew, track, impact, seconds, playback, hits, seen }],
- *           dug: [sample ranges], moves: { [side id]: { from, to, moved, arrived, track } },
+ *           moves: { [side id]: { from, to, moved, arrived, track } },
  *           drones: { [side id]: { n, track, lost, hits, state } },
  *           front: { shots, placed, collapsed: [{ side, segment }] }, outcome }.
  */
@@ -523,7 +523,6 @@ export function resolveRound(match, terrain, orders) {
     }
   }
   applyFire(match, front.shots)
-  const dug = []
   for (const f of shots) {
     const s = sideOf(match, f.side), impact = f.impact && { x: f.impact.x, z: f.impact.z }
     s.shots.push({
@@ -534,7 +533,6 @@ export function resolveRound(match, terrain, orders) {
     if (!impact) continue
     match.craters.push(impact)
     for (const o of match.sides) if (o !== s) o.incoming.push({ round, impact, lost: f.hits.filter(h => h.side === o.id).map(h => h.name) })
-    dug.push(crater(terrain, impact.x, impact.z, CRATER.radius, CRATER.depth))
   }
 
   // the round ends: batteries where they drove to, drones where they flew
@@ -595,7 +593,7 @@ export function resolveRound(match, terrain, orders) {
     }
   }
   match.round++
-  return { round, wind, seconds: T, shots, dug, moves, drones: flown, front, outcome: match.outcome }
+  return { round, wind, seconds: T, shots, moves, drones: flown, front, outcome: match.outcome }
 }
 
 /** Where a fallen base comes back: a free spot in another of the side's segments, from the match's dice. */

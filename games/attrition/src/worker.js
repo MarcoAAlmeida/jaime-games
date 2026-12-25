@@ -6,5 +6,5 @@ self.onmessage = ({ data: { seed, size, cell } }) => {
   const started = performance.now()
   const t = makeTerrain(seed, size, cell)
   t.ms = Math.round(performance.now() - started)
-  self.postMessage(t, [t.height.buffer, t.marks.buffer])
+  self.postMessage(t, [t.height.buffer, t.marks.buffer, t.level.buffer, t.tile.buffer])
 }

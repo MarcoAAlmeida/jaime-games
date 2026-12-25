@@ -7,7 +7,7 @@
 // they are. The room's Workers Build runs only when something under rooms/
 // changes, so a commit that changes the rules alone leaves the room on the old
 // ones (and a match between the new page and the old room can't start): with
-// RULES_VERSION, bump this line too. Built on rules 4.
+// RULES_VERSION, bump this line too. Built on rules 5.
 // Seat 0 plays side 1 (the west sector), seat 1 side 2 (the east).
 //
 //   waiting → setup → orders → resolve → report → orders … → over
@@ -24,7 +24,7 @@
 // one side and accepted by the other, freezes the phase's clock; it lasts at least pauseMin, then
 // either side may resume. A seat with no connection for `grace` forfeits ("left").
 import {
-  CRATER, RULES_VERSION, crater, makeMatch, makeTerrain, pieces, resolveRound, sectorsFor, seededLayout, surrender, toOrder, viewFor, whyNot, logsOf, outcomeFor, playedFor
+  RULES_VERSION, makeMatch, makeTerrain, pieces, resolveRound, sectorsFor, seededLayout, surrender, toOrder, viewFor, whyNot, logsOf, outcomeFor, playedFor
 } from '../../games/attrition/src/rules.js'
 
 export { RULES_VERSION }
@@ -113,18 +113,16 @@ export function newGame(id: string, seed = Math.floor(Math.random() * 2 ** 31)):
   }
 }
 
-// ---------- the terrain: rebuilt from the seed and the craters whenever the room wakes ----------
-const terrains = new Map<string, { t: any, craters: number }>()
+// ---------- the terrain: rebuilt from the seed whenever the room wakes (craters are marks: the ground never changes) ----------
+const terrains = new Map<string, { t: any }>()
 export function terrainOf(game: Game) {
   const key = `${game.id}:${game.seed}`
   let it = terrains.get(key)
   if (!it) {
     terrains.clear() // one match per room
-    it = { t: makeTerrain(game.seed, game.settings.size, CELL), craters: 0 }
+    it = { t: makeTerrain(game.seed, game.settings.size, CELL) }
     terrains.set(key, it)
   }
-  const craters: Point[] = game.match?.craters ?? []
-  for (; it.craters < craters.length; it.craters++) crater(it.t, craters[it.craters]!.x, craters[it.craters]!.z, CRATER.radius, CRATER.depth)
   return it
 }
 
@@ -200,7 +198,6 @@ function resolve(game: Game, now: number): Game {
   const orders: Record<number, unknown> = {}
   for (const s of [0, 1] as Seat[]) if (game.orders[s]) orders[sideOf(s)] = game.orders[s]
   const result: any = resolveRound(match, t, orders) // the rules are untyped JavaScript
-  terrainOf({ ...game, match }) // the round's craters are dug already: count them
   const last = ([0, 1] as Seat[]).map(seat => playedFor(match, result, sideOf(seat)) as Played) as [Played, Played]
   const g = enter({ ...game, match, last }, 'resolve', now)
   return match.outcome ? enter(g, 'over', now) : g

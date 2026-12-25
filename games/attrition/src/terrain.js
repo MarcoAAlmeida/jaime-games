@@ -4,7 +4,14 @@
 //
 // The ground is built from layers: broad hills, a few sharp ridges, dune
 // fields whose crests run across the wind, and one dry riverbed that
-// meanders from one edge of the map to the other. Craters change it later.
+// meanders from one edge of the map to the other. That smooth field is then
+// terraced on the hex board (src/hex.js): every hex is flat at one height,
+// sand in low steps, rock in two cliff levels, the riverbed a step down, the
+// front flat. Those terraces are the ground: the rules march shells against
+// them and the screen draws them, so a shell hits the tile it is seen to hit.
+// Craters are marks on it, not holes (see BOARD.terrace in src/cards.js).
+import { BOARD } from './cards.js'
+import { gridFor, centreOf, hexAt, GROUND } from './hex.js'
 
 /** A seed from the URL: digits are taken as they are, anything else is hashed. */
 export function seedFrom(text) {
@@ -69,9 +76,11 @@ function fbm(n, x, y, octaves) {
 
 /**
  * A new map. `size` is its width in metres, `cell` the distance between
- * height samples. Returns the heights (metres) and, two bytes per sample,
- * what the colours need: how much riverbed is there and how scorched it is
- * (0..255). Both go to the GPU as they are.
+ * samples of the smooth field the terraces come from. Returns the field
+ * (`height`, metres; `marks`, two bytes a sample: riverbed and a spare 0),
+ * and the board: `level`, each hex's height (metres), `tile`, what each hex
+ * is (TILE: sand, rock, riverbed, front), and `ground`, the rules' ground
+ * types, one letter a hex (src/hex.js).
  */
 export function makeTerrain(seed, size, cell) {
   const rand = random(seed)
@@ -79,7 +88,7 @@ export function makeTerrain(seed, size, cell) {
   const n = Math.round(size / cell) // cells per side
   const side = n + 1 // samples per side
   const height = new Float32Array(side * side)
-  const marks = new Uint8Array(side * side * 2) // [riverbed, scorch] per sample
+  const marks = new Uint8Array(side * side * 2) // [riverbed, spare] per sample
 
   const wind = rand() * Math.PI // dune crests run across this direction
   const cw = Math.cos(wind), sw = Math.sin(wind)
@@ -108,34 +117,78 @@ export function makeTerrain(seed, size, cell) {
       marks[(j * side + i) * 2] = Math.round(255 * smooth(30, 10, d))
     }
   }
-  return { seed, size, cell, n, side, height, marks }
+  const t = { seed, size, cell, n, side, height, marks }
+  return Object.assign(t, terrace(t))
 }
 
-/** Height at a point in map metres (0..size), between the samples. */
-export function heightAt(t, x, z) {
+/** What a hex is, for drawing and for the rules' ground types. */
+export const TILE = { sand: 0, rock: 1, bed: 2, front: 3 }
+
+/** The smooth field at a point in map metres (0..size), between the samples: what the terraces are made from. */
+export function fieldAt(t, x, z) {
   const fx = Math.min(Math.max(x / t.cell, 0), t.n - 1e-6), fz = Math.min(Math.max(z / t.cell, 0), t.n - 1e-6)
   const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j
   const h = t.height, s = t.side
   return lerp(lerp(h[j * s + i], h[j * s + i + 1], u), lerp(h[(j + 1) * s + i], h[(j + 1) * s + i + 1], u), v)
 }
+const bedAt = (t, x, z) => {
+  const i = Math.round(Math.min(Math.max(x / t.cell, 0), t.n)), j = Math.round(Math.min(Math.max(z / t.cell, 0), t.n))
+  return t.marks[(j * t.side + i) * 2] / 255
+}
 
 /**
- * Blows a crater at (x, z): a bowl `depth` deep and `radius` wide with a
- * low rim, and a scorch mark around it. Returns the range of samples it
- * changed, so only the chunks under it are rebuilt.
+ * The terraces, from the field: { level, tile, ground } per hex. Rock where
+ * the field is steep or high (as BOARD.rock says), at one of two cliff
+ * heights; the riverbed a step down; the front's band flat; sand elsewhere,
+ * in BOARD.terrace.levels steps by the field's own height.
  */
-export function crater(t, x, z, radius = 14, depth = 5) {
-  const reach = radius * 1.8
-  const i0 = Math.max(0, Math.floor((x - reach) / t.cell)), i1 = Math.min(t.n, Math.ceil((x + reach) / t.cell))
-  const j0 = Math.max(0, Math.floor((z - reach) / t.cell)), j1 = Math.min(t.n, Math.ceil((z + reach) / t.cell))
-  for (let j = j0; j <= j1; j++) {
-    for (let i = i0; i <= i1; i++) {
-      const k = j * t.side + i
-      const d = Math.hypot(i * t.cell - x, j * t.cell - z) / radius
-      if (d < 1) t.height[k] -= depth * (1 - d * d)
-      else if (d < 1.35) t.height[k] += depth * 0.22 * Math.sin((d - 1) / 0.35 * Math.PI) // the thrown-up rim
-      t.marks[k * 2 + 1] = Math.max(t.marks[k * 2 + 1], Math.round(255 * smooth(1.8, 0.6, d)))
+export function terrace(t) {
+  const g = gridFor(t.size), T = BOARD.terrace, clampX = v => Math.min(t.size, Math.max(0, v))
+  const level = new Float32Array(g.count), tile = new Uint8Array(g.count)
+  let lo = Infinity, hi = -Infinity
+  for (const v of t.height) { if (v < lo) lo = v; if (v > hi) hi = v }
+  const high = lo + BOARD.rock.height * (hi - lo), probe = g.r * 0.6
+  const raw = new Float32Array(g.count), rocks = [], sands = []
+  for (let i = 0; i < g.count; i++) {
+    const c = centreOf(g, i), x = clampX(c.x), z = clampX(c.z), h0 = fieldAt(t, x, z)
+    raw[i] = h0
+    let steep = 0, bed = bedAt(t, x, z)
+    for (let k = 0; k < 6; k++) {
+      const a = k * Math.PI / 3
+      steep = Math.max(steep, Math.abs(fieldAt(t, clampX(x + probe * Math.cos(a)), clampX(z + probe * Math.sin(a))) - h0) / probe)
     }
+    for (let u = -0.8; u <= 0.81 && bed <= 0.5; u += 0.2) for (let v = -0.8; v <= 0.81; v += 0.2) bed = Math.max(bed, bedAt(t, clampX(x + u * g.r), clampX(z + v * g.r))) // the channel is ~20 m wide: sample the hex every ~30 m
+    // the riverbed is narrower than a hex: a hex is bed if the channel crosses it (its banks are steep, so before rock)
+    if (Math.abs(c.x - t.size / 2) < T.front) tile[i] = TILE.front
+    else if (bed > 0.5 && h0 <= high) tile[i] = TILE.bed
+    else if (steep > BOARD.rock.slope || h0 > high) { tile[i] = TILE.rock; rocks.push(h0) }
+    else sands.push(h0)
   }
-  return { i0, i1, j0, j1 }
+  const cut = (list, q) => { const s = [...list].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : 0 }
+  const steps = T.levels.map(q => cut(sands, q)), rockMid = cut(rocks, 0.5)
+  let ground = ''
+  for (let i = 0; i < g.count; i++) {
+    const k = tile[i]
+    level[i] = k === TILE.rock ? (raw[i] > rockMid ? T.rock[1] : T.rock[0])
+      : k === TILE.bed ? T.bed
+        : k === TILE.front ? 0
+          : T.sand * steps.filter(s => raw[i] >= s).length
+    ground += k === TILE.rock ? GROUND.rock : GROUND.sand
+  }
+  return { level, tile, ground }
+}
+
+const grids = new Map()
+/** A hex's drawn tile: its centre and top, in map metres (what src/tiles.js draws, and the checks compare with heightAt). */
+export function tileTop(t, i) {
+  let g = grids.get(t.size)
+  if (!g) grids.set(t.size, g = gridFor(t.size))
+  const c = centreOf(g, i)
+  return { x: c.x, z: c.z, y: t.level[i], r: g.r, tile: t.tile ? t.tile[i] : TILE.sand }
+}
+/** The ground's height at a point in map metres (0..size): its hex's terrace. A point off the map takes the nearest hex's. */
+export function heightAt(t, x, z) {
+  let g = grids.get(t.size)
+  if (!g) grids.set(t.size, g = gridFor(t.size))
+  return t.level[hexAt(g, x, z)]
 }

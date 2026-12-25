@@ -13,7 +13,6 @@ import { CARDS } from './cards.js'
 export const SEGMENTS = ['north', 'centre', 'south']
 const SHORT = { battery: 'BATTERY', base: 'DRONES', barracks: 'B', depot: 'F' } // the tags on the map
 export const KINDS = Object.fromEntries(Object.entries(SHORT).map(([kind, short]) => [kind, { name: CARDS[kind].name, short, ...CARDS[kind].footprint }]))
-export const SLOPE_MAX = 0.3 // rise over run across a footprint: steeper can't be built on
 export const GAP = 80 // metres kept clear between two footprints
 
 /** The home sectors, x0..x1 across the map; `rear` is the edge furthest from the enemy. */
@@ -74,11 +73,10 @@ export function whyNot(t, sector, piece, x, z, placed = []) {
     const b = bandOf(t.size, piece.segment)
     if (z < b.z0 + hd || z > b.z1 - hd) return `outside the ${piece.segment} segment`
   }
+  // on terraces: the whole footprint stands on one level, within one hex or across neighbours of the same height
   const h0 = heightAt(t, x, z)
-  for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [-1, 0], [1, 0], [0, -1], [0, 1]]) {
-    const run = Math.hypot(dx * k.w / 2, dz * k.d / 2)
-    if (Math.abs(heightAt(t, x + dx * k.w / 2, z + dz * k.d / 2) - h0) / run > SLOPE_MAX) return 'too steep'
-  }
+  for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [-1, 0], [1, 0], [0, -1], [0, 1]])
+    if (heightAt(t, x + dx * k.w / 2, z + dz * k.d / 2) !== h0) return 'not on level ground'
   for (const o of placed) {
     if (o.id === piece.id) continue
     if (gapBetween({ kind: piece.kind, x, z }, o) < GAP) return `too close to the ${nameOf(o).name.toLowerCase()}`
