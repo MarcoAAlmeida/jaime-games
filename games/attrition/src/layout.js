@@ -1,5 +1,6 @@
-// What each side lays out before round 1, as in Battleship: its battery, and
-// a barracks and a fuel depot in each of the front's three segments. No
+// What each side lays out before round 1, as in Battleship: its battery, its
+// drone base, and a barracks and a fuel depot in each of the front's three
+// segments. Footprints come from the unit cards (src/cards.js). No
 // Babylon and no DOM: the screen, the checks and later the match room use
 // the same rules.
 //
@@ -7,13 +8,11 @@
 // map, side 2 the east third; no man's land lies between. The segments
 // split the map north to south in thirds (north is +z).
 import { heightAt, random } from './terrain.js'
+import { CARDS } from './cards.js'
 
 export const SEGMENTS = ['north', 'centre', 'south']
-export const KINDS = {
-  battery: { name: 'Battery', short: 'BATTERY', w: 60, d: 60, h: 22 },
-  barracks: { name: 'Barracks', short: 'B', w: 160, d: 100, h: 40 },
-  depot: { name: 'Fuel depot', short: 'F', w: 120, d: 80, h: 28 },
-}
+const SHORT = { battery: 'BATTERY', base: 'DRONES', barracks: 'B', depot: 'F' } // the tags on the map
+export const KINDS = Object.fromEntries(Object.entries(SHORT).map(([kind, short]) => [kind, { name: CARDS[kind].name, short, ...CARDS[kind].footprint }]))
 export const SLOPE_MAX = 0.3 // rise over run across a footprint: steeper can't be built on
 export const GAP = 80 // metres kept clear between two footprints
 
@@ -41,6 +40,7 @@ export function bandOf(size, segment) {
 export function pieces() {
   return [
     { id: 'battery', kind: 'battery' },
+    { id: 'base', kind: 'base' },
     ...SEGMENTS.flatMap(segment => [
       { id: `barracks-${segment}`, kind: 'barracks', segment },
       { id: `depot-${segment}`, kind: 'depot', segment },
@@ -93,7 +93,7 @@ export function whyNot(t, sector, piece, x, z, placed = []) {
 export function seededLayout(seed, t, sector) {
   const rnd = random((seed ^ Math.imul(sector.side, 0x27d4eb2d)) >>> 0)
   const width = sector.x1 - sector.x0, toward = sector.rear === sector.x0 ? 1 : -1
-  const depth = { battery: [0.45, 0.85], barracks: [0.1, 0.4], depot: [0.3, 0.65] } // fractions of the sector, from the rear
+  const depth = { battery: [0.45, 0.85], base: [0.15, 0.55], barracks: [0.1, 0.4], depot: [0.3, 0.65] } // fractions of the sector, from the rear
   const placed = []
   for (const p of pieces()) {
     const band = p.segment ? bandOf(t.size, p.segment) : { z0: t.size * 0.2, z1: t.size * 0.8 }

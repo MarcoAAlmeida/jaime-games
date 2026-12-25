@@ -2,9 +2,11 @@
 // time, and a shell flies the same way every time.
 import assert from 'node:assert/strict'
 import { makeTerrain, seedFrom, crater, heightAt } from '../src/terrain.js'
-import { fire, windFor, aimAt, solve, shell, LONGEST } from '../src/ballistics.js'
+import { fire, windFor, aimAt, solve, shell, reaches, LONGEST } from '../src/ballistics.js'
 import { simulate } from '../src/sim.js'
-import { makeMatch, viewFor, resolveRound, standIn, toOrder, moveFor, struck, logsOf, surrender, SEEN, MOVE, CRATER, FOG } from '../src/controller.js'
+import { makeMatch, viewFor, resolveRound, standIn, toOrder, struck, logsOf, surrender, playedFor, patternFor, SEEN, CRATER } from '../src/controller.js'
+import { CARDS, antiDroneChance, reachOnFlat, roundSeconds, kmh } from '../src/cards.js'
+import { gridFor, hexAt, centreOf, neighbours, hexDistance, hexesWithin, groundOf } from '../src/hex.js'
 import { sectorsFor, seededLayout, segmentOf, bandOf, KINDS } from '../src/layout.js'
 import { crewAim, outlook, CREW } from '../src/crew.js'
 import { random } from '../src/terrain.js'
@@ -50,10 +52,10 @@ const s1 = fire(flat(), gun, order, still)
 assert.ok(s1.impact && Math.abs(s1.impact.x - 7000) < 25 && Math.abs(s1.impact.z - 5000) < 1, `a 6 km shot lands 6 km away (${s1.impact && s1.impact.x.toFixed(1)})`)
 
 // a shot into a ridge stops at the ridge
-const low = { az: 90, el: 5, charge: 100 } // without the wall this lands about 3.5 km out, past it
-const clear = fire(flat(), gun, low, still)
+const low = { az: 90, el: 8, charge: 100 }, near = { x: 2000, z: 5000 } // without the wall this lands about 1.7 km out, past it
+const clear = fire(flat(), near, low, still)
 assert.ok(clear.impact.x > 3200, `without the ridge the low shot lands past it (${clear.impact.x.toFixed(0)})`)
-const s2 = fire(flat(10240, 8, true), gun, low, still)
+const s2 = fire(flat(10240, 8, true), near, low, still)
 assert.ok(s2.impact && s2.impact.x >= 2990 && s2.impact.x <= 3010 && s2.impact.y > 0, `a shot into a ridge stops at its face (x ${s2.impact && s2.impact.x.toFixed(1)}, y ${s2.impact && s2.impact.y.toFixed(1)})`)
 
 // wind moves the impact the way it blows: north wind pushes it north, east wind pushes it long
@@ -65,7 +67,11 @@ assert.ok(east.impact.x - s1.impact.x > 50 && Math.abs(east.impact.z - 5000) < 1
 const lob = fire(flat(), { x: 5120, z: 5120 }, { az: 0, el: 85, charge: 100 }, still)
 const far_ = fire(flat(), { x: 200, z: 200 }, { az: 45, el: 45, charge: 100 }, still)
 for (const f of [lob, far_]) assert.ok(f.playback <= LONGEST, `a ${f.seconds.toFixed(0)} s flight plays back in ${f.playback.toFixed(1)} s`)
-assert.ok(lob.seconds > 60, `a full-charge lob flies over a minute (${lob.seconds.toFixed(0)} s)`)
+assert.ok(lob.seconds > 45, `a full-charge lob flies over 45 s (${lob.seconds.toFixed(0)} s)`)
+// the range: from the battery card's muzzle velocity alone, about 6 km on flat ground
+const longest = fire(flat(), { x: 1000, z: 5000 }, { az: 90, el: 45, charge: 100 }, still), range = longest.impact.x - 1000
+assert.ok(range > 5900 && range < 6300 && Math.abs(range - reachOnFlat()) < 150, `the ${CARDS.battery.muzzle} m/s gun reaches about 6 km (${range.toFixed(0)} m)`)
+assert.ok(reaches(flat(), gun, { x: gun.x + 5800, z: gun.z }).ok && !reaches(flat(), gun, { x: gun.x + 6500, z: gun.z }).ok, 'and nothing past it is in reach')
 
 // bodies don't disturb each other: two shells in one world fly as each does alone
 {
@@ -77,7 +83,7 @@ assert.ok(lob.seconds > 60, `a full-charge lob flies over a minute (${lob.second
   assert.ok(both.events[0].t <= both.events[1].t, 'events come in the order they happened')
 }
 // the walked-in solution lands on the spot, wind and all
-const solved = solve(flat(), gun, { x: 6200, z: 3900 }, { speed: 9, dir: 300 })
+const solved = solve(flat(), gun, { x: 5400, z: 3900 }, { speed: 9, dir: 300 })
 assert.ok(solved.off < 3, `a solution walked in on the ground lands within 3 m (${solved.off.toFixed(2)} m)`)
 
 // the same seed and orders give the same impacts, craters and all
@@ -104,7 +110,7 @@ function headless(seedText = 'dunes', rounds = 4) {
   const views = [], results = []
   for (let r = 0; r < rounds; r++) {
     views.push(viewFor(m, 1, 30000))
-    const mine = { mode: r % 2 ? 'shoot-and-move' : 'shoot', target: { x: 3300 + r * 40, z: 2000 }, move: { x: 900, z: 2600 } }
+    const mine = { mode: 'shoot', target: { x: 3300 + r * 40, z: 2000 } }
     results.push(resolveRound(m, t, { 1: mine, 2: standIn(viewFor(m, 2), rnd) }))
   }
   return { m, t, views, results, end: viewFor(m, 1) }
@@ -121,56 +127,234 @@ assert.ok(h1.end.incoming.every(i => Object.keys(i).join() === 'round,impact,los
 }
 assert.deepEqual(h1.views[1].wind, windFor(seedFrom('dunes'), 2), 'the view carries the round\'s wind')
 assert.deepEqual(toOrder({ fire: 'manual', mode: 'shoot', manual: { x: 1.234, z: 5 }, move: { x: 1, z: 1 }, override: { az: 370, el: 90, charge: -4 } }),
-  { fire: 'manual', manual: { x: 1.23, z: 5 }, priorities: null, mode: 'shoot', move: null, override: { az: 10, el: 85, charge: 0 } }, 'an order is kept within the gun\'s limits, and SHOOT has no move')
+  { fire: 'manual', manual: { x: 1.23, z: 5 }, priorities: null, mode: 'shoot', move: null, drone: null, override: { az: 10, el: 85, charge: 0 } }, 'an order is kept within the gun\'s limits, and SHOOT has no move')
 assert.deepEqual(toOrder({ mode: 'shoot', target: { x: 3, z: 4 } }).manual, { x: 3, z: 4 }, 'a contract-3 order\'s target is a manual target')
 assert.equal(toOrder({ mode: 'shoot', target: null }).fire, 'hold', 'and no target holds fire')
 assert.deepEqual(toOrder({ override: { el: 30 } }).override, { az: null, el: 30, charge: null }, 'any part of the override may be left to the crew')
 assert.equal(toOrder({}, { fire: 'hold', manual: null }).fire, 'hold', 'fire carries over from the last order')
 
-// moving: only inside a segment whose fuel depot stands, and hit where it started
+// ---------- the board: hexes over the map ----------
 {
-  const seed = seedFrom('dunes'), size = 4096, t = makeTerrain(seed, size, 8), sec = sectorsFor(size)
-  const fresh = () => makeMatch({ seed, size, sides: sec.map(x => ({ id: x.side, sector: x, layout: seededLayout(seed, t, x) })) })
-  const m = fresh(), b = m.sides[0].structures[0], seg = segmentOf(size, b.z)
-  const free = moveFor(m, 1, { x: b.x + 1000, z: b.z })
-  assert.ok(free.moved > 240 && !free.blocked, `a battery with fuel moves up to ${MOVE.speed} m a round (${free.moved.toFixed(0)} m)`)
-  m.sides[0].structures.find(x => x.id === `depot-${seg}`).alive = false
-  const stuck = moveFor(m, 1, { x: b.x + 1000, z: b.z })
-  assert.ok(stuck.moved === 0 && stuck.blocked, `without its segment's depot it doesn't move (${stuck.blocked})`)
-  const m2 = fresh(), b2 = m2.sides[0].structures[0], seg2 = segmentOf(size, b2.z), band = bandOf(size, seg2)
-  const up = seg2 !== 'north', other = { south: 'centre', centre: 'north', north: 'centre' }[seg2], toward = up ? band.z1 + 400 : band.z0 - 400
-  m2.sides[0].structures.find(x => x.id === `depot-${other}`).alive = false
-  b2.z = up ? band.z1 - 60 : band.z0 + 60
-  const edge = moveFor(m2, 1, { x: b2.x, z: toward })
-  assert.ok(edge.blocked && segmentOf(size, edge.to.z) === seg2, `it stops at the edge of a segment with no depot (${edge.blocked})`)
-  // a battery that moves is hit where it started the round
-  const m3 = fresh(), b3 = m3.sides[0].structures[0], start3 = { x: b3.x, z: b3.z }
-  const r3 = resolveRound(m3, t, { 1: { mode: 'shoot-and-move', target: { x: 3500, z: 2000 }, move: { x: b3.x + 1000, z: b3.z } }, 2: { mode: 'shoot', target: start3, override: null } })
-  const theirShot = r3.shots.find(x => x.side === 2), k = KINDS.battery
-  const reach = Math.hypot(Math.max(0, Math.abs(theirShot.impact.x - start3.x) - k.w / 2), Math.max(0, Math.abs(theirShot.impact.z - start3.z) - k.d / 2))
-  if (reach <= CRATER.radius) assert.ok(!b3.alive && !r3.moves[1].moved, 'a shell on where the battery started destroys it, and it doesn\'t get away')
-  else assert.ok(b3.alive && r3.moves[1].moved > 0, 'a battery the shell missed moves on')
+  const g = gridFor(10240), t = makeTerrain(seedFrom('dunes'), 10240, 8)
+  assert.equal(g.cols, 40, `${g.cols} hexes of ${g.w} m across a 10 km map`)
+  let bad = 0
+  for (let i = 0; i < g.count; i++) { const c = centreOf(g, i); if (c.x <= g.size && c.z <= g.size && hexAt(g, c.x, c.z) !== i) bad++ }
+  assert.equal(bad, 0, 'every hex\'s centre is in that hex (hex → point → hex)')
+  const rnd = random(77)
+  for (let k = 0; k < 4000; k++) {
+    const x = 200 + rnd() * 9800, z = 200 + rnd() * 9800, i = hexAt(g, x, z), c = centreOf(g, i)
+    assert.ok(Math.hypot(c.x - x, c.z - z) <= g.r + 1e-6, 'every point is within a corner\'s reach of its hex\'s centre (point → hex → point)')
+    assert.ok(neighbours(g, i).every(n => Math.hypot(centreOf(g, n).x - x, centreOf(g, n).z - z) >= Math.hypot(c.x - x, c.z - z) - 1e-6), 'and nearer it than to any neighbour')
+  }
+  const mid = 20 * g.cols + 20, ring = neighbours(g, mid)
+  assert.equal(ring.length, 6, 'an inner hex has six neighbours')
+  assert.ok(ring.every(n => hexDistance(g, mid, n) === 1 && Math.abs(Math.hypot(centreOf(g, n).x - centreOf(g, mid).x, centreOf(g, n).z - centreOf(g, mid).z) - g.w) < 1e-6), `each one step and ${g.w} m away`)
+  assert.equal(hexDistance(g, 0, g.cols - 1), g.cols - 1, 'distance counts the steps across')
+  assert.ok(hexesWithin(g, 5000, 5000, CARDS.drone.sensor).every(i => Math.hypot(centreOf(g, i).x - 5000, centreOf(g, i).z - 5000) <= CARDS.drone.sensor), 'the hexes within a radius are within it')
+  const ground = groundOf(t), rock = [...ground].filter(c => c === 'r').length / ground.length
+  assert.ok(ground.length === g.count && /^[sr]+$/.test(ground), 'every hex is sand or rock')
+  assert.ok(rock > 0.05 && rock < 0.6, `from the terrain: rock where it is steep or high (${(rock * 100).toFixed(0)}% of the map)`)
 }
 
-// ---------- fog ----------
-// a shell's path shows what it flew over, and nothing else
+// a match on a 10 km map with both layouts from a seed, and its helpers
+const big = (seedText = 'dunes') => {
+  const seed = seedFrom(seedText), size = 10240, t = makeTerrain(seed, size, 8), sec = sectorsFor(size)
+  const m = makeMatch({ seed, size, terrain: t, sides: sec.map((x, i) => ({ id: x.side, sector: x, layout: seededLayout(seed + i, t, x) })) })
+  return { m, t, sec, size }
+}
+const part = (m, side, id) => m.sides[side - 1].structures.find(x => x.id === id)
+const quiet = m => { for (const s of m.sides) for (const x of s.structures) if (x.kind === 'barracks') x.alive = false } // no barracks to shoot drones down
+const held = { fire: 'hold' }
+const events = []
+
+// ---------- the drone ----------
 {
-  const seed = seedFrom('dunes'), size = 4096, t = makeTerrain(seed, size, 8), sec = sectorsFor(size)
-  const m = makeMatch({ seed, size, sides: sec.map(x => ({ id: x.side, sector: x, layout: seededLayout(seed, t, x) })) })
-  const b = m.sides[0].structures[0], aimed = m.sides[1].structures.find(x => x.id === 'barracks-centre')
-  assert.equal(viewFor(m, 1).detected.length, 0, 'at the start you have seen nothing of the enemy')
-  const r = resolveRound(m, t, { 1: { mode: 'shoot', target: { x: aimed.x, z: aimed.z } } })
-  const seen = viewFor(m, 1).detected
-  assert.ok(seen.some(d => d.id === 'barracks-centre'), 'a shell aimed at a structure shows it')
-  const track = r.shots[0].track, far = FOG.reveal + 1
-  for (const x of m.sides[1].structures) {
-    const shown = seen.some(d => d.id === x.id), d = Math.min(...track.map(p => Math.hypot(p[0] - x.x, p[2] - x.z)))
-    const burst = Math.hypot(r.shots[0].impact.x - x.x, r.shots[0].impact.z - x.z)
-    if (burst <= FOG.impact) assert.ok(shown, `the burst shows what is round it (${x.id}, ${Math.round(burst)} m from it)`)
-    else if (d > far + 80) assert.ok(!shown, `and nothing far from its path or burst (${x.id}, ${Math.round(d)} m away)`)
+  const { m, t, size } = big()
+  const p = patternFor(m, 1, 'centre'), per = p.reduce((a, q, i) => a + Math.hypot(p[(i + 1) % 4].x - q.x, p[(i + 1) % 4].z - q.z), 0)
+  const lap = per / kmh(CARDS.drone.speed) / roundSeconds()
+  assert.ok(lap >= 4 && lap <= 5, `one lap of the diamond takes ${lap.toFixed(2)} rounds (4 to 5)`)
+  assert.ok(p.every(q => q.x >= m.sides[1].sector.x0 && q.x <= m.sides[1].sector.x1 && q.z >= size / 3 && q.z <= 2 * size / 3), 'over the enemy third of the band')
+  // the barracks: certain within the kill radius, falling to nothing at the anti-drone radius
+  const { kill, radius } = CARDS.barracks.antiDrone
+  assert.deepEqual([antiDroneChance(0), antiDroneChance(kill), antiDroneChance(radius), antiDroneChance(radius + 1)], [1, 1, 0, 0], 'a barracks kills overhead, and can\'t reach past its radius')
+  assert.ok(Math.abs(antiDroneChance((kill + radius) / 2) - 0.5) < 1e-9 && antiDroneChance(300) > antiDroneChance(700), 'in between, the chance falls with distance')
+  // a drone flies its card's speed: 2 km a round, the whole round
+  quiet(m)
+  resolveRound(m, t, { 1: { ...held, drone: 'centre' }, 2: held })
+  const v = viewFor(m, 1), d = v.me.drone, base = part(m, 1, 'base')
+  assert.equal(d.state, 'out', 'an assigned drone takes off')
+  assert.ok(m.events.some(e => e.type === 'drone-assigned') && m.events.some(e => e.type === 'drone-launched'), 'and says so')
+  const flown = Math.hypot(d.x - base.x, d.z - base.z), each = kmh(CARDS.drone.speed) * roundSeconds()
+  assert.ok(flown <= each + 1 && flown > each * 0.7, `it flies ${each.toFixed(0)} m a round (${flown.toFixed(0)} m from its base, straight)`)
+  // it uncovers what its sensor covers, for good
+  let seen = new Set(v.uncovered)
+  assert.ok(seen.size > 30, `its sensor uncovers ground (${seen.size} hexes)`)
+  for (let r = 0; r < 8; r++) {
+    resolveRound(m, t, { 1: held, 2: held })
+    const now = new Set(viewFor(m, 1).uncovered)
+    assert.ok([...seen].every(h => now.has(h)), 'uncovered ground never goes back under fog')
+    seen = now
   }
-  assert.ok(seen.every(d => d.side === 2 && d.round === 1 && d.n === 1), 'each sighting says when and by which shot')
-  assert.ok(!JSON.stringify(viewFor(m, 2).detected).includes('barracks-centre'), 'and the enemy\'s view is its own')
+  // recall: straight home, and it stays there
+  resolveRound(m, t, { 1: { ...held, drone: 'recall' }, 2: held })
+  assert.equal(viewFor(m, 1).me.drone.state, 'back', 'a recalled drone turns for home')
+  for (let r = 0; r < 8 && viewFor(m, 1).me.drone.state !== 'home'; r++) resolveRound(m, t, { 1: held, 2: held })
+  const home = viewFor(m, 1).me.drone
+  assert.ok(home.state === 'home' && home.x === base.x && home.z === base.z, 'and lands at its base')
+  resolveRound(m, t, { 1: held, 2: held })
+  assert.equal(viewFor(m, 1).me.drone.state, 'home', 'and stays there until it is sent again')
+  events.push(...m.events)
+}
+{
+  // a barracks under the drone's path shoots it down; a new drone is ready a round later
+  const { m, t } = big()
+  quiet(m)
+  for (let r = 0; r < 5; r++) resolveRound(m, t, { 1: { ...held, drone: 'north' }, 2: held })
+  const v2 = viewFor(m, 2)
+  assert.ok(v2.enemy.drones.length === 1, 'the enemy sees a drone over its ground')
+  assert.ok(viewFor(m, 1).enemy.drones.length === 0, 'and none of its own over yours')
+  const ahead = structuredClone(m); resolveRound(ahead, makeTerrain(m.seed, m.size, 8), { 1: held, 2: held })
+  const at = ahead.sides[0].drone, bk = part(m, 2, 'barracks-north')
+  Object.assign(bk, { x: at.x, z: at.z, alive: true })
+  const lostIn = m.round
+  resolveRound(m, t, { 1: held, 2: held })
+  const lost = m.events.find(e => e.type === 'drone-lost')
+  assert.ok(lost && lost.why === 'overhead' && lost.round === lostIn, 'a drone flying over a barracks is shot down')
+  assert.deepEqual(lost.visibleTo, [1, 2], 'and both sides know')
+  const down = viewFor(m, 1).me.drone
+  assert.ok(down.state === 'down' && down.ready === lostIn + 1 + CARDS.drone.replace, `the next one is ready in round ${down.ready}`)
+  bk.alive = false
+  resolveRound(m, t, { 1: held, 2: held })
+  assert.equal(viewFor(m, 1).me.drone.state, 'down', 'and not before')
+  resolveRound(m, t, { 1: held, 2: held })
+  const next = viewFor(m, 1).me.drone
+  assert.ok(next.n === 2 && next.state === 'out', 'then the new one takes off for the same segment')
+  events.push(...m.events)
+}
+
+// ---------- fog of war ----------
+{
+  const { m, t } = big()
+  const v0 = viewFor(m, 1)
+  assert.ok(!v0.uncovered.length && !v0.detected.length && v0.enemy.battery === null, 'at the start you have seen nothing of the enemy')
+  // the enemy battery: seen while a drone covers it, then a ghost where it was last seen
+  quiet(m)
+  for (let r = 0; r < 4; r++) resolveRound(m, t, { 1: { ...held, drone: 'centre' }, 2: held })
+  const ahead = structuredClone(m); resolveRound(ahead, makeTerrain(m.seed, m.size, 8), { 1: held, 2: held })
+  const eb = part(m, 2, 'battery'); Object.assign(eb, { x: ahead.sides[0].drone.x + 100, z: ahead.sides[0].drone.z })
+  const r1 = m.round
+  resolveRound(m, t, { 1: held, 2: held })
+  const seenNow = viewFor(m, 1).enemy.battery
+  assert.ok(seenNow && seenNow.seen && seenNow.round === r1 && seenNow.x === eb.x, 'the enemy battery is seen while a drone covers it')
+  assert.ok(viewFor(m, 1).targets.some(x => x.id === 'battery' && x.side === 2), 'and can be targeted')
+  Object.assign(eb, { x: m.sides[1].sector.x1 - 100, z: 200 }) // it drives off, out of sight
+  for (let r = 0; r < 2; r++) resolveRound(m, t, { 1: held, 2: held })
+  const ghost = viewFor(m, 1).enemy.battery
+  assert.ok(ghost && !ghost.seen && ghost.x !== eb.x && ghost.round >= r1 && ghost.round < m.round - 1, `out of sight it is a ghost, where it was last seen, with its round (${ghost.round})`)
+  assert.ok(!viewFor(m, 1).targets.some(x => x.id === 'battery'), 'and isn\'t on the target list')
+  // known buildings stay known: recall the drone and nothing it saw goes away
+  const known = viewFor(m, 1).detected.map(x => x.key)
+  assert.ok(known.length, `the drone found buildings (${known.length})`)
+  for (let r = 0; r < 3; r++) resolveRound(m, t, { 1: { ...held, drone: 'recall' }, 2: held })
+  assert.deepEqual(viewFor(m, 1).detected.map(x => x.key), known, 'what it found stays known after it leaves')
+  events.push(...m.events)
+}
+{
+  // strict views: nothing a side hasn't uncovered, every round of a match between AIs
+  const { m, t } = big('s3'), mem = { 1: aiMemory('hard'), 2: aiMemory('hard') }
+  for (let r = 0; r < 40 && !m.outcome; r++) {
+    const res = resolveRound(m, t, { 1: aiOrder(viewFor(m, 1), mem[1]), 2: aiOrder(viewFor(m, 2), mem[2]) })
+    for (const id of [1, 2]) {
+      const me = m.sides[id - 1], foe = m.sides[2 - id], v = viewFor(m, id), text = JSON.stringify(v) + JSON.stringify(playedFor(m, res, id))
+      for (const x of foe.structures) {
+        if (x.kind === 'battery') continue
+        const knows = me.detected.some(d => d.id === x.id)
+        if (!knows) assert.ok(!text.includes(`"x":${x.x},"z":${x.z}`), `side ${id}'s view holds nothing of a building it hasn't found (${x.id})`)
+      }
+      const fb = foe.structures[0], g = v.enemy.battery
+      if (fb.alive && !(g && g.x === fb.x && g.z === fb.z)) assert.ok(!text.includes(`"x":${fb.x},"z":${fb.z}`), 'nor where the enemy battery is, unless a drone sees it')
+      const fd = foe.drone, over = fd.x >= me.sector.x0 && fd.x <= me.sector.x1 && (fd.state === 'out' || fd.state === 'back')
+      assert.equal(v.enemy.drones.length, over ? 1 : 0, 'the enemy drone only over its own ground')
+      const p = playedFor(m, res, id)
+      assert.ok(!p.theirs || p.theirs.track.every(q => q[0] >= me.sector.x0 && q[0] <= me.sector.x1), 'the enemy shell only over its own ground')
+      assert.ok(!p.enemyDrone || p.enemyDrone.track.every(q => q[0] >= me.sector.x0 && q[0] <= me.sector.x1), 'and the enemy drone\'s flight')
+    }
+  }
+  events.push(...m.events)
+}
+
+// ---------- range, supply and driving ----------
+{
+  const fresh = () => { const b = big(); b.m.board.ground = 's'.repeat(gridFor(b.size).count); return b }
+  // driving: the card's speed for the ground, straight, and no shot that round
+  for (const [ground, kmhSpeed] of [['s', CARDS.battery.speed.sand], ['r', CARDS.battery.speed.rock]]) {
+    const { m, t, size } = fresh(); m.board.ground = ground.repeat(gridFor(size).count)
+    const b = part(m, 1, 'battery'), to = { x: b.x, z: b.z > size / 2 ? b.z - 2000 : b.z + 2000 }
+    const r = resolveRound(m, t, { 1: { fire: 'primary', mode: 'move', move: to }, 2: held })
+    const want = kmh(kmhSpeed) * roundSeconds()
+    assert.ok(Math.abs(r.moves[1].moved - want) < 2, `a battery drives ${want.toFixed(0)} m a round on ${ground === 's' ? 'sand' : 'rock'} (${r.moves[1].moved} m)`)
+    assert.ok(!r.shots.some(x => x.side === 1) && m.events.some(e => e.type === 'no-shot' && e.side === 1 && e.why === 'driving'), 'and doesn\'t fire in a round it drives')
+  }
+  {
+    const { m, t } = fresh(), b = part(m, 1, 'battery'), to = { x: b.x + 10, z: b.z + 300 }
+    const r = resolveRound(m, t, { 1: { mode: 'move', move: to }, 2: held })
+    assert.ok(r.moves[1].arrived && m.sides[0].lastOrder.mode === 'shoot', 'there, it stops, and fires next round')
+    const far = resolveRound(m, t, { 1: { mode: 'move', move: { x: 9000, z: b.z } }, 2: held })
+    assert.ok(part(m, 1, 'battery').x <= m.sides[0].sector.x1 - CARDS.battery.margin + 1e-6 && far.moves[1].to.x <= m.sides[0].sector.x1, 'it drives only inside its own sector')
+  }
+  {
+    // out of reach: no shot, and it says so
+    const { m, t } = fresh(), b = part(m, 1, 'battery')
+    const r = resolveRound(m, t, { 1: { fire: 'manual', manual: { x: b.x + 7500, z: b.z } }, 2: held })
+    assert.ok(!r.shots.length && m.events.some(e => e.type === 'no-shot' && e.why === 'out of range'), 'a target out of reach isn\'t fired at: "out of range"')
+    // out of a depot's supply: no shot either
+    for (const x of m.sides[0].structures) if (x.kind === 'depot') x.alive = false
+    assert.equal(viewFor(m, 1).me.battery.supplied, false, 'with no depot standing in reach, the view says it is out of supply')
+    const r2 = resolveRound(m, t, { 1: { fire: 'manual', manual: { x: b.x + 3000, z: b.z } }, 2: held })
+    assert.ok(!r2.shots.length && m.events.some(e => e.type === 'no-shot' && e.why === 'no fuel depot in reach'), 'and it doesn\'t fire')
+  }
+  {
+    // a shell hits what stands under it when it lands: a battery that drives off in time gets away
+    const shoot = drive => {
+      const { m, t } = fresh(), b = part(m, 1, 'battery'), eb = part(m, 2, 'battery'), dc = part(m, 1, 'depot-centre')
+      Object.assign(b, { x: m.sides[0].sector.x1 - 80, z: dc.z }); Object.assign(eb, { x: m.sides[1].sector.x0 + 300, z: dc.z })
+      Object.assign(part(m, 2, 'depot-centre'), { x: m.sides[1].sector.x0 + 1500, z: dc.z })
+      const sol = solve(t, eb, b, windFor(m.seed, m.round), 70)
+      const r = resolveRound(m, t, { 1: drive ? { fire: 'hold', mode: 'move', move: { x: b.x - 600, z: b.z } } : held, 2: { fire: 'manual', manual: { x: b.x, z: b.z }, override: { az: sol.az, el: sol.el, charge: sol.charge } } })
+      return { r, b, alive: b.alive, impact: r.shots[0].impact, start: { x: m.sides[1].sector.x0, z: 0 } }
+    }
+    const stay = shoot(false), go = shoot(true)
+    assert.ok(!stay.alive, 'a shell that lands on a battery that stays destroys it')
+    assert.ok(go.alive && go.r.moves[1].moved > 100, `one that drives off in time gets away (${go.r.shots[0].seconds.toFixed(0)} s of flight)`)
+  }
+}
+
+// ---------- the drone base ----------
+// shells destroy it, and its drone with it; it comes back in another segment, a round later each time
+{
+  const { m, t } = big(), delays = [], segs = []
+  quiet(m)
+  const b = part(m, 1, 'battery'), dc = part(m, 1, 'depot-centre')
+  Object.assign(b, { x: m.sides[0].sector.x1 - 80, z: dc.z })
+  resolveRound(m, t, { 1: held, 2: { ...held, drone: 'centre' } })
+  for (let k = 0; k < 3; k++) {
+    const base = m.sides[1].structures.find(x => x.kind === 'base' && x.alive)
+    Object.assign(base, { x: m.sides[1].sector.x0 + 400, z: b.z + 200 })
+    segs.push(segmentOf(m.size, base.z))
+    const sol = solve(t, b, base, windFor(m.seed, m.round))
+    const round = m.round
+    resolveRound(m, t, { 1: { fire: 'manual', manual: { x: base.x, z: base.z }, override: { az: sol.az, el: sol.el, charge: sol.charge } }, 2: held })
+    const gone = m.events.find(e => e.type === 'base-destroyed' && e.round === round)
+    assert.ok(gone, `a shell destroys the drone base (${k + 1})`)
+    assert.ok(m.events.some(e => e.type === 'drone-lost' && e.round === round && e.why === 'with its base'), 'and its drone is lost with it')
+    delays.push(gone.back - round - 1)
+    while (m.round <= gone.back) resolveRound(m, t, { 1: held, 2: held })
+    const back = m.events.find(e => e.type === 'base-reappeared' && e.round === gone.back)
+    assert.ok(back && segmentOf(m.size, back.at.z) !== segs.at(-1), 'it reappears, in another of the side\'s segments')
+    assert.ok(back.visibleTo.length === 1 && back.visibleTo[0] === 2, 'which only its own side knows')
+  }
+  assert.deepEqual(delays, [1, 2, 3], 'after 1, 2, then 3 rounds')
+  events.push(...m.events)
 }
 
 // ---------- winning and losing ----------
@@ -264,6 +448,7 @@ assert.equal(toOrder({}, { fire: 'hold', manual: null }).fire, 'hold', 'fire car
   assert.ok(s1 && s1.key === v.targets[0].key && s1.order.target.x === v.targets[0].x, 'fire on the primary shoots at the top of the list')
   // a sighting goes in by rank: structures above emplacements; a reordered list is kept
   const eb = m.sides[1].structures.find(x => x.id === 'barracks-centre'), ed = m.sides[1].structures.find(x => x.id === 'depot-centre')
+  Object.assign(eb, { x: sec[1].x0 + 200 }); Object.assign(ed, { x: sec[1].x0 + 300, z: eb.z + 400 }) // in reach
   m.sides[0].detected.push({ side: 2, id: eb.id, round: 1, n: 1 }, { side: 2, id: ed.id, round: 1, n: 1 })
   resolveRound(m, t, { 1: { fire: 'hold' } })
   const v2 = viewFor(m, 1)
@@ -297,26 +482,24 @@ assert.equal(toOrder({}, { fire: 'hold', manual: null }).fire, 'hold', 'fire car
 // every kind of event appears, each seen by the right sides, and a side's view holds only what it may see
 {
   const seed = seedFrom('dunes'), size = 10240, sec = sectorsFor(size)
-  const fresh = t => makeMatch({ seed, size, sides: sec.map(x => ({ id: x.side, sector: x, layout: seededLayout(seed, t, x) })) })
-  // side 1 moves once, then walks its shells onto the enemy battery until the match ends
-  const t1 = makeTerrain(seed, size, 8), a = fresh(t1), eb = a.sides[1].structures[0]
-  for (let r = 0; r < 20 && !a.outcome; r++) {
-    const b = a.sides[0].structures[0]
-    resolveRound(a, t1, { 1: { mode: r ? 'shoot' : 'shoot-and-move', target: { x: eb.x, z: eb.z }, move: { x: b.x + 300, z: b.z } } })
-  }
-  assert.ok(a.outcome && a.outcome.winner === 1, `the battery walked onto the enemy battery wins (round ${a.outcome?.round})`)
-  // side 2 loses two barracks, so its front is pushed back and collapses
+  const fresh = t => makeMatch({ seed, size, terrain: t, sides: sec.map(x => ({ id: x.side, sector: x, layout: seededLayout(seed, t, x) })) })
+  // a whole match between AIs, and side 2 losing two barracks, so its front is pushed back and collapses
+  const t1 = makeTerrain(seed, size, 8), a = fresh(t1), mem = { 1: aiMemory('hard'), 2: aiMemory('hard') }
+  for (let r = 0; r < 120 && !a.outcome; r++) resolveRound(a, t1, { 1: aiOrder(viewFor(a, 1), mem[1]), 2: aiOrder(viewFor(a, 2), mem[2]) })
   const t2 = makeTerrain(seed, size, 8), f = fresh(t2)
   for (const id of ['barracks-north', 'barracks-south']) f.sides[1].structures.find(x => x.id === id).alive = false
   for (let r = 0; r < 40 && !f.outcome; r++) resolveRound(f, t2, {})
-  const events = [...a.events, ...f.events], both = [1, 2]
-  const want = { launch: [1], impact: both, detected: [1], hit: both, lost: both, moved: [1], pushed: both, collapsing: both, collapsed: both, outcome: both }
-  for (const [type, sides] of Object.entries(want)) {
-    const of = events.filter(e => e.type === type && !(type === 'hit' && e.touched.kind === 'emplacement'))
+  const all = [...events, ...a.events, ...f.events], both = [1, 2]
+  const self = ['launch', 'detected', 'sighted', 'uncovered', 'drone-launched', 'drone-assigned', 'drone-recalled', 'base-reappeared', 'moved', 'no-shot']
+  const pair = ['hit', 'lost', 'drone-hit', 'drone-lost', 'base-destroyed']
+  const open = ['impact', 'pushed', 'collapsing', 'collapsed', 'outcome']
+  for (const type of [...self, ...pair, ...open]) {
+    const of = all.filter(e => e.type === type && !(type === 'hit' && e.touched.kind === 'emplacement') && !(type === 'drone-lost' && e.touched.side === e.side))
     assert.ok(of.length, `a ${type} event appears`)
-    for (const e of of) assert.deepEqual(e.visibleTo, sides, `a ${type} event is seen by side${sides.length > 1 ? 's' : ''} ${sides.join(' and ')}`)
+    for (const e of of) assert.deepEqual(e.visibleTo, self.includes(type) ? [e.side] : both, `a ${type} event is seen by ${self.includes(type) ? 'its own side' : 'both sides'}`)
   }
-  assert.ok(Object.keys(want).every(k => k in SEEN), 'every kind has a visibility rule')
+  assert.ok([...self, ...pair, ...open].every(k => k in SEEN) && Object.keys(SEEN).every(k => [...self, ...pair, ...open].includes(k)), 'every kind has a visibility rule, and is checked')
+  assert.ok(a.outcome, `the AI match ends (round ${a.round - 1})`)
   assert.ok(f.events.filter(e => e.type !== 'outcome').every(e => e.touched.side === 2 && e.side === 1), 'the front\'s events name who pushed and whose segment it was')
   assert.ok(a.events.every((e, i) => e.seq === i) && a.events.every(e => Number.isFinite(e.t) && e.round >= 1), 'each event has its place, round and time')
   for (const m of [a, f]) for (const id of [1, 2]) {
@@ -324,14 +507,14 @@ assert.equal(toOrder({}, { fire: 'hold', manual: null }).fire, 'hold', 'fire car
     assert.ok(seen.every(e => e.visibleTo.includes(id)), `side ${id}'s view holds only events it may see`)
     assert.equal(seen.length, m.events.filter(e => e.visibleTo.includes(id)).length, `and every one of them`)
   }
-  const two = JSON.stringify(viewFor(a, 2).events)
-  assert.ok(!/"type":"(launch|detected|moved)"/.test(two), 'the enemy sees none of your launches, sightings or moves')
+  const two = JSON.stringify(viewFor(a, 2).events.filter(e => e.side === 1))
+  assert.ok(!/"type":"(launch|detected|sighted|uncovered|moved|drone-launched|drone-assigned|drone-recalled)"/.test(two), 'the enemy sees none of your launches, sightings, drone orders or moves')
   const logs = logsOf(a)
-  assert.equal(logs.inputs.orders.length, a.round - 1, 'the input log keeps every order given')
-  assert.ok(logs.inputs.seed === seed && logs.inputs.dice === seed && logs.inputs.setup[2].battery, 'with the seed, the dice and both layouts')
+  assert.ok(logs.inputs.orders.length >= a.round - 1, 'the input log keeps every order given')
+  assert.ok(logs.inputs.seed === seed && logs.inputs.dice === seed && logs.inputs.setup[2].battery && logs.inputs.setup[2].base, 'with the seed, the dice and both layouts, drone base and all')
   assert.doesNotThrow(() => JSON.parse(JSON.stringify(logs)), 'and both logs are plain JSON')
   // the dice: the same dice roll the same front; new dice, other rolls on the same position
-  const t3 = makeTerrain(seed, size, 8), g = makeMatch({ seed, size, dice: seed + 1, sides: sec.map(x => ({ id: x.side, sector: x, layout: seededLayout(seed, t3, x) })) })
+  const t3 = makeTerrain(seed, size, 8), g = makeMatch({ seed, size, terrain: t3, dice: seed + 1, sides: sec.map(x => ({ id: x.side, sector: x, layout: seededLayout(seed, t3, x) })) })
   assert.notDeepEqual(g.front.emplacements.map(e => e.cell), fresh(t3).front.emplacements.map(e => e.cell), 'new dice roll a different front from the same position')
 }
 
@@ -358,8 +541,8 @@ assert.equal(toOrder({}, { fire: 'hold', manual: null }).fire, 'hold', 'fire car
   // it reads only its view: the enemy's layout isn't in it, and its first shot isn't at it
   const m = makeMatch({ seed, size, sides: sec.map((x, i) => ({ id: x.side, sector: x, layout: layouts[i] })) })
   const o = aiOrder(viewFor(m, 2), aiMemory('easy'))
-  assert.ok(o.fire === 'manual' && o.manual && o.manual.x < size / 3, 'the AI aims into the enemy sector')
-  assert.ok(Object.values(layouts[0]).every(p => Math.hypot(p.x - o.manual.x, p.z - o.manual.z) > 1), 'not at a hidden piece it can\'t know')
+  assert.ok(o.drone && ['north', 'centre', 'south'].includes(o.drone), 'the AI sends its drone first')
+  assert.ok(o.fire !== 'manual' && (!o.priorities || o.priorities.every(k => !k.startsWith('1:') || /^1:e\d+$/.test(k))), 'and fires on nothing it can\'t see: only emplacements, in plain view')
 }
 
 // ---------- crew gunnery ----------
@@ -367,7 +550,7 @@ assert.equal(toOrder({}, { fire: 'hold', manual: null }).fire, 'hold', 'fire car
 {
   const g = flat(), from = { x: 1200, z: 5000 }
   for (const lv of CREW.levels) for (let trial = 0; trial < 6; trial++) {
-    const rnd = random(0xc0ffee + trial * 31 + lv.xp), target = { x: 6500 + trial * 500, z: 2500 + trial * 900 }
+    const rnd = random(0xc0ffee + trial * 31 + lv.xp), target = { x: 4500 + trial * 250, z: 3500 + trial * 500 }
     let bracket = null, hitAt = 0
     for (let n = 1; n <= lv.sure && !hitAt; n++) {
       const wind = windFor(trial + 11, n)
@@ -380,7 +563,7 @@ assert.equal(toOrder({}, { fire: 'hold', manual: null }).fire, 'hold', 'fire car
     assert.ok(hitAt, `a ${lv.name} crew that stays put hits within ${lv.sure} shots (trial ${trial})`)
   }
   // moving starts the bracket again, and the outlook says so
-  const rnd = random(5), target = { x: 7000, z: 5000 }
+  const rnd = random(5), target = { x: 6000, z: 5000 }
   const a = crewAim(g, { from, target, wind: still, xp: 0, moved: false, bracket: null, rnd })
   const b = crewAim(g, { from, target, wind: still, xp: 0, moved: false, bracket: a.bracket, rnd })
   const c = crewAim(g, { from, target, wind: still, xp: 0, moved: true, bracket: b.bracket, rnd })

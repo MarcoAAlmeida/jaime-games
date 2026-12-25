@@ -69,22 +69,29 @@ function round(t: Table, mem: Record<Seat, unknown>) {
   t.wait(t.game.settings.report * S + 10)
 }
 
-/** Nothing of side `hidden`'s that side `viewer` hasn't detected appears in what the room sends the viewer. */
+/**
+ * Nothing of the other side's that seat `viewer` hasn't uncovered appears in what the room sends it:
+ * no building its drones haven't found, no enemy battery but where a drone saw it, and nothing of
+ * the enemy's shell or drone but over its own sector.
+ */
 function keepsSecrets(t: Table, viewer: Seat) {
-  const sent = JSON.stringify(t.view(viewer))
-  const theirs = t.game.match.sides[1 - viewer]
-  const known = new Set(t.game.match.sides[viewer].detected.map((d: { id: string }) => d.id))
+  const v = t.view(viewer), sent = JSON.stringify(v)
+  const me = t.game.match.sides[viewer], theirs = t.game.match.sides[1 - viewer]
+  const known = new Set(me.detected.map((d: { id: string }) => d.id))
   for (const q of theirs.structures) {
-    if (known.has(q.id)) continue
+    if (known.has(q.id) || !q.alive) continue // found, or destroyed (and so named where it stood)
+    if (q.kind === 'battery' && me.ghost && me.ghost.x === q.x && me.ghost.z === q.z) continue // where a drone of ours saw it
     expect(sent.includes(`"x":${q.x},"z":${q.z}`), `${q.id} at ${q.x},${q.z} is hidden from seat ${viewer}`).toBe(false)
     expect(sent.includes(String(q.x)) && sent.includes(String(q.z)), `${q.id}'s coordinates`).toBe(false)
   }
-  // no flight leads back to the other battery: nothing of their shell over their own sector
-  const sector = sectorsFor(t.game.settings.size)[1 - viewer]
-  for (const p of t.view(viewer).last?.theirs?.track ?? []) expect(p[0]! >= sector.x0 && p[0]! <= sector.x1).toBe(false)
+  const sector = sectorsFor(t.game.settings.size)[viewer]
+  const over = (p: number[]) => p[0]! >= sector.x0 && p[0]! <= sector.x1
+  for (const p of v.last?.theirs?.track ?? []) expect(over(p), 'their shell, only over our ground').toBe(true)
+  for (const p of v.last?.enemyDrone?.track ?? []) expect(over(p), 'their drone, only over our ground').toBe(true)
+  for (const d of v.view?.enemy.drones ?? []) expect(d.x >= sector.x0 && d.x <= sector.x1).toBe(true)
 }
 
-describe('a match between two people, in the room', { timeout: 30_000 }, () => { // each match makes its 10 km terrain
+describe('a match between two people, in the room', { timeout: 90_000 }, () => { // each match makes its 10 km terrain
   it('sets up hidden and at once, the creator picking the nation; a bad layout gets the seed\'s', () => {
     const t = started()
     expect(t.game.phase).toBe('orders')
@@ -101,8 +108,10 @@ describe('a match between two people, in the room', { timeout: 30_000 }, () => {
   it('checks orders: shape and ranges, points on the map, only keys the side may know', () => {
     const t = started()
     const known = t.view(0).view!.targets[0].key
-    const o = checkOrder(t.game, 0, { fire: 'bogus', manual: { x: -50, z: 99999 }, priorities: ['2:battery', known], mode: 'shoot', override: { az: 400, el: 99, charge: 'x' } })!
+    const o = checkOrder(t.game, 0, { fire: 'bogus', manual: { x: -50, z: 99999 }, priorities: ['2:battery', known], mode: 'shoot', drone: 'everywhere', override: { az: 400, el: 99, charge: 'x' } })!
     expect(o.fire).toBe('primary')
+    expect(o.drone).toBe(null)
+    expect(checkOrder(t.game, 0, { drone: 'north', mode: 'move', move: { x: 500, z: 500 } })).toMatchObject({ drone: 'north', mode: 'move', move: { x: 500, z: 500 } })
     expect(o.manual).toEqual({ x: 0, z: t.game.settings.size })
     expect(o.priorities).toEqual([known]) // their battery isn't known to side 1
     expect(o.override).toEqual({ az: 40, el: 85, charge: null })
@@ -154,7 +163,7 @@ describe('a match between two people, in the room', { timeout: 30_000 }, () => {
     t.wait(t.game.settings.playback * S + t.game.settings.report * S + 20) // playback cap, then the report's clock
     expect(t.game.phase).toBe('orders')
 
-    for (let i = 0; i < 60 && (t.game.phase as string) !== 'over'; i++) {
+    for (let i = 0; i < 150 && (t.game.phase as string) !== 'over'; i++) {
       round(t, mem)
       if (t.game.phase !== 'over') {
         keepsSecrets(t, 0)

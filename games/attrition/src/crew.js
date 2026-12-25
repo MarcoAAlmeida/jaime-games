@@ -16,7 +16,7 @@
 //
 // Every number is here, to tune by simulating many rounds headless
 // (`npm run tune -w games/attrition`) before anyone plays them.
-import { solve, STILL } from './ballistics.js'
+import { solve, aimAt, STILL } from './ballistics.js'
 
 export const CREW = {
   levels: [ // xp: experience needed; windRead: chance the wind is read; close: the miss left after each shot; sure: a stationary battery hits by this shot
@@ -87,7 +87,8 @@ export function crewAim(terrain, { from, target, wind, xp, moved, bracket, rnd, 
   // the point the crew actually lays the gun on: the target, off by its error
   const ux = (target.x - from.x) / (d || 1), uz = (target.z - from.z) / (d || 1)
   const point = { x: target.x + ux * along + uz * across, z: target.z + uz * along - ux * across }
-  const sol = solve(terrain, from, point, windRead ? wind : STILL, CREW.elevation)
+  const el = aimAt(from, point, CREW.elevation).charge < 100 ? CREW.elevation : 45 // a far target: the crew goes up to 45°, the gun's longest
+  const sol = solve(terrain, from, point, windRead ? wind : STILL, el)
   const r2 = v => Math.round(v * 100) / 100
   return {
     aim: { az: r2(override?.az ?? sol.az), el: r2(override?.el ?? sol.el), charge: r2(override?.charge ?? sol.charge) },

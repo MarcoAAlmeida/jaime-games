@@ -24,6 +24,7 @@
 // All three collapsed loses.
 import { random } from './terrain.js'
 import { SEGMENTS, segmentOf } from './layout.js'
+import { CARDS } from './cards.js'
 
 export const FRONT = {
   cell: 250, // metres across a hex's flats
@@ -32,14 +33,14 @@ export const FRONT = {
   supply: 2, // replacements a round from each barracks standing
   segmentMax: 8, // emplacements a side keeps in one segment
   start: 4, // emplacements each side has in each segment at the start
-  hp: 2, // hits an emplacement takes
-  range: 3500, // metres an emplacement reaches: the neighbouring segment too, so a collapsed one is fired from into the flanks
-  hit: 0.85, // chance an emplacement's shot hits
+  hp: CARDS.emplacement.hits, // hits an emplacement takes (the unit card's)
+  range: CARDS.emplacement.range, // metres an emplacement reaches: the neighbouring segment too, so a collapsed one is fired from into the flanks
+  hit: CARDS.emplacement.hit, // chance an emplacement's shot hits
   push: 7, // how far the line moves a round for each emplacement one side has more in a segment
   ease: 0.1, // how much of the line's lean fades each round, so equal fronts settle back
   breaks: 100, // the line pushed this far collapses that side's segment (at 2 v 3 barracks, about 8 rounds)
   flank: 0.5, // emplacements in a segment the enemy has lost count this much on the neighbouring segments' lines
-  size: { w: 40, d: 40, h: 12 }, // an emplacement's footprint and height, for a shell's blast and for drawing
+  size: CARDS.emplacement.footprint, // an emplacement's footprint and height, for a shell's blast and for drawing
 }
 
 const cache = new Map()

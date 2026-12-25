@@ -6,13 +6,17 @@
 //
 // RULES_VERSION goes with every message the room sends; a page whose own
 // differs reloads, and a match keeps the version it started on. Raise it
-// whenever a change here would make a page and a room disagree.
-export const RULES_VERSION = 1
+// whenever a change here would make a page and a room disagree, a unit
+// card's value included (src/cards.js). 1: slices 3 to 4; 2: slice 5 (drones,
+// range, driving, unit cards, the hex board).
+export const RULES_VERSION = 2
 
 export {
-  CONTRACT, CRATER, MOVE, FOG, FIRE, RANK, SEEN,
-  toOrder, makeMatch, viewFor, resolveRound, surrender, outcomeFor, logsOf, visibleTo,
+  CONTRACT, CRATER, FIRE, RANK, SEEN, DRONE_ORDERS,
+  toOrder, makeMatch, viewFor, playedFor, resolveRound, surrender, outcomeFor, logsOf, visibleTo, patternFor, supplied, moveGoal,
 } from './controller.js'
+export { CARDS, ROUND, BOARD, antiDroneChance, reachOnFlat, roundSeconds } from './cards.js'
+export { gridFor, hexAt, centreOf, neighbours, hexDistance, hexesWithin, groundOf, groundAt } from './hex.js'
 export { makeTerrain, crater, heightAt, seedFrom, random } from './terrain.js'
-export { sectorsFor, seededLayout, pieces, whyNot, segmentOf, nameOf, KINDS, SEGMENTS } from './layout.js'
+export { sectorsFor, seededLayout, pieces, whyNot, segmentOf, bandOf, nameOf, KINDS, SEGMENTS } from './layout.js'
 export { windFor, playbackFor } from './ballistics.js'

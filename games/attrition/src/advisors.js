@@ -24,6 +24,15 @@ export const ROUTE = {
   lost: (e, me) => e.touched.side !== me ? ['intel', false]
     : [{ barracks: 'front', depot: 'supply', battery: 'fire' }[e.touched.kind] || 'intel', true],
   detected: () => ['intel', false],
+  sighted: () => ['intel', false],
+  uncovered: () => null, // every round a drone flies: the map shows it
+  'drone-launched': () => ['intel', false],
+  'drone-assigned': () => null, // your own order
+  'drone-recalled': () => null,
+  'drone-hit': (e, me) => ['intel', e.touched.side === me],
+  'drone-lost': (e, me) => ['intel', e.touched.side === me],
+  'base-destroyed': (e, me) => ['intel', e.touched.side === me],
+  'base-reappeared': () => ['intel', false],
   pushed: (e, me) => ['front', e.touched.side === me],
   collapsing: (e, me) => ['front', e.touched.side === me],
   collapsed: (e, me) => ['front', e.touched.side === me],

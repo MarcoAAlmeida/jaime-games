@@ -10,7 +10,7 @@
 //   waiting: until the creator has set the match up and both seats are taken
 //   setup:   both sides lay out their sectors at once, hidden; ends when both are ready or on the clock
 //            (a side that sent no layout gets the one the seed gives)
-//   orders:  each side sends its order (contract 4) as often as it likes; ends when both are ready or
+//   orders:  each side sends its order (contract 5) as often as it likes; ends when both are ready or
 //            on the clock; a side that sent none this round repeats its last
 //   resolve: the room resolves the round at once; this phase is the pages playing it back, and ends
 //            when both say they're done, or at a cap
@@ -20,7 +20,7 @@
 // one side and accepted by the other, freezes the phase's clock; it lasts at least pauseMin, then
 // either side may resume. A seat with no connection for `grace` forfeits ("left").
 import {
-  CRATER, FOG, RULES_VERSION, crater, makeMatch, makeTerrain, pieces, resolveRound, sectorsFor, seededLayout, surrender, toOrder, viewFor, whyNot, logsOf, outcomeFor
+  CRATER, RULES_VERSION, crater, makeMatch, makeTerrain, pieces, resolveRound, sectorsFor, seededLayout, surrender, toOrder, viewFor, whyNot, logsOf, outcomeFor, playedFor
 } from '../../games/attrition/src/rules.js'
 
 export { RULES_VERSION }
@@ -45,18 +45,24 @@ export interface Flight {
   playback: number
   seconds: number
   impact: Point | null
-  /** only for your own shell: how it was laid, what it aimed at, what its path showed you */
+  /** only for your own shell: how it was laid, what it aimed at */
   aim?: { az: number, el: number, charge: number }
   target?: Point
   seen?: { side: number, id: string }[]
 }
-/** The last resolve, as one side may see it. */
+/**
+ * The last resolve, as one side may see it (playedFor in the rules): its own shell, the enemy's only
+ * over its own sector, its battery's drive, its drone's flight, and the enemy drone only over its ground.
+ */
 export interface Played {
   round: number
   wind: { speed: number, dir: number }
+  seconds: number
   mine: Flight | null
   theirs: Flight | null
-  moved: { to: Point } | null
+  moved: { from: Point, to: Point, moved: number, arrived: boolean, track: number[][] } | null
+  drone: { n: number, track: number[][], lost: { t: number, why: string } | null, hits: number, state: string } | null
+  enemyDrone: { track: number[][] } | null
   collapsed: { side: number, segment: string }[]
 }
 
@@ -150,7 +156,7 @@ function begin(game: Game, now: number): Game {
   const { t } = terrainOf(game)
   const sectors = sectorsFor(game.settings.size)
   const layouts = ([0, 1] as Seat[]).map(s => game.layouts[s] ?? seededLayout(game.seed, t, sectors[s]))
-  const match = makeMatch({ seed: game.seed, size: game.settings.size, sides: sectors.map((sector: any, i: number) => ({ id: i + 1, sector, layout: layouts[i] })) })
+  const match = makeMatch({ seed: game.seed, size: game.settings.size, terrain: t, sides: sectors.map((sector: any, i: number) => ({ id: i + 1, sector, layout: layouts[i] })) })
   return enter({ ...game, match, started: now }, 'orders', now)
 }
 
@@ -184,20 +190,6 @@ export function checkOrder(game: Game, seat: Seat, raw: unknown) {
   }
 }
 
-/** Every point of a track inside `box` (a sector), kept or dropped together with its neighbours in order. */
-const inside = (p: number[], sector: { x0: number, x1: number }) => p[0]! >= sector.x0 && p[0]! <= sector.x1
-const near = (p: number[], q: Point | null, r: number) => !!q && Math.hypot(p[0]! - q.x, p[2]! - q.z) <= r
-const short = (track: number[][]) => track.map(p => p.map(v => Math.round(v * 10) / 10))
-
-/**
- * What one side sees of the other's shell: only the part over its own sector, or within FOG.impact
- * of where it burst (the spotters see it come down), and never any of it over the shooter's own
- * sector, so no track leads back to their battery.
- */
-export function incomingPart(track: number[][], impact: Point | null, mine: { x0: number, x1: number }, theirs: { x0: number, x1: number }) {
-  return track.filter(p => !inside(p, theirs) && (inside(p, mine) || near(p, impact, FOG.impact)))
-}
-
 function resolve(game: Game, now: number): Game {
   const { t } = terrainOf(game)
   const match = structuredClone(game.match)
@@ -205,28 +197,7 @@ function resolve(game: Game, now: number): Game {
   for (const s of [0, 1] as Seat[]) if (game.orders[s]) orders[sideOf(s)] = game.orders[s]
   const result: any = resolveRound(match, t, orders) // the rules are untyped JavaScript
   terrainOf({ ...game, match }) // the round's craters are dug already: count them
-  const sectors = sectorsFor(game.settings.size)
-  const last = ([0, 1] as Seat[]).map((seat): Played => {
-    const side = sideOf(seat)
-    const mine = result.shots.find((f: any) => f.side === side), theirs = result.shots.find((f: any) => f.side !== side)
-    let them: Flight | null = null
-    if (theirs) {
-      const part = incomingPart(theirs.track, theirs.impact, sectors[seat], sectors[other(seat)])
-      const share = theirs.track.length ? part.length / theirs.track.length : 0
-      them = part.length > 1 ? { n: theirs.n, track: short(part), playback: Math.max(1.5, theirs.playback * share), seconds: theirs.seconds * share, impact: theirs.impact && { x: theirs.impact.x, z: theirs.impact.z } } : null
-    }
-    return {
-      round: result.round, wind: result.wind,
-      mine: mine ? {
-        n: mine.n, track: short(mine.track), playback: mine.playback, seconds: mine.seconds,
-        impact: mine.impact && { x: mine.impact.x, z: mine.impact.z }, aim: { ...mine.aim }, target: { ...mine.order.target },
-        seen: mine.seen.map((x: any) => ({ side: x.side, id: x.id }))
-      } : null,
-      theirs: them,
-      moved: result.moves[side] ? { to: { ...result.moves[side].to } } : null,
-      collapsed: (result.front.collapsed ?? []).map((c: any) => ({ side: c.side, segment: c.segment }))
-    }
-  }) as [Played, Played]
+  const last = ([0, 1] as Seat[]).map(seat => playedFor(match, result, sideOf(seat)) as Played) as [Played, Played]
   const g = enter({ ...game, match, last }, 'resolve', now)
   return match.outcome ? enter(g, 'over', now) : g
 }

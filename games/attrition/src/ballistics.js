@@ -9,9 +9,10 @@
 // The same inputs always give the same result.
 import { heightAt, random } from './terrain.js'
 import { simulate, G, STEP, WIND_PUSH, MAX_FLIGHT } from './sim.js'
+import { CARDS } from './cards.js'
 
 export { G, STEP, WIND_PUSH, MAX_FLIGHT }
-export const MUZZLE = 380 // m/s at full charge: any point of a 10 km map is in reach
+export const MUZZLE = CARDS.battery.muzzle // m/s at full charge (the battery's card): about 6 km on flat ground
 export const WIND_MAX = 12 // m/s
 export const PLAYBACK = 9 // the flight plays back this many times faster than real time…
 export const LONGEST = 6, SHORTEST = 2.5 // …but lasts no more than LONGEST seconds on screen, and no less than SHORTEST (or its own length)
@@ -104,4 +105,17 @@ export function solve(t, from, to, wind = STILL, el = 40, tries = 8) {
     o.az = ((o.az - Math.atan2(m.right, range) / RAD) % 360 + 360) % 360
   }
   return best || { ...o, impact: null, off: Infinity }
+}
+
+/**
+ * Whether a battery at `from` can reach `to` at all: a full-charge shell at
+ * 45° in still air, on the real ground, along the bearing, lands at least
+ * as far. Returns { ok, reach } (reach: metres that shell carried).
+ */
+export function reaches(t, from, to) {
+  const d = Math.hypot(to.x - from.x, to.z - from.z)
+  const az = ((Math.atan2(to.x - from.x, to.z - from.z) / RAD) + 360) % 360
+  const f = fire(t, from, { az, el: 45, charge: 100 }, STILL)
+  const reach = f.impact ? Math.hypot(f.impact.x - from.x, f.impact.z - from.z) : Infinity
+  return { ok: reach >= d, reach }
 }

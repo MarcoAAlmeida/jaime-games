@@ -8,6 +8,11 @@
 //
 // Positions are map metres, as in terrain.js: x and z from 0 to the map's
 // size, y the height.
+//
+// Two kinds of body: shells, which fall under a flight model and stop where
+// they meet the ground; and movers (drones, driving batteries), which go from
+// point to point at their own speed each step and never strike the ground.
+// A round's resolve runs them all in one world for the round's game time.
 import { heightAt } from './terrain.js'
 
 export const G = 9.81 // m/s²
@@ -27,6 +32,33 @@ export const MODELS = {
 }
 
 /**
+ * Movers: each takes one step and returns the body's new position, or
+ * `done` with it when the body has arrived (it then ends, with an 'arrived'
+ * event). They change only the body's own bookkeeping.
+ */
+export const MOVERS = {
+  // a drone: along its route at `speed` m/s, `alt` m above the ground; a `loop` route starts again from its first point
+  drone(b, env, dt) {
+    let [x, , z] = b.pos, left = b.speed * dt
+    while (left > 1e-9 && b.next < b.route.length) {
+      const [tx, tz] = b.route[b.next], d = Math.hypot(tx - x, tz - z)
+      if (d > left) { x += (tx - x) * left / d; z += (tz - z) * left / d; left = 0; break }
+      x = tx; z = tz; left -= d; b.next++
+      if (b.next >= b.route.length && b.loop) b.next = b.loopFrom ?? 0
+    }
+    return { pos: [x, heightAt(env.ground, x, z) + b.alt, z], done: b.next >= b.route.length }
+  },
+  // a vehicle on the ground: straight to `goal`, at its speed for the ground under it (env.groundAt: 'sand' or 'rock')
+  vehicle(b, env, dt) {
+    let [x, , z] = b.pos
+    const [tx, tz] = b.goal, d = Math.hypot(tx - x, tz - z), step = b.speeds[env.groundAt(x, z)] * dt
+    const done = d <= step
+    if (done) { x = tx; z = tz } else { x += (tx - x) * step / d; z += (tz - z) * step / d }
+    return { pos: [x, heightAt(env.ground, x, z), z], done }
+  },
+}
+
+/**
  * Moves every body in `world` until all have ended or `until` seconds of
  * simulated time have passed. world = { ground, wind: { speed, dir },
  * bodies: [{ id, model, pos: [x, y, z], vel: [x, y, z], ...anything }] };
@@ -36,13 +68,13 @@ export const MODELS = {
  *   time:   simulated seconds run
  *   bodies: those still flying (copies; the world is not changed)
  *   tracks: { [id]: [[x, y, z], …] } every 0.2 s, from the start to the end
- *   events: [{ t, type: 'impact' | 'lost', id, at: { x, y, z } }] in the
- *           order they happened ('lost': it left the map)
+ *   events: [{ t, type: 'impact' | 'lost' | 'arrived', id, at: { x, y, z } }] in the
+ *           order they happened ('lost': it left the map; 'arrived': a mover at its end)
  */
 export function simulate(world, until = MAX_FLIGHT) {
   const t = world.ground, w = world.wind || { speed: 0, dir: 0 }
-  const env = { push: [WIND_PUSH * w.speed * Math.sin(w.dir * RAD), WIND_PUSH * w.speed * Math.cos(w.dir * RAD)] }
-  let live = world.bodies.map(b => ({ ...b, pos: [...b.pos], vel: [...b.vel] }))
+  const env = { push: [WIND_PUSH * w.speed * Math.sin(w.dir * RAD), WIND_PUSH * w.speed * Math.cos(w.dir * RAD)], ground: t, groundAt: world.groundAt || (() => 'sand') }
+  let live = world.bodies.map(b => ({ ...b, pos: [...b.pos], vel: [...(b.vel || [0, 0, 0])], route: b.route && b.route.map(p => [...p]) }))
   const tracks = {}, events = []
   for (const b of live) tracks[b.id] = [[...b.pos]]
   const sub = t.cell / 2
@@ -53,6 +85,14 @@ export function simulate(world, until = MAX_FLIGHT) {
     steps++
     const next = []
     for (const b of live) {
+      if (MOVERS[b.model]) { // a mover: its own step, no ground to strike
+        const m = MOVERS[b.model](b, env, STEP)
+        b.pos = m.pos
+        if (m.done) { tracks[b.id].push([...m.pos]); events.push({ t: time + STEP, type: 'arrived', id: b.id, at: { x: m.pos[0], y: m.pos[1], z: m.pos[2] } }); continue }
+        if (steps % TRACK_EVERY === 0) tracks[b.id].push([...m.pos])
+        next.push(b)
+        continue
+      }
       const [ax, ay, az] = MODELS[b.model](b, env)
       const [x, y, z] = b.pos, [vx, vy, vz] = b.vel
       const nx = x + vx * STEP + 0.5 * ax * STEP * STEP
@@ -73,6 +113,7 @@ export function simulate(world, until = MAX_FLIGHT) {
     live = next
     time += STEP
   }
+  for (const b of live) { const last = tracks[b.id].at(-1); if (last[0] !== b.pos[0] || last[2] !== b.pos[2]) tracks[b.id].push([...b.pos]) } // where each still going stands at the end
   events.sort((a, b) => a.t - b.t)
   return { time, bodies: live, tracks, events }
 }
