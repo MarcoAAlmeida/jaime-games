@@ -485,6 +485,8 @@ These may bring a change of board (the front's grid, hexes or not) that track C 
 - units and buildings with their own art, matching the look of the cast, made in boterie;
 - what was planned as "Feel": debris and collapsing buildings, a livelier front, scorched ground, wind you can see; and the sound design redone.
 
+Decided on 2026-12-25 (Marco): **the world becomes 3D, made in code** (many small terraced tiles, props from simple shapes, sun, shadows, tilt-shift), and **the pieces become 3D models in the game**, so the shell camera keeps working from any angle and the camera keeps all its moves. The pieces come from a 3D model pipeline in boterie. Far out, pieces show as markers; close in, as models. The research is in `jaime/research/attrition/`.
+
 The fog of war's look (no more green stain along shell paths) follows from track A.
 
 **D · Strategy.** The game of strategic decisions in "Direction": a setup phase with choices that differ by faction, and new unit types (recon and attack drones, missiles, air and missile defence). It waits on A for the rules and on B for opponents that can cope with choices.
