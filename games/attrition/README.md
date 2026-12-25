@@ -3,7 +3,7 @@
 Turn-based artillery on a desert front you can scar. The concept and the
 plan are in [concepts/attrition/README.md](../../concepts/attrition/README.md).
 
-## Now: slice 4, two players (on slices 2 to 3c: the battery, playable, voices and smoke, the front, sound, advisors)
+## Now: slice 5, drones and real ranges (on slices 2 to 4: the battery, playable, voices and smoke, the front, sound, advisors, two players)
 
 A seeded desert seen from above, full screen, with slice 0's gestures (pan,
 pinch, twist to turn, two-finger tilt, the compass, and a button beside it
@@ -21,8 +21,8 @@ that centres the map) and the tactical screen over it.
   settles.
 
 - **Setup.** Before round 1 you lay out your sector (the west third): your
-  battery, and a barracks and a fuel depot in each segment (the map's thirds,
-  north, centre and south). The seed gives a first layout; pick a piece and
+  battery, your drone base (anywhere in your sector), and a barracks and a
+  fuel depot in each segment (the map's thirds, north, centre and south). The seed gives a first layout; pick a piece and
   tap where it goes, then START. The enemy's layout, in the east third, comes
   from the seed too and stays hidden.
 - **Advisors.** Your staff is the interface: a column of five chips at the
@@ -38,17 +38,28 @@ that centres the map) and the tactical screen over it.
   themselves; none blocks the game.
 - **Orders** stand until you change them, round after round. Fire control's
   dossier: FIRE ON PRIMARY (the top of Intelligence's list), MANUAL (a spot
-  you long-press on the map) or HOLD; the target and its note; SHOOT, or
-  SHOOT & MOVE toward a spot you tap; the bracket and the shots walking in;
-  the battery's XP, position, wind read and shells; and OVERRIDE, which
+  you long-press on the map) or HOLD; the target and its note, with a red
+  warning when it is out of range, the battery out of supply or driving;
+  SHOOT, or MOVE to a spot you tap; the bracket and the shots walking in;
+  the battery's XP, position and ground, supply, wind read and shells; and OVERRIDE, which
   sets azimuth, elevation and charge yourself (− and + step by 0.01, −− and
   ++ by 0.1, or type the value). Intelligence's dossier holds the target
   list, ranked battery, barracks, depot, emplacement and then by distance:
   new sightings go in by rank, ▲▼ reorder it and your order is kept, a
   destroyed target drops to the bottom, struck through. A tap on a target on
-  the map makes it the primary. The battery moves 250 m a round, only inside
-  a segment whose fuel depot stands; it is hit where it started the round and
-  stands at its new place when the round ends.
+  the map makes it the primary. Intelligence also gives the drone its orders
+  (below).
+- **The battery** (its unit card): a 245 m/s gun that reaches about 6 km on
+  flat ground, one shot a round. MOVE drives it straight to the spot, inside
+  your own sector, at 15 km/h on sand and 5 on rock (750 or 250 m a round),
+  and it fires no shot in a round it drives; it stops when it gets there.
+  It fires only within 3 km of a standing fuel depot of yours, and never at
+  a target out of its reach (only a full override, all three values, fires
+  anyway): the round's report says "No shot: out of range" or "no fuel depot
+  in reach". While you give your order the map shows the gun's reach (an
+  orange ring) and, when you are moving or out of supply, each standing
+  depot's 3 km (mint rings). A shell hits whatever stands under it when it
+  lands, so a battery that drives off in time gets away.
 - **The crew** works out elevation and charge and walks its shells in, long
   and short in turn. Its XP (from shots and hits) reads the wind more often
   and closes the bracket faster; a battery that stayed put last round gets a
@@ -56,10 +67,26 @@ that centres the map) and the tactical screen over it.
   moving starts the bracket again; any shot has a slim lucky chance. The
   panel shows the crew's level, whether it moved, and how far the bracket has
   closed.
-- **Fog.** A shell clears the fog 200 m either side of its path and 600 m
-  all round where it lands (the mint strip and circle); the enemy structures
-  under them are detected, drawn in red and given a panel. The shell camera
-  sees through the fog: whatever of the enemy's layout it flies over shows.
+- **Drones and the fog.** Only drones uncover the enemy. Intelligence sends
+  yours to one of their segments (NORTH, CENTRE, SOUTH: the enemy third of
+  that band) or RECALLs it home; the next round it takes off, or turns, by
+  the shortest straight route, and flies a diamond through the midpoints of
+  the segment's sides, over and over (one lap about 4.8 rounds at 40 km/h);
+  the diamond is drawn on the map and the drone flies along it in the
+  playback. Every hex its 1.2 km sensor covers is uncovered for good (the
+  enemy sector's ground no drone has covered is shaded, in 256 m hexes), and
+  every enemy building it covers is known for good, drawn in red, and goes on
+  the target list. The enemy battery is seen only while a drone covers it at
+  the round's end (red, ENEMY BATTERY, a target); otherwise its ghost stays
+  where it was last seen, grey, with the round (BATTERY? R12): shell it with
+  a manual target. Each enemy barracks rolls once a round at a drone within
+  1 km, surer the nearer, and kills one overhead (within 100 m); a drone
+  takes 3 hits, and a new one is ready a round after a loss, flying to the
+  same segment. Shells destroy the drone base, and its drone with it; it comes
+  back in another of your segments 1, 2, 3… rounds later each time. The
+  enemy's drone shows when it is over your ground. The front is always in
+  plain view, and your own things always known. The shell camera still sees
+  the enemy's layout it flies over, as before.
 - **The round** resolves every shell in one simulation, with a large shell
   camera while yours flies and a smaller INCOMING one in its corner on the
   enemy's (or the large one, if you held fire). No confirmations: the order
@@ -73,7 +100,8 @@ that centres the map) and the tactical screen over it.
   countdown (ORDERS 0:17, RESOLVE, REPORT 0:05), and the wind.
 - **Help.** Volumes for effects, voices and ambience, sound on or off (all
   remembered), auto-pause, replay the tutorial, restart the match, and
-  SURRENDER (tap twice), which ends the match as lost.
+  SURRENDER (tap twice), which ends the match as lost; and UNIT CARDS, every
+  number in the game. Each dossier ends with the cards of what it commands.
 - **The front.** Across the middle of no man's land each segment has a strip
   of hexes, 250 m across, four deep on each side of the line. A side's
   barracks, together, keep its front: each sends 2 replacements a round and
@@ -89,11 +117,17 @@ that centres the map) and the tactical screen over it.
   visible to both sides; each segment's balance is on the line ("4 v 4 ·
   HOLDING", "YOURS COLLAPSING 60%"), tracers fly across it all the time, and
   the report warns while you're outnumbered. Every number is in `FRONT`.
-- **The AI** commands the enemy battery in a match, in a Web Worker, from its
-  side's view alone and with the same crew. It shoots at what it has
-  detected (battery first) and otherwise hunts; normal and hard hunt where
-  the layout puts things and move when a shell lands near them, easy
-  searches at random and stays put. Its crew starts green, seasoned or elite.
+- **The AI** commands the enemy in a match, in a Web Worker, from its side's
+  view alone and with the same crew, and does all a player can. Its drone
+  goes over the segment it knows least of until it has found the barracks and
+  depot there (or flown two laps), then the next, then tours them a lap each
+  for your battery, and stays over your battery's last sighting; normal and
+  hard send a drone that was shot at elsewhere, easy picks one segment and
+  keeps it. It fires on the best target in reach (battery, barracks, depot,
+  base, then emplacements), shells a fresh ghost, drives back into supply
+  when out of it, drives toward a target it can't reach (staying in supply),
+  and (normal and hard) drives off a few hundred metres when a shell lands
+  near. Its crew starts green, seasoned or elite.
 - **The end.** You lose when your battery is destroyed or all three of your
   segments have collapsed, and win when that happens to the enemy; both in
   one round is a draw.
@@ -174,7 +208,10 @@ How a match differs from solo, kept small: the room, not the page, resolves
 and keeps the clocks; your side may be the east one; auto-pause and Help's
 tutorial don't stop the room's clocks; SURRENDER asks the room; SAME MAP and
 NEW MAP go back to the splash. Solo, the tutorial and the sandbox run in the
-page as before (the AI moves into the room in slice 5).
+page as before, and play back the same shape the room sends: `playedFor` in
+the rules, only what that side may see (its own shell, the enemy's over its
+own sector, its drive, its drone, the enemy drone over its ground). A match
+that started on slice 4's rules ends with the note, as slice 4 decided.
 
 Locally: `npm run dev:rooms` (the rooms Worker on 8787, with local R2 and
 D1; once, `npx wrangler d1 migrations apply jaime-games-matches --local -c
@@ -183,9 +220,11 @@ rooms/wrangler.jsonc`) beside the game's Vite server; the page talks to
 through the room's rules headless.
 
 **The rules the room runs.** `src/rules.js` is the one entry to the rules
-(controller, simulation, crew, front, ballistics, terrain, layout) that the
+(controller, simulation, crew, front, ballistics, terrain, layout, the unit
+cards and the hex board) that the
 page and the match room (`rooms/src/attrition.ts`) both use; the rooms Worker
-bundles these files where they are, with no copy. `RULES_VERSION` is in it.
+bundles these files where they are, with no copy. `RULES_VERSION` is in it
+(2 since slice 5); raise it with any change to a unit card.
 `scripts/check.mjs` fails if anything it reaches imports Babylon or touches
 the DOM. Measured in workerd (wrangler dev, 2026-12-24): making the 10 km
 terrain takes 0.8–0.9 s, done once when a room wakes; the busiest resolve of
@@ -211,11 +250,13 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 | `src/ground.js` | the terrain on screen: heights and marks as GPU textures; one 32×32 grid reused as tiles, fine near the camera and coarser far away (a quadtree), stitched where sizes meet; flat shading and colours in the shader; a crater uploads only its patch |
 | `src/camera.js` | the camera from above, tilt following zoom within limits; pan, pinch, twist to turn, two-finger or right-drag tilt and turn, wheel, tap, long press; `flyTo` |
 | `src/overlay.js` | on top of the map: a compass that turns with it (tap: north up), a ring under each finger, a label naming the gesture |
-| `src/sim.js` | the flight simulation: bodies with flight models, one fixed-step integrator (1/50 s) over the heightmap, events (impact, lost). No Babylon, no DOM |
-| `src/ballistics.js` | shells on the simulation, the wind for each round, a first solution, a solution walked in on the real ground, how far a shot missed |
+| `src/cards.js` | the unit cards: every number of the rules in real units (battery, drone, drone base, barracks, fuel depot, emplacement, shell, the round's 3 minutes, the board's tile); everything else reads them. No Babylon, no DOM |
+| `src/hex.js` | the board: pointy-top hexes 256 m across over the map (40 across 10 km), point ↔ hex, neighbours, distance, the hexes within a radius, sand and rock from the terrain. No Babylon, no DOM |
+| `src/sim.js` | the simulation: shells with flight models and movers (drones along a route, vehicles at the speed of the ground under them), one fixed-step integrator (1/50 s) over the heightmap for a round's 3 minutes, events (impact, lost, arrived). No Babylon, no DOM |
+| `src/ballistics.js` | shells on the simulation, the wind for each round, a first solution, a solution walked in on the real ground, whether a point is in reach, how far a shot missed |
 | `src/layout.js` | what a side lays out: the pieces, the segments, where a piece may stand, a layout from the seed |
 | `src/crew.js` | crew gunnery: the bracketing model, XP levels, the stationary bonus, the sure shot, luck; every number in `CREW` |
-| `src/controller.js` | the controller contract (version 4): each side's view, its standing order (fire on the primary, a manual target or hold; the ranked target list), a round resolved from the orders alone (gunnery, one simulation, damage, fog, the front, movement, the outcome); the event log with who may see each event, the input log, the dice; surrender |
+| `src/controller.js` | the controller contract (version 5): each side's view (what its drones uncovered, the buildings they found, the enemy battery seen or its ghost), its standing order (fire on the primary, a manual target or hold; the ranked target list; SHOOT or MOVE; the drone's segment or recall), a round resolved from the orders alone (drones and bases, gunnery within reach and supply, one simulation of shells, drones and drives, barracks against drones, sensors, damage where things stood, the front, the outcome); `playedFor`, what a side may see of a round; the event log with who may see each event, the input log, the dice; surrender |
 | `src/front.js` | the front's rules: the hex strip, emplacements placed, firing and knocked out, segments holding, collapsing and collapsed; every number in `FRONT`. No Babylon, no DOM |
 | `src/ai.js` | the built-in AI: an order from its side's view, at a difficulty (`DIFFICULTY`). No Babylon, no DOM |
 | `src/aiworker.js` | the AI's seat in the browser, a Web Worker |
@@ -238,8 +279,8 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 | `src/fullscreen.js` | full screen with no button |
 | `src/main.js` | the page: engine, the splash, the debug readout, the URL parameters |
 | `public/manifest.webmanifest` | installed to the home screen: full screen, landscape |
-| `scripts/check.mjs` | runs with `npm run check`: same seed, same map; a crater digs and scorches; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; bodies fly the same together or alone; a headless match ends the same from the same seed and orders, and a view holds nothing hidden; movement needs a depot; a moving battery is hit where it started; a path detects only what it flew over; the front holds with equal barracks and is overwhelmed with fewer, and losing it all loses; both nations' scripts have every event, a name for every role, and only the values each event gives; an AI-against-AI match ends, the same way from the same seed; a stationary crew hits within N at every level; win, lose, draw, surrender; every event kind has a route, every dossier renders every round of an AI match and opening them leaves nothing unread |
-| `scripts/tune.mjs` | `npm run tune -w games/attrition [-- trials seed]`: many crews walk shells in at each XP level, stationary and moving; prints the shots they needed |
+| `scripts/check.mjs` | runs with `npm run check`: same seed, same map; a crater digs and scorches; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; bodies fly the same together or alone; a headless match ends the same from the same seed and orders, and a view holds nothing hidden; the gun reaches about 6 km; point ↔ hex both ways, neighbours and distance, sand and rock; a drone's lap is 4 to 5 rounds, it flies its card's speed, uncovered ground never comes back, recall lands it, a barracks kills one overhead and its chance falls with distance, a new one a round later; the enemy battery seen, then a ghost; found buildings stay known; per-seat views and playbacks leak nothing, every round of an AI match; a battery drives 750 m on sand and 250 on rock, no shot that round, only inside its sector, no shot out of range or supply, and gets away from a shell by driving; the drone base comes back after 1, 2, 3 rounds in another segment; the front holds with equal barracks and is overwhelmed with fewer, and losing it all loses; both nations' scripts have every event, a name for every role, and only the values each event gives; an AI-against-AI match ends, the same way from the same seed; a stationary crew hits within N at every level; win, lose, draw, surrender; every event kind has a route, every dossier renders every round of an AI match and opening them leaves nothing unread |
+| `scripts/tune.mjs` | `npm run tune -w games/attrition [-- trials seed matches]`: many crews walk shells in at each XP level, stationary and moving, out to the gun's reach; then the rules' numbers from the cards: a drone's lap, a battery's drive a round on sand and rock, matches between AIs (rounds, how they end, drone losses), and how often a drone dies passing a barracks by distance |
 
 `npm run dev -w games/attrition` serves it on port 5176, also to phones on
 the local network.

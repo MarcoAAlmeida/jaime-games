@@ -253,18 +253,26 @@ body[data-phase=setup]:not(.touring) #chips, body[data-phase=resolve] #chips { d
 #dossier .head b { font: 700 13px var(--mono); letter-spacing: .14em; color: var(--orange); }
 #dossier .head .k { font: 600 11px var(--mono); }
 #showBtn { margin-left: auto; padding: 3px 10px; border: 1px solid #feb16880; color: var(--orange); font: 700 11px var(--mono); letter-spacing: .08em; }
-#dosBody { flex: 1; min-height: 0; }
+#dosBody { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
 #dosBody button { font: 700 11px var(--mono); letter-spacing: .06em; padding: 5px 9px; border: 1px solid var(--line); color: var(--ink); }
 #dosBody button[aria-pressed=true] { background: var(--orange); border-color: var(--orange); color: #1d1410; }
 #dosBody p { margin: 6px 0 0; }
 #dossier .lab { display: block; margin-bottom: 4px; font: 700 10.5px var(--mono); letter-spacing: .12em; color: var(--mute); }
 #dossier .small { font-size: 11px; }
 #dossier .mono { font-family: var(--mono); }
-#dossier .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 22px; height: 100%; }
+#dossier .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px 22px; flex: 1; min-height: 0; }
 #dossier .col { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
 #dossier .col.tight { gap: 3px; }
 #dossier .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 #dossier .row.three button { flex: 1; }
+#dossier .row.four button { flex: 1; padding-left: 4px; padding-right: 4px; }
+#dossier .warn { margin-top: 2px; font: 700 10.5px var(--mono); letter-spacing: .04em; color: var(--danger); }
+/* the unit cards: what each dossier commands, at its foot; all of them in Help (src/cards.js) */
+#dossier .cards { flex: none; display: grid; gap: 3px; }
+#dossier .card { display: grid; grid-template-columns: 128px 1fr; gap: 8px; padding: 2px 8px; border-left: 2px solid var(--line); font-size: 10.5px; line-height: 1.25; color: var(--mute); }
+#dossier .card b { font: 700 10px var(--mono); letter-spacing: .08em; color: var(--ink); }
+#dossier .cols ~ .cards .card span, #dossier .segs ~ p ~ .cards .card span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#dossier .drone .row { margin-bottom: 4px; }
 #dossier .row.split { justify-content: space-between; flex-wrap: nowrap; }
 #dossier .box { display: flex; flex-direction: column; gap: 2px; padding: 6px 10px; background: #2a211d; box-shadow: inset 3px 0 0 var(--orange); }
 #dossier .box b { font: 700 13px var(--hud); }

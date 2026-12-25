@@ -4,13 +4,17 @@
 // tabs, and lists kept to what fits. They read your side's view and its
 // events (src/controller.js); the buttons carry data-act, and the screen
 // (src/screen.js) handles them. Positions are map metres.
-//   fire:   fire on PRIMARY / MANUAL / HOLD, the target, SHOOT or SHOOT & MOVE, the bracket,
+//   fire:   fire on PRIMARY / MANUAL / HOLD, the target, SHOOT or MOVE, the bracket, range and supply,
 //           the walking-in log, the battery, and the override (azimuth, elevation, charge)
-//   intel:  the priority list (▲▼ to reorder; top is the primary), and the report by round from the events
-//   front:  each segment's balance; supply: the fuel depots and where the battery can move; help: settings
+//   intel:  the drone's orders, the priority list (▲▼ to reorder; top is the primary), and the report by round
+//   front:  each segment's balance; supply: the fuel depots and their reach; help: settings, and every unit card
+// Each dossier ends with the unit cards of what it commands (src/cards.js), written from their numbers.
 import { miss } from './ballistics.js'
 import { outlook, levelFor } from './crew.js'
 import { segmentOf, SEGMENTS } from './layout.js'
+import { CARDS, ROUND, reachOnFlat, kmh, roundSeconds } from './cards.js'
+import { FRONT } from './front.js'
+import { groundAt } from './hex.js'
 
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 export const km = m => m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`
@@ -21,6 +25,19 @@ export const bearing = (a, b) => ((Math.atan2(b.x - a.x, b.z - a.z) * 180 / Math
 export const targetName = t => t.kind === 'battery' ? 'Enemy battery' : t.kind === 'emplacement' ? `Emplacement · ${t.segment} front` : `Enemy ${t.name.replace(',', ' ·').toLowerCase()}`
 const missText = m => `${Math.round(Math.abs(m.long))} m ${m.long > 0 ? 'long' : 'short'}, ${Math.round(Math.abs(m.right))} m ${m.right > 0 ? 'right' : 'left'}`
 const label = t => `<span class="lab">${t}</span>`
+const kmOf = m => `${+(m / 1000).toFixed(1)} km`
+
+/** The unit cards, as one line each, from their numbers: change a card and this follows. */
+export const CARD_TEXT = {
+  battery: () => { const c = CARDS.battery; return `${c.muzzle} m/s · reaches about ${kmOf(reachOnFlat())} · ${c.shots} shot a round · ${c.speed.sand} km/h on sand, ${c.speed.rock} on rock · no shot in a round it drives · fires only within ${kmOf(CARDS.depot.supply)} of a standing depot` },
+  drone: () => { const c = CARDS.drone; return `${c.speed} km/h · sensor ${kmOf(c.sensor)} · ${c.hits} hits · a new one ${c.replace} round after a loss · one lap of a segment about ${lapRounds().toFixed(1)} rounds` },
+  base: () => { const c = CARDS.base; return `${c.perSide} a side · shells destroy it, and its drone · it comes back in another segment ${c.respawn.first}, ${c.respawn.first + c.respawn.more}, ${c.respawn.first + 2 * c.respawn.more}… rounds after each loss` },
+  barracks: () => { const a = CARDS.barracks.antiDrone; return `keeps ${FRONT.perBarracks} emplacements on the line, ${FRONT.supply} new a round · shoots at drones within ${kmOf(a.radius)}, certain within ${a.kill} m` },
+  depot: () => `supplies a battery within ${kmOf(CARDS.depot.supply)}`,
+  emplacement: () => { const c = CARDS.emplacement; return `reaches ${kmOf(c.range)} · ${c.hits} hits · ${Math.round(c.hit * 100)}% to hit` },
+}
+const lapRounds = () => { const w = 10240 / 3, side = Math.hypot(w / 2, w / 2); return 4 * side / kmh(CARDS.drone.speed) / roundSeconds() }
+const cardsOf = (...kinds) => `<div class="cards">${kinds.map(k => `<div class="card"><b>${esc(CARDS[k].name.toUpperCase())}</b><span>${esc(CARD_TEXT[k]())}</span></div>`).join('')}</div>`
 
 /**
  * ctx: { view(): the side's view, or null before the match; order: the screen's order
@@ -62,15 +79,17 @@ export function makeDossiers(ctx) {
     } else if (c) {
       const t = targets()[0]
       name = c.name; note = `Primary from Intelligence · ${t.kind === 'emplacement' ? 'on the front' : `seen R${seenRound(t)}`} · ${km(dist(b, c.point))}`
-    } else { name = 'No primary'; note = 'Nothing found to fire on yet: no shot. Long-press the map for a manual target.' }
+    } else { name = 'No primary'; note = 'Nothing found to fire on yet: no shot. Send the drone, or long-press the map for a manual target.' }
+    const warn = !b.alive ? '' : o.mode === 'move' && o.move ? 'DRIVING: no shot while the battery drives.'
+      : !b.supplied ? `NO SUPPLY: no standing fuel depot within ${kmOf(CARDS.depot.supply)}. Drive closer to one.`
+        : c && dist(b, c.point) > b.reach ? `OUT OF RANGE: ${km(dist(b, c.point))}, and the gun reaches about ${kmOf(b.reach)}. Drive closer.` : ''
     // the move
-    const fuel = v.me.depots.find(d => d.segment === segmentOf(ctx.size, b.z))?.alive
-    const moveNote = !fuel ? `No fuel: the ${segmentOf(ctx.size, b.z)} depot is lost`
-      : ctx.arm() === 'move' ? 'Tap the map where the battery goes'
-        : o.mode === 'shoot-and-move' && o.move ? `to ${km(dist(b, o.move))} away · ${Math.max(1, Math.ceil(dist(b, o.move) / 250))} round${dist(b, o.move) > 250 ? 's' : ''}`
-          : 'move: pick the spot on the map'
+    const ground = groundAt({ size: ctx.size, ground: v.map.ground }, b.x, b.z), each = kmh(CARDS.battery.speed[ground]) * roundSeconds()
+    const moveNote = ctx.arm() === 'move' ? 'Tap the map where the battery goes'
+      : o.mode === 'move' && o.move ? `to ${km(dist(b, o.move))} away · about ${Math.max(1, Math.ceil(dist(b, o.move) / each))} round${dist(b, o.move) > each ? 's' : ''}, no shots`
+        : `on ${ground}: ${km(each)} a round`
     const modeRow = `<div class="row"><button data-act="mode" data-v="shoot" aria-pressed="${o.mode === 'shoot'}">SHOOT</button>`
-      + `<button data-act="mode" data-v="shoot-and-move" aria-pressed="${o.mode === 'shoot-and-move'}"${fuel ? '' : ' disabled'}>SHOOT &amp; MOVE</button>`
+      + `<button data-act="mode" data-v="move" aria-pressed="${o.mode === 'move'}"${b.alive ? '' : ' disabled'}>MOVE</button>`
       + `<span class="k small">${esc(moveNote)}</span></div>`
     // the bracket, and this target's shots so far
     let bracket = '–', pct = 0
@@ -87,7 +106,8 @@ export function makeDossiers(ctx) {
       return `<div class="walk"><b>#${s.n}</b><span>${s.hits.some(h => h.side !== me()) ? 'hit' : m}</span><span class="k">${by}</span></div>`
     }).join('') : ''
     const lv = levelFor(b.xp), last = v.myShots.at(-1)
-    const facts = [['Experience', `XP ${b.xp} · ${lv.name}`], ['Position', `${b.moving ? 'Moved' : 'Stationary'} · ${segmentOf(ctx.size, b.z)}`],
+    const facts = [['Experience', `XP ${b.xp} · ${lv.name}`], ['Position', `${b.moving ? 'Moved' : 'Stationary'} · ${segmentOf(ctx.size, b.z)} · ${ground}`],
+      ['Supply', b.supplied ? 'in a depot\'s reach' : 'NONE: no shot'],
       ['Wind', `${v.wind.speed.toFixed(1)} m/s${last ? ` · ${last.crew.windRead ? 'read right' : 'misread'}` : ''}`], ['Shells', `${v.myShots.length} fired`]]
     const rows = [['az', 'Azimuth', '°'], ['el', 'Elevation', '°'], ['ch', 'Charge', '%']].map(([k, t, u]) => `<div class="aim"><span>${t}</span>`
       + `<button class="step" data-act="nudge" data-k="${k}" data-by="-0.1" aria-label="${t} minus 0.1">−−</button><button class="step" data-act="nudge" data-k="${k}" data-by="-0.01" aria-label="${t} minus 0.01">−</button>`
@@ -96,7 +116,7 @@ export function makeDossiers(ctx) {
     return `<div class="cols fire">
       <div class="col">
         <div>${label('FIRE ON · KEPT UNTIL YOU CHANGE IT')}<div class="row three">${modes}</div></div>
-        <div class="box"><b>${esc(name)}</b><span class="k">${esc(note)}</span></div>
+        <div class="box"><b>${esc(name)}</b><span class="k">${esc(note)}</span>${warn ? `<span class="warn">${esc(warn)}</span>` : ''}</div>
         ${modeRow}
         <div class="row"><span class="k w">Bracket</span><span class="meter"><i style="width:${pct}%"></i></span><span class="mono small">${esc(bracket)}</span></div>
         <div class="log">${walk || (c ? '<span class="k small">No shots at this target yet.</span>' : '')}</div>
@@ -106,7 +126,7 @@ export function makeDossiers(ctx) {
         <div class="row split">${label('OVERRIDE')}<button data-act="override" aria-pressed="${!!o.override}">${o.override ? 'ON · CREW WATCHES' : 'OFF · THE CREW AIMS'}</button></div>
         <div class="aims${o.override ? '' : ' off'}">${rows}</div>
       </div>
-    </div>`
+    </div>${cardsOf('battery')}`
   }
   /** The list as Intelligence shows it: emplacements are many, so one row per segment's, where its first stands, moving together. */
   function targetRows() {
@@ -120,12 +140,23 @@ export function makeDossiers(ctx) {
     }
     return rows
   }
-  const seenRound = t => ctx.view().detected.find(d => d.key === t.key)?.round ?? '?'
+  const seenRound = t => t.kind === 'battery' ? ctx.view().enemy.battery?.round ?? '?' : ctx.view().detected.find(d => d.key === t.key)?.round ?? '?'
+  /** The drone: its state, and its orders (a segment of the enemy's to fly over, or home). */
+  function drone() {
+    const v = ctx.view(), d = v.me.drone, base = v.me.base, o = ctx.order
+    const state = !base.alive ? `LOST WITH ITS BASE · base back in R${base.back}`
+      : d.state === 'down' ? `SHOT DOWN · the next one is ready in R${d.ready}`
+        : d.state === 'home' ? (d.segment ? 'AT THE BASE · takes off this round' : 'AT THE BASE')
+          : d.state === 'back' ? `FLYING HOME · ${d.hp} of ${CARDS.drone.hits} hits left` : `OVER THEIR ${d.segment.toUpperCase()} · ${d.hp} of ${CARDS.drone.hits} hits left`
+    const want = o.drone || d.segment
+    const btn = (id, t) => `<button data-act="drone" data-v="${id}" aria-pressed="${id === 'recall' ? o.drone === 'recall' : want === id && o.drone !== 'recall'}">${t}</button>`
+    return `<div class="drone">${label(`DRONE ${d.n} · ${state}`)}<div class="row four">${btn('north', 'NORTH')}${btn('centre', 'CENTRE')}${btn('south', 'SOUTH')}${btn('recall', 'RECALL')}</div></div>`
+  }
 
   // ---------- intelligence ----------
   function intel() {
     const v = ctx.view(), rows = targetRows()
-    const MAX = 8 // what fits without scrolling; the rest, by rank, below
+    const MAX = 5 // what fits without scrolling under the drone; the rest, by rank, below
     const shown = rows.slice(0, MAX)
     const html = shown.map((r, i) => {
       const name = r.kind === 'emplacement' ? `Emplacements · ${r.segment} front` : targetName(r.t)
@@ -144,14 +175,16 @@ export function makeDossiers(ctx) {
     const at = tabs.includes(ctx.ui.round) ? ctx.ui.round : ended
     const rep = ended >= 1 ? reportOf(at) : [['', 'k', 'The first report comes after round 1.']]
     const det = kind => v.detected.filter(d => d.kind === kind), mineGone = kind => det(kind).filter(d => !d.alive).length
-    const bat = det('battery')[0]
-    const tally = [['Battery', bat ? (bat.alive ? 'found' : 'destroyed') : 'not found', bat ? (bat.alive ? 'o' : 'm') : 'k'],
+    const g = v.enemy.battery
+    const tally = [['Battery', g ? (g.seen ? 'in sight' : `last seen R${g.round}`) : 'not found', g ? (g.seen ? 'o' : '') : 'k'],
+      ['Base', det('base').some(d => d.alive) ? 'found' : det('base').length ? 'destroyed' : 'not found', det('base').some(d => d.alive) ? 'o' : ''],
       ['Barracks', `${det('barracks').length} of 3${mineGone('barracks') ? ` · ${mineGone('barracks')} gone` : ''}`, mineGone('barracks') ? 'm' : ''],
       ['Depots', `${det('depot').length} of 3${mineGone('depot') ? ` · ${mineGone('depot')} gone` : ''}`, mineGone('depot') ? 'm' : '']]
     return `<div class="cols intel">
       <div class="col tight">
+        ${drone()}
         ${label('TARGETS · TOP IS PRIMARY')}
-        ${html || '<span class="k small">Nothing to target yet. Your shells\' paths will find things.</span>'}${more}${goneLine}
+        ${html || '<span class="k small">Nothing to target yet. Send the drone: what it flies over, it finds.</span>'}${more}${goneLine}
         <span class="k small hint">long-press the map: manual target</span>
       </div>
       <div class="col">
@@ -159,7 +192,7 @@ export function makeDossiers(ctx) {
         ${rep.map(([k, cls, x]) => `<div class="rep"><b class="${cls}">${k}</b><span>${esc(x)}</span></div>`).join('')}
         <div class="tally">${tally.map(([k, x, cls]) => `<div><span class="k">${k}</span><b class="${cls}">${x}</b></div>`).join('')}</div>
       </div>
-    </div>`
+    </div>${cardsOf('drone', 'base')}`
   }
   const lostRound = t => ctx.view().events.find(e => e.type === 'lost' && e.touched.side === t.side && e.touched.id === t.id)?.round
   /** One round's report, from the events you saw: [[heading, colour class, text]]. */
@@ -182,14 +215,20 @@ export function makeDossiers(ctx) {
       out.push(['INCOMING', near.d < 500 ? 'd' : '', `Landed ${Math.round(near.d)} m from our ${near.q.name.toLowerCase()}. Nothing lost.`])
     }
     const found = ours.filter(e => e.type === 'detected')
-    if (found.length) out.push(['FOUND', 'o', `The shell's path showed us their ${found.map(e => e.touched.name.toLowerCase()).join(', ')}.`])
+    if (found.length) out.push(['FOUND', 'o', `The drone found their ${found.map(e => e.touched.name.toLowerCase()).join(', ')}.`])
+    const sighted = ours.find(e => e.type === 'sighted')
+    if (sighted) out.push(['SIGHTED', 'o', `The drone saw their battery at grid ${(sighted.at.x / 1000).toFixed(1)} · ${(sighted.at.z / 1000).toFixed(1)}.`])
+    for (const e of ev.filter(e => e.type === 'drone-lost')) out.push(['DRONE', e.touched.side === mine ? 'd' : 'm', e.touched.side === mine ? `Our drone is lost${e.why === 'with its base' ? ', with its base' : ', shot down'}.` : `We shot down their drone${e.why === 'overhead' ? ' overhead' : ''}.`])
+    for (const e of ev.filter(e => e.type === 'drone-hit' && e.touched.side === mine && e.hp > 0)) out.push(['DRONE', 'd', `Our drone was hit: ${e.hp} left.`])
+    for (const e of ev.filter(e => e.type === 'base-destroyed')) out.push(['BASE', e.touched.side === mine ? 'd' : 'm', e.touched.side === mine ? `Our drone base is destroyed: back in round ${e.back}.` : 'We destroyed their drone base.'])
+    if (ev.some(e => e.type === 'base-reappeared')) out.push(['BASE', 'o', 'Our drone base is up again, in another segment.'])
     for (const e of ev.filter(e => ['collapsing', 'collapsed'].includes(e.type))) {
       const us = e.touched.side === mine
       out.push(['FRONT', us ? 'd' : 'm', e.type === 'collapsed' ? `${us ? 'Our' : 'Their'} ${e.touched.segment} segment has collapsed.` : `${us ? 'Our' : 'Their'} ${e.touched.segment} line is being pushed back.`])
     }
     const end = ev.find(e => e.type === 'outcome')
     if (end) out.push(['END', end.winner === mine ? 'm' : 'd', v.outcome ? `${cap(v.outcome.result)}: ${v.outcome.reason}.` : 'The match is over.'])
-    return out.length ? out.slice(0, 5) : [['', 'k', 'Nothing to report.']]
+    return out.length ? out.slice(0, 6) : [['', 'k', 'Nothing to report.']]
   }
 
   // ---------- the front ----------
@@ -207,30 +246,32 @@ export function makeDossiers(ctx) {
         + `<span class="mono small ${state[1]}">${state[0]}</span><span class="bar"><i style="width:${100 * g.mine / total}%"></i></span><span class="k small">${esc(note)}</span></div>`
     }).join('')
     return `<div class="segs">${cards}</div>
-      <p class="k">Our barracks: ${ours.length ? ours.join(', ') : 'none'} standing. Theirs known: ${theirs.length ? theirs.map(d => d.segment + (d.alive ? '' : ' (destroyed)')).join(', ') : 'none'}. Equal counts hold; one fewer and the line is pushed back, folding after about 8 rounds.</p>`
+      <p class="k">Our barracks: ${ours.length ? ours.join(', ') : 'none'} standing. Theirs known: ${theirs.length ? theirs.map(d => d.segment + (d.alive ? '' : ' (destroyed)')).join(', ') : 'none'}. Equal counts hold; one fewer and the line is pushed back, folding after about 8 rounds.</p>${cardsOf('barracks', 'emplacement')}`
   }
 
   // ---------- logistics ----------
   function supply() {
-    const v = ctx.view(), b = v.me.battery, here = segmentOf(ctx.size, b.z)
+    const v = ctx.view(), b = v.me.battery, r = CARDS.depot.supply
     const depots = SEGMENTS.map(g => { const d = v.me.depots.find(x => x.segment === g); return `<div class="line2"><span>${cap(g)}</span><b class="${d?.alive ? 'm' : 'd'}">${d?.alive ? 'STANDING' : 'LOST · BURNING'}</b></div>` }).join('')
-    const moves = SEGMENTS.map(g => {
-      const ok = v.me.depots.find(x => x.segment === g)?.alive
-      return `<div class="line2 move"><span class="k">${cap(g)}</span><span class="zone${ok ? ' ok' : ''}${g === here ? ' here' : ''}">${g === here ? 'BATTERY HERE' : ok ? 'fuel' : 'no fuel'}</span></div>`
+    const reach = SEGMENTS.map(g => {
+      const d = v.me.depots.find(x => x.segment === g), near = d?.alive && dist(b, d) <= r
+      return `<div class="line2 move"><span class="k">${cap(g)}</span><span class="zone${d?.alive ? ' ok' : ''}${near ? ' here' : ''}">${!d?.alive ? 'none' : near ? `IN REACH · ${km(dist(b, d))}` : `${km(dist(b, d))} away`}</span></div>`
     }).join('')
     return `<div class="cols">
       <div class="col">${label('FUEL DEPOTS')}${depots}<p>Shells fired: ${v.myShots.length}.${v.myShots.length ? ' I have the receipts.' : ''}</p></div>
-      <div class="col">${label('WHERE THE BATTERY CAN MOVE')}${moves}<p class="k small">The battery moves 250 m a round, only through segments whose depot stands.</p></div>
-    </div>`
+      <div class="col">${label('FROM THE BATTERY')}${reach}<p class="k small">${b.supplied ? 'The battery is supplied: it may fire.' : `No depot within ${kmOf(r)}: the battery can't fire until it drives back into reach of one.`} It drives without fuel.</p></div>
+    </div>${cardsOf('depot')}`
   }
 
   // ---------- help ----------
   function help() {
     const s = ctx.settings()
+    const tabs = `<div class="row tabs">${[['settings', 'SETTINGS'], ['cards', 'UNIT CARDS']].map(([id, t]) => `<button data-act="helptab" data-v="${id}" aria-pressed="${(ctx.ui.help || 'settings') === id}">${t}</button>`).join('')}</div>`
+    if (ctx.ui.help === 'cards') return `${tabs}<p class="k small">A round is ${ROUND.minutes} minutes. Every number in the game is on these cards.</p>${cardsOf('battery', 'drone', 'base', 'barracks', 'depot', 'emplacement')}`
     const vol = [['effects', 'Effects'], ['voices', 'Voices'], ['ambience', 'Ambience']]
       .map(([k, t]) => `<label class="vol"><span>${t}</span><input type="range" min="0" max="100" step="1" data-level="${k}" value="${Math.round(s.levels[k] * 100)}" style="--p:${Math.round(s.levels[k] * 100)}%"></label>`).join('')
-    return `<div class="cols help">
-      <div class="col">${label('SETTINGS')}${vol}
+    return `${tabs}<div class="cols help">
+      <div class="col">${vol}
         <div class="row"><button data-act="mute" aria-pressed="${s.muted}">${s.muted ? 'SOUND OFF' : 'SOUND ON'}</button><button data-act="autopause" aria-pressed="${s.autopause}">AUTO-PAUSE ${s.autopause ? 'ON' : 'OFF'}</button></div>
         <span class="k small">Auto-pause stops the clock when you lose a structure or a segment is pushed back.</span>
       </div>

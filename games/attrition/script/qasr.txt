@@ -102,7 +102,7 @@ intel: No shot this round. The most economical round of the war.
 
 # the fog cleared over something of theirs. {what}
 == report.found
-intel (pleased): The shell's path showed us their {what}. Now on the map, with a price tag.
+intel (pleased): The drone found their {what}. Now on the map, with a price tag.
 
 intel: New intelligence: enemy {what}, spotted. You may want to visit it.
 
@@ -178,8 +178,8 @@ barracks (grim): Lose one, it's two against three. They push us back a bit every
 barracks: So if we lose one, the gun must knock out one of theirs. Two against two, we hold again. A segment that's collapsed stays lost, mind.
 
 == explain.depot
-quartermaster: Mr. Adel, quartermaster. This fuel depot lets the battery move within its segment. Each move is costed, naturally.
-quartermaster (alarmed): Lose a depot and the battery can't drive in that segment. Lose them all and it sits still, waiting to be found.
+quartermaster: Mr. Adel, quartermaster. This fuel depot supplies the battery: it fires only within reach of one. Each shell is costed, naturally.
+quartermaster (alarmed): Lose a depot and the battery must drive to another before it fires again. Lose them all and it can only wait to be found.
 
 # ---------- the tutorial ----------
 == tutorial.start

@@ -102,7 +102,7 @@ intel: No shot this round. A strategic pause, to confuse them!
 
 # the fog cleared over something of theirs. {what}
 == report.found
-intel (pleased): Our shell has found their {what}! They can't hide from the people!
+intel (pleased): Our drone has found their {what}! They can't hide from the people!
 
 intel: Their {what}, exposed! It's on the map now. Go and say hello.
 
@@ -180,8 +180,8 @@ barracks (grim): Lose one, it's two against three. They push us back a bit every
 barracks: So if we lose one, the gun smashes one of theirs. Two against two, we dig in again. A fallen segment stays fallen, though.
 
 == explain.depot
-quartermaster: Auntie Noor, dear. This depot fuels the battery, so it can move within its segment. I made most of the fuel myself. Don't ask.
-quartermaster (alarmed): Lose a depot and the battery can't drive in that segment. Lose them all and it sits there like a fat goat.
+quartermaster: Auntie Noor, dear. This depot feeds the gun: she only fires within reach of one. I made most of the fuel myself. Don't ask.
+quartermaster (alarmed): Lose a depot and she must drive to another before she fires again. Lose them all and she sits there like a fat goat.
 
 # ---------- the tutorial ----------
 == tutorial.start
