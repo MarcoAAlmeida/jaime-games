@@ -7,7 +7,7 @@
 // they are. The room's Workers Build runs only when something under rooms/
 // changes, so a commit that changes the rules alone leaves the room on the old
 // ones (and a match between the new page and the old room can't start): with
-// RULES_VERSION, bump this line too. Built on rules 3.
+// RULES_VERSION, bump this line too. Built on rules 4.
 // Seat 0 plays side 1 (the west sector), seat 1 side 2 (the east).
 //
 //   waiting → setup → orders → resolve → report → orders … → over
@@ -329,7 +329,7 @@ export function record(game: Game) {
     file: { rulesVersion: game.rules, settings: game.settings, nations: game.nations, inputLog: logs.inputs, eventLog: logs.events, outcome: o, note: game.note },
     row: {
       id: game.id, started: game.started, ended: game.ended, nations: `${game.nations[0]} v ${game.nations[1]}`,
-      result: !o ? 'none' : o.winner === null ? 'draw' : `side ${o.winner} won`,
+      result: !o ? 'none' : o.winner === null ? (reasons.includes('rounds') ? 'stalemate' : 'draw') : `side ${o.winner} won`,
       reason: game.note ? 'rules' : String(reasons[0] ?? (o?.winner === null ? 'both out' : 'unknown')),
       rounds: o?.round ?? game.match.round, rules_version: game.rules
     }

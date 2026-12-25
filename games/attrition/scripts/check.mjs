@@ -5,7 +5,7 @@ import { makeTerrain, seedFrom, crater, heightAt } from '../src/terrain.js'
 import { fire, windFor, aimAt, solve, shell, reaches, LONGEST } from '../src/ballistics.js'
 import { simulate } from '../src/sim.js'
 import { makeMatch, viewFor, resolveRound, standIn, toOrder, struck, logsOf, surrender, playedFor, patternFor, SEEN, CRATER } from '../src/controller.js'
-import { CARDS, antiDroneChance, reachOnFlat, roundSeconds, kmh } from '../src/cards.js'
+import { CARDS, ROUND, antiDroneChance, reachOnFlat, roundSeconds, kmh } from '../src/cards.js'
 import { gridFor, hexAt, centreOf, neighbours, hexDistance, hexesWithin, groundOf } from '../src/hex.js'
 import { sectorsFor, seededLayout, segmentOf, bandOf, KINDS, whyNot } from '../src/layout.js'
 import { crewAim, outlook, CREW } from '../src/crew.js'
@@ -356,6 +356,19 @@ const events = []
   }
   const t = makeTerrain(seedFrom('near0'), size, 8), deep = { id: 'barracks-centre', kind: 'barracks', segment: 'centre' }
   assert.match(whyNot(t, sec[0], deep, 400, size / 2) || '', /too far from the front/, 'a barracks laid out deep in the rear is refused')
+}
+
+// ---------- the round cap: both still in after ROUND.max rounds, a stalemate ----------
+{
+  const { m, t } = big()
+  quiet(m)
+  m.round = ROUND.max - 1
+  resolveRound(m, t, { 1: held, 2: held })
+  assert.equal(m.outcome, null, 'the round before the cap, the match goes on')
+  resolveRound(m, t, { 1: held, 2: held })
+  assert.ok(m.outcome && m.outcome.winner === null && m.outcome.round === ROUND.max, `after round ${ROUND.max}, the match is over with no winner`)
+  for (const id of [1, 2]) assert.equal(viewFor(m, id).outcome.result, 'stalemate', 'both sides are told it is a stalemate')
+  assert.ok(m.events.some(e => e.type === 'outcome' && e.winner === null), 'an outcome event says so')
 }
 
 // ---------- the drone base ----------

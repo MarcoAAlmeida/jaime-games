@@ -9,6 +9,7 @@
 
 export const ROUND = {
   minutes: 3, // game time a round stands for: drones fly and batteries drive this long in a resolve
+  max: 60, // rounds: a match still going after this many ends in a stalemate (3 hours of game time)
 }
 export const roundSeconds = () => ROUND.minutes * 60
 export const kmh = v => v / 3.6 // km/h to m/s
@@ -48,7 +49,7 @@ export const CARDS = {
     name: 'Barracks',
     footprint: { w: 160, d: 100, h: 40 },
     antiDrone: { radius: 1000, kill: 100 }, // m: one roll a round per enemy drone this close; certain within `kill` (destroyed outright), falling to nothing at `radius`
-    fromFront: 3000, // m: it stands at most this far from the front line, always within reach of the enemy's gun
+    fromFront: 2400, // m: it stands at most this far from the front line (the map's centre; your sector's front edge is 1.7 km from it), well within reach of the enemy's gun
     // it also supplies the front: src/front.js (FRONT.supply, FRONT.perBarracks)
   },
   depot: {

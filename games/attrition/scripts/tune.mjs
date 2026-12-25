@@ -14,7 +14,7 @@ import { crewAim, levelFor, CREW } from '../src/crew.js'
 import { CRATER, makeMatch, viewFor, resolveRound, patternFor } from '../src/controller.js'
 import { sectorsFor, seededLayout } from '../src/layout.js'
 import { aiOrder, aiMemory, DIFFICULTY } from '../src/ai.js'
-import { CARDS, kmh, roundSeconds, reachOnFlat } from '../src/cards.js'
+import { CARDS, ROUND, kmh, roundSeconds, reachOnFlat } from '../src/cards.js'
 import { gridFor } from '../src/hex.js'
 
 const trials = Number(process.argv[2]) || 40, seedText = process.argv[3] || 'dunes', MATCHES = Number(process.argv[4]) || 12, MOST = 12
@@ -80,18 +80,18 @@ const fresh = (seed, t, levels = ['hard', 'hard']) => makeMatch({ seed, size, te
 }
 {
   // matches between AIs: how long they last, how they end, and how the drones fare near barracks
-  console.log(`\n${MATCHES} matches a pairing, on seeds ${seedText}-0.., stopped at 150 rounds`)
-  console.log(`${'pairing'.padEnd(14)}${cell('median')}${cell('p90')}${cell('capped')}${cell('battery')}${cell('front')}  drones: lost a match (shot down / overhead / with base), rounds aloft per loss, barracks hits a match`)
+  console.log(`\n${MATCHES} matches a pairing, on seeds ${seedText}-0.., median and p90 of the decided ones, a stalemate after ${ROUND.max} rounds`)
+  console.log(`${'pairing'.padEnd(14)}${cell('median')}${cell('p90')}${cell('stale')}${cell('battery')}${cell('front')}  drones: lost a match (shot down / overhead / with base), rounds aloft per loss, barracks hits a match`)
   for (const pair of [['hard', 'hard'], ['normal', 'hard'], ['easy', 'hard'], ['easy', 'easy']]) {
     const rounds = [], ends = { battery: 0, front: 0 }
     let capped = 0, lost = { 'shot down': 0, overhead: 0, 'with its base': 0 }, aloft = 0, hits = 0
     for (let k = 0; k < MATCHES; k++) {
       const s = seedFrom(`${seedText}-${k}`), t = makeTerrain(s, size, 8), m = fresh(s, t, pair), mem = { 1: aiMemory(pair[0]), 2: aiMemory(pair[1]) }
-      while (!m.outcome && m.round <= 150) {
+      while (!m.outcome) {
         resolveRound(m, t, { 1: aiOrder(viewFor(m, 1), mem[1]), 2: aiOrder(viewFor(m, 2), mem[2]) })
         for (const x of m.sides) if (x.drone.state === 'out' || x.drone.state === 'back') aloft++
       }
-      if (!m.outcome) capped++
+      if (Object.values(m.outcome.why).includes('rounds')) capped++ // a stalemate at the cap
       else { rounds.push(m.outcome.round); for (const w of Object.values(m.outcome.why)) if (w) ends[w] = (ends[w] || 0) + 1 }
       for (const e of m.events) {
         if (e.type === 'drone-lost') lost[e.why]++

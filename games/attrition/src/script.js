@@ -17,7 +17,7 @@ export const EVENTS = {
   'report.found': ['what'], 'report.lost': ['what'], 'report.incoming': ['distance', 'near'],
   'report.depotLost': ['segment'], 'report.barracksLost': ['segment', 'left'], 'report.enemyBarracksLost': ['segment'],
   'report.pushed': ['segments'], 'report.collapsed': ['segment'], 'report.enemyCollapsed': ['segment'],
-  'end.won': ['reason'], 'end.lost': ['reason'], 'end.draw': ['reason'],
+  'end.won': ['reason'], 'end.lost': ['reason'], 'end.draw': ['reason'], 'end.stalemate': ['reason'],
   'explain.battery': [], 'explain.barracks': [], 'explain.depot': [],
   'tutorial.start': [], 'tutorial.pan.phone': [], 'tutorial.pan.mouse': [], 'tutorial.zoom.phone': [], 'tutorial.zoom.mouse': [],
   'tutorial.turn.phone': [], 'tutorial.turn.mouse': [], 'tutorial.tilt.phone': [], 'tutorial.tilt.mouse': [],

@@ -44,7 +44,7 @@ import { heightAt, crater } from './terrain.js'
 import { aimAt, miss, windFor } from './ballistics.js'
 import { sectorsFor, seededLayout, pieces, nameOf, whyNot, KINDS } from './layout.js'
 import { makeMatch, viewFor, resolveRound, playedFor, toOrder, surrender, logsOf, CRATER } from './controller.js'
-import { CARDS } from './cards.js'
+import { CARDS, ROUND } from './cards.js'
 import { gridFor, centreOf } from './hex.js'
 import { DIFFICULTY } from './ai.js'
 import { makeFrontView } from './frontview.js'
@@ -648,7 +648,8 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed, side 
     showShots(); drawClock(); drawRings()
   }
   // ---------- the end of the match ----------
-  const END = { won: 'VICTORY', lost: 'DEFEAT', draw: 'DRAW' }
+  const END = { won: 'VICTORY', lost: 'DEFEAT', draw: 'DRAW', stalemate: 'STALEMATE' }
+  $('#turnMax').textContent = `/${ROUND.max}` // the round cap: the match ends in a stalemate after it
   function showEnd() {
     const o = myView.outcome
     phase = 'over'; document.body.dataset.phase = 'over'; drawClock()

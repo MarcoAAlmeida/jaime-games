@@ -168,6 +168,11 @@ intel (grim): It's over. {reason}. I'm reporting it as a victory anyway.
 == end.draw
 intel: A draw: {reason}. Which means we won, obviously.
 
+== end.stalemate
+intel: Stalemate: {reason}. The Chairman calls it a heroic defence of the status quo.
+
+intel: It's a stalemate: {reason}. I've filed it under "victories, pending".
+
 # ---------- tapping your own structures ----------
 == explain.battery
 fire-control: This is our gun, comrade. One gun, one crew, one pencil. Each round, give her a target, and somewhere to go if you like.

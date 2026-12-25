@@ -58,7 +58,7 @@ button:disabled { opacity: .4; cursor: default; }
 /* the match is over */
 #end { left: 50%; top: 50%; translate: -50% -50%; z-index: 6; width: min(460px, 86vw); padding: 22px 26px 20px; text-align: center; --aug-tl: 22px; --aug-br: 22px; }
 #endTitle { font: 700 40px var(--hud); letter-spacing: .2em; color: var(--orange); }
-#end.lost #endTitle { color: var(--danger); } #end.draw #endTitle { color: var(--mute); }
+#end.lost #endTitle { color: var(--danger); } #end.draw #endTitle, #end.stalemate #endTitle { color: var(--mute); }
 #endWhy { margin: 6px 0 18px; color: var(--mute); }
 #end .row { display: flex; gap: 10px; justify-content: center; }
 #end .row button { padding: 10px 14px; border: 1px solid #feb16880; font: 700 12px var(--mono); letter-spacing: .1em; }

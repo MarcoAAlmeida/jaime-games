@@ -9,8 +9,9 @@
 // whenever a change here would make a page and a room disagree, a unit
 // card's value included (src/cards.js). 1: slices 3 to 4; 2: slice 5 (drones,
 // range, driving, unit cards, the hex board); 3: barracks near the front, the
-// drone's square loop, the primary skipping targets out of reach.
-export const RULES_VERSION = 3
+// drone's square loop, the primary skipping targets out of reach; 4: a
+// stalemate after ROUND.max rounds, barracks within 2.4 km of the front.
+export const RULES_VERSION = 4
 
 export {
   CONTRACT, CRATER, FIRE, RANK, SEEN, DRONE_ORDERS,

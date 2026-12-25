@@ -166,6 +166,11 @@ intel (grim): It's over: {reason}. Write-off. Total.
 == end.draw
 intel: A draw: {reason}. Nobody won, and it cost everyone.
 
+== end.stalemate
+intel (grim): Stalemate: {reason}. Three hours of shelling, and the line hasn't moved a metre.
+
+intel (grim): We stop here: {reason}. Both sides will call it a victory in the papers.
+
 # ---------- tapping your own structures ----------
 == explain.battery
 fire-control: This is our battery, sir. One gun, one crew, one tablet. Each round give it a target, and if you like, somewhere to move.

@@ -25,7 +25,7 @@
 //              (the first is the primary), then destroyed structures at the bottom
 //     front: { emplacements: [{ id, side, x, z, segment, hp }],      // the front line: both sides see all of it
 //              segments: [{ segment, mine, theirs, state, theirState }] }, // state: holding | collapsing | collapsed
-//     outcome: null | { result: 'won' | 'lost' | 'draw', round, reason },
+//     outcome: null | { result: 'won' | 'lost' | 'draw' | 'stalemate', round, reason },
 //     events: [event],  // every event of the match this side may see, all rounds, oldest first (see below)
 //   }
 //   order = { fire: 'primary' | 'manual' | 'hold', manual: { x, z } | null, priorities: [key] | null,
@@ -71,7 +71,8 @@
 // The front fights by itself (src/front.js), decided in the same resolve. A
 // side is out when its battery is destroyed or all three of its segments
 // have collapsed; the last side in wins, and if the last ones go out in the
-// same round it is a draw.
+// same round it is a draw. A match with both still in after ROUND.max rounds
+// (src/cards.js) ends in a stalemate.
 //
 // Events (see "Events: what a match is made of" in the concept): everything
 // a resolve produces goes into the match's event log, match.events:
@@ -587,6 +588,10 @@ export function resolveRound(match, terrain, orders) {
     if (standing.length <= 1) {
       match.outcome = { winner: standing[0]?.id ?? null, round, why: out }
       emit(match, { type: 'outcome', t: T, side: match.outcome.winner, winner: match.outcome.winner, why: { ...out } })
+    } else if (round >= ROUND.max) { // the cap: both still in, nobody won
+      const why = Object.fromEntries(match.sides.map(s => [s.id, 'rounds']))
+      match.outcome = { winner: null, round, why }
+      emit(match, { type: 'outcome', t: T, side: null, winner: null, why: { ...why } })
     }
   }
   match.round++
@@ -687,6 +692,7 @@ export function outcomeFor(match, id) {
   const o = match.outcome
   if (!o) return null
   const said = { battery: ['your battery is destroyed', 'the enemy battery is destroyed'], front: ['your whole front has collapsed', 'the enemy\'s whole front has collapsed'], surrender: ['you surrendered', 'the enemy surrendered'], left: ['you left the match', 'the enemy left the match'] }
+  if (o.winner === null && Object.values(o.why).includes('rounds')) return { result: 'stalemate', round: o.round, reason: `${ROUND.max} rounds, and neither side broke` }
   if (o.winner === null) return { result: 'draw', round: o.round, reason: 'both sides went out in the same round' }
   const loser = Object.keys(o.why).find(k => o.why[k])
   return o.winner === id

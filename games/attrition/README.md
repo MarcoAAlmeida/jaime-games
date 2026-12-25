@@ -23,7 +23,8 @@ that centres the map) and the tactical screen over it.
 - **Setup.** Before round 1 you lay out your sector (the west third): your
   battery, your drone base (anywhere in your sector), and a barracks and a
   fuel depot in each segment (the map's thirds, north, centre and south); a
-  barracks stands within 3 km of the front line, so it is always within
+  barracks stands within 2.4 km of the front line (the map's centre, 0.7 km
+  into your sector), so it is always within
   reach of the enemy's gun and can't hide in the rear. The seed gives a first layout; pick a piece and
   tap where it goes, then START. The enemy's layout, in the east third, comes
   from the seed too and stays hidden.
@@ -235,13 +236,18 @@ terrain takes 0.8–0.9 s, done once when a room wakes; the busiest resolve of
 a hard-against-hard match took 19 ms, most take 4–6 ms. The Workers limit is
 30 s of CPU per request, so a round is far from it.
 
-**Slice 5's numbers** (`npm run tune`, 2026-12-25, rules 3, seed dunes, 12
+**A match lasts at most 60 rounds** (`ROUND.max`, 3 hours of game time; the
+counter at the top reads R12/60): with both sides still in after round 60,
+it ends in a STALEMATE.
+
+**Slice 5's numbers** (`npm run tune`, 2026-12-26, rules 4, seed dunes, 12
 matches a pairing): a drone flies 2 km a round and laps a segment's 8.21 km
 loop in 4.11 rounds; a battery drives 750 m a round on sand and 250 m on
 rock (this map is 30% rock); the gun reaches 6.12 km on flat ground. Hard
-against hard lasts 32 rounds (median; p90 41), normal against hard 32, easy
-against hard 16; most end with a battery destroyed, some (1 to 5 of 12) by
-the front. Easy against easy: median 12, 4 of 12 reach 150 rounds. A side
+against hard lasts 23 rounds (median of the decided matches; p90 31), normal
+against hard 23, easy against hard 14; about half end with a battery
+destroyed and half by the front; 1 of 12 is a stalemate. Easy against easy:
+median 11, 4 of 12 stalemates. A side
 loses about 2 drones a match against hard play, one every 26 rounds aloft:
 the loop keeps 680 m in from the edges, and a single pass only kills
 overhead (3 hits, one roll a round).
@@ -294,7 +300,7 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 | `src/fullscreen.js` | full screen with no button |
 | `src/main.js` | the page: engine, the splash, the debug readout, the URL parameters |
 | `public/manifest.webmanifest` | installed to the home screen: full screen, landscape |
-| `scripts/check.mjs` | runs with `npm run check`: same seed, same map; a crater digs and scorches; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; bodies fly the same together or alone; a headless match ends the same from the same seed and orders, and a view holds nothing hidden; the gun reaches about 6 km; point ↔ hex both ways, neighbours and distance, sand and rock; a drone's lap is 4 to 5 rounds and its sensor reaches every corner of the segment, it flies its card's speed, uncovered ground never comes back, recall lands it, a barracks kills one overhead and its chance falls with distance, a new one a round later; the enemy battery seen, then a ghost; found buildings stay known; per-seat views and playbacks leak nothing, every round of an AI match; a battery drives 750 m on sand and 250 on rock, no shot that round, only inside its sector, no shot out of range or supply, the primary skipping to the next target in reach, barracks within 3 km of the front and in the enemy gun's reach, and gets away from a shell by driving; the drone base comes back after 1, 2, 3 rounds in another segment; the front holds with equal barracks and is overwhelmed with fewer, and losing it all loses; both nations' scripts have every event, a name for every role, and only the values each event gives; an AI-against-AI match ends, the same way from the same seed; a stationary crew hits within N at every level; win, lose, draw, surrender; every event kind has a route, every dossier renders every round of an AI match and opening them leaves nothing unread |
+| `scripts/check.mjs` | runs with `npm run check`: same seed, same map; a crater digs and scorches; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; bodies fly the same together or alone; a headless match ends the same from the same seed and orders, and a view holds nothing hidden; the gun reaches about 6 km; point ↔ hex both ways, neighbours and distance, sand and rock; a drone's lap is 4 to 5 rounds and its sensor reaches every corner of the segment, it flies its card's speed, uncovered ground never comes back, recall lands it, a barracks kills one overhead and its chance falls with distance, a new one a round later; the enemy battery seen, then a ghost; found buildings stay known; per-seat views and playbacks leak nothing, every round of an AI match; a battery drives 750 m on sand and 250 on rock, no shot that round, only inside its sector, no shot out of range or supply, the primary skipping to the next target in reach, barracks within 2.4 km of the front and in the enemy gun's reach, a stalemate after the round cap, and gets away from a shell by driving; the drone base comes back after 1, 2, 3 rounds in another segment; the front holds with equal barracks and is overwhelmed with fewer, and losing it all loses; both nations' scripts have every event, a name for every role, and only the values each event gives; an AI-against-AI match ends, the same way from the same seed; a stationary crew hits within N at every level; win, lose, draw, surrender; every event kind has a route, every dossier renders every round of an AI match and opening them leaves nothing unread |
 | `scripts/tune.mjs` | `npm run tune -w games/attrition [-- trials seed matches]`: many crews walk shells in at each XP level, stationary and moving, out to the gun's reach; then the rules' numbers from the cards: a drone's lap, a battery's drive a round on sand and rock, matches between AIs (rounds, how they end, drone losses), and how often a drone dies passing a barracks by distance |
 
 `npm run dev -w games/attrition` serves it on port 5176, also to phones on
