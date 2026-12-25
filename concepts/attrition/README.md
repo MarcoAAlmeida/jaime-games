@@ -508,6 +508,7 @@ reaches), then 2, 3 and 9 (drones and the cameras).
     - REACHES ALL, a toggle at the top of SUPPLY: every reach at once, yours
       and the known enemy's (found barracks' anti-drone circles, the gun
       reach from the enemy battery's last known position), until turned off.
+11. **Tilting on a phone is hard.** The gesture is still there (camera.js: two fingers moving up or down together, read as tilt after 12 px), but it competes with two-finger pan and pinch and is hard to hit. Make it reliable: lock a two-finger gesture to tilt when both fingers move mostly vertically and in the same direction, keep pinch and twist for when they don't, give it a clearer response (TILT_SPEED), and consider a visible fallback (a small tilt slider by the compass, or the readout's TILT value draggable). Test on a real phone in landscape.
 
 ### Next: four tracks
 
