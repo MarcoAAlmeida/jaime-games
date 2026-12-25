@@ -7,7 +7,7 @@ import { simulate } from '../src/sim.js'
 import { makeMatch, viewFor, resolveRound, standIn, toOrder, struck, logsOf, surrender, playedFor, patternFor, SEEN, CRATER } from '../src/controller.js'
 import { CARDS, antiDroneChance, reachOnFlat, roundSeconds, kmh } from '../src/cards.js'
 import { gridFor, hexAt, centreOf, neighbours, hexDistance, hexesWithin, groundOf } from '../src/hex.js'
-import { sectorsFor, seededLayout, segmentOf, bandOf, KINDS } from '../src/layout.js'
+import { sectorsFor, seededLayout, segmentOf, bandOf, KINDS, whyNot } from '../src/layout.js'
 import { crewAim, outlook, CREW } from '../src/crew.js'
 import { random } from '../src/terrain.js'
 import { FRONT, cellsFor } from '../src/front.js'
@@ -172,8 +172,14 @@ const events = []
   const { m, t, size } = big()
   const p = patternFor(m, 1, 'centre'), per = p.reduce((a, q, i) => a + Math.hypot(p[(i + 1) % 4].x - q.x, p[(i + 1) % 4].z - q.z), 0)
   const lap = per / kmh(CARDS.drone.speed) / roundSeconds()
-  assert.ok(lap >= 4 && lap <= 5, `one lap of the diamond takes ${lap.toFixed(2)} rounds (4 to 5)`)
+  assert.ok(lap >= 4 && lap <= 5, `one lap of the loop takes ${lap.toFixed(2)} rounds (4 to 5)`)
   assert.ok(p.every(q => q.x >= m.sides[1].sector.x0 && q.x <= m.sides[1].sector.x1 && q.z >= size / 3 && q.z <= 2 * size / 3), 'over the enemy third of the band')
+  { // and its sensor reaches every point of the segment, corners and middle
+    const sx = m.sides[1].sector, near = (x, z) => Math.min(...p.map((a, i) => { const b = p[(i + 1) % 4], dx = b.x - a.x, dz = b.z - a.z, u = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz))); return Math.hypot(a.x + dx * u - x, a.z + dz * u - z) }))
+    let worst = 0
+    for (let x = sx.x0; x <= sx.x1; x += 50) for (let z = size / 3; z <= 2 * size / 3; z += 50) worst = Math.max(worst, near(x, z))
+    assert.ok(worst <= CARDS.drone.sensor, `its sensor reaches the whole segment, corners too (farthest point ${worst.toFixed(0)} m from the loop)`)
+  }
   // the barracks: certain within the kill radius, falling to nothing at the anti-drone radius
   const { kill, radius } = CARDS.barracks.antiDrone
   assert.deepEqual([antiDroneChance(0), antiDroneChance(kill), antiDroneChance(radius), antiDroneChance(radius + 1)], [1, 1, 0, 0], 'a barracks kills overhead, and can\'t reach past its radius')
@@ -307,6 +313,13 @@ const events = []
     const { m, t } = fresh(), b = part(m, 1, 'battery')
     const r = resolveRound(m, t, { 1: { fire: 'manual', manual: { x: b.x + 7500, z: b.z } }, 2: held })
     assert.ok(!r.shots.length && m.events.some(e => e.type === 'no-shot' && e.why === 'out of range'), 'a target out of reach isn\'t fired at: "out of range"')
+    // on the primary, the first target on the list in reach: one out of reach is skipped, and the launch says so
+    const { m: q, t: tq } = fresh(), qb = part(q, 1, 'battery'), far = part(q, 2, 'barracks-north'), close = part(q, 2, 'depot-centre')
+    Object.assign(far, { x: qb.x + 7000, z: qb.z }); Object.assign(close, { x: qb.x + 3500, z: qb.z })
+    q.sides[0].detected.push({ side: 2, id: far.id, round: 1, n: null }, { side: 2, id: close.id, round: 1, n: null })
+    const rq = resolveRound(q, tq, { 1: { fire: 'primary', priorities: [`2:${far.id}`, `2:${close.id}`] }, 2: held })
+    const fired = rq.shots.find(x => x.side === 1), said = q.events.find(e => e.type === 'launch' && e.side === 1)
+    assert.ok(fired && fired.key === `2:${close.id}` && said.skipped === `2:${far.id}`, 'with the primary out of reach, the battery fires on the next in reach, and says it skipped one')
     // out of a depot's supply: no shot either
     for (const x of m.sides[0].structures) if (x.kind === 'depot') x.alive = false
     assert.equal(viewFor(m, 1).me.battery.supplied, false, 'with no depot standing in reach, the view says it is out of supply')
@@ -327,6 +340,22 @@ const events = []
     assert.ok(!stay.alive, 'a shell that lands on a battery that stays destroys it')
     assert.ok(go.alive && go.r.moves[1].moved > 100, `one that drives off in time gets away (${go.r.shots[0].seconds.toFixed(0)} s of flight)`)
   }
+}
+
+// ---------- barracks stand near the front: always within the enemy gun's reach ----------
+{
+  const size = 10240, sec = sectorsFor(size)
+  for (let k = 0; k < 12; k++) {
+    const seed = seedFrom(`near${k}`), t = makeTerrain(seed, size, 8)
+    for (const x of sec) for (const g of ['north', 'centre', 'south']) {
+      const b = seededLayout(seed, t, x)[`barracks-${g}`]
+      assert.ok(Math.abs(b.x - size / 2) <= CARDS.barracks.fromFront, `a seeded barracks stands within ${CARDS.barracks.fromFront} m of the front line`)
+      const edge = sec.find(o => o.side !== x.side), gun = { x: edge.side === 2 ? edge.x0 + CARDS.battery.margin : edge.x1 - CARDS.battery.margin, z: b.z }
+      assert.ok(Math.hypot(gun.x - b.x, gun.z - b.z) < reachOnFlat() * 0.9, 'within reach of an enemy gun at its own sector\'s front edge')
+    }
+  }
+  const t = makeTerrain(seedFrom('near0'), size, 8), deep = { id: 'barracks-centre', kind: 'barracks', segment: 'centre' }
+  assert.match(whyNot(t, sec[0], deep, 400, size / 2) || '', /too far from the front/, 'a barracks laid out deep in the rear is refused')
 }
 
 // ---------- the drone base ----------

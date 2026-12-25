@@ -69,6 +69,7 @@ export function whyNot(t, sector, piece, x, z, placed = []) {
   const k = KINDS[piece.kind], hw = k.w / 2 + 20, hd = k.d / 2 + 20
   if (x < sector.x0 + hw || x > sector.x1 - hw) return 'outside your sector'
   if (z < hd || z > t.size - hd) return 'too near the map’s edge'
+  if (piece.kind === 'barracks' && Math.abs(x - t.size / 2) > CARDS.barracks.fromFront) return `too far from the front (at most ${CARDS.barracks.fromFront / 1000} km)`
   if (piece.segment) {
     const b = bandOf(t.size, piece.segment)
     if (z < b.z0 + hd || z > b.z1 - hd) return `outside the ${piece.segment} segment`
@@ -93,7 +94,8 @@ export function whyNot(t, sector, piece, x, z, placed = []) {
 export function seededLayout(seed, t, sector) {
   const rnd = random((seed ^ Math.imul(sector.side, 0x27d4eb2d)) >>> 0)
   const width = sector.x1 - sector.x0, toward = sector.rear === sector.x0 ? 1 : -1
-  const depth = { battery: [0.45, 0.85], base: [0.15, 0.55], barracks: [0.1, 0.4], depot: [0.3, 0.65] } // fractions of the sector, from the rear
+  const near = Math.max(0, (Math.abs(t.size / 2 - sector.rear) - CARDS.barracks.fromFront) / width) // barracks: no further from the front than their card allows
+  const depth = { battery: [0.45, 0.85], base: [0.15, 0.55], barracks: [Math.min(0.9, near + 0.02), Math.min(0.97, near + 0.3)], depot: [0.3, 0.65] } // fractions of the sector, from the rear
   const placed = []
   for (const p of pieces()) {
     const band = p.segment ? bandOf(t.size, p.segment) : { z0: t.size * 0.2, z1: t.size * 0.8 }

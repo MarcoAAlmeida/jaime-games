@@ -32,11 +32,11 @@ export const CARD_TEXT = {
   battery: () => { const c = CARDS.battery; return `${c.muzzle} m/s · reaches about ${kmOf(reachOnFlat())} · ${c.shots} shot a round · ${c.speed.sand} km/h on sand, ${c.speed.rock} on rock · no shot in a round it drives · fires only within ${kmOf(CARDS.depot.supply)} of a standing depot` },
   drone: () => { const c = CARDS.drone; return `${c.speed} km/h · sensor ${kmOf(c.sensor)} · ${c.hits} hits · a new one ${c.replace} round after a loss · one lap of a segment about ${lapRounds().toFixed(1)} rounds` },
   base: () => { const c = CARDS.base; return `${c.perSide} a side · shells destroy it, and its drone · it comes back in another segment ${c.respawn.first}, ${c.respawn.first + c.respawn.more}, ${c.respawn.first + 2 * c.respawn.more}… rounds after each loss` },
-  barracks: () => { const a = CARDS.barracks.antiDrone; return `keeps ${FRONT.perBarracks} emplacements on the line, ${FRONT.supply} new a round · shoots at drones within ${kmOf(a.radius)}, certain within ${a.kill} m` },
+  barracks: () => { const a = CARDS.barracks.antiDrone; return `stands within ${kmOf(CARDS.barracks.fromFront)} of the front line · keeps ${FRONT.perBarracks} emplacements on the line, ${FRONT.supply} new a round · shoots at drones within ${kmOf(a.radius)}, certain within ${a.kill} m` },
   depot: () => `supplies a battery within ${kmOf(CARDS.depot.supply)}`,
   emplacement: () => { const c = CARDS.emplacement; return `reaches ${kmOf(c.range)} · ${c.hits} hits · ${Math.round(c.hit * 100)}% to hit` },
 }
-const lapRounds = () => { const w = 10240 / 3, side = Math.hypot(w / 2, w / 2); return 4 * side / kmh(CARDS.drone.speed) / roundSeconds() }
+const lapRounds = () => 4 * (10240 / 3 - 2 * CARDS.drone.inset) / kmh(CARDS.drone.speed) / roundSeconds()
 const cardsOf = (...kinds) => `<div class="cards">${kinds.map(k => `<div class="card"><b>${esc(CARDS[k].name.toUpperCase())}</b><span>${esc(CARD_TEXT[k]())}</span></div>`).join('')}</div>`
 
 /**
@@ -56,13 +56,14 @@ export function makeDossiers(ctx) {
     const by = new Map(standing.map(t => [t.key, t]))
     return [...p.filter(k => by.has(k)).map(k => by.get(k)), ...standing.filter(t => !p.includes(t.key))]
   }
-  /** What the battery fires on next: { point, name, key, kind } or null. */
+  /** What the battery fires on next: { point, name, key, kind, skipped } or null. On the primary, the first on the list in reach (about: the rules judge reach on the real ground). */
   function current() {
     const o = ctx.order
     if (o.fire === 'hold') return null
     if (o.fire === 'manual') return o.manual ? { point: o.manual, name: 'Manual target', key: null, kind: 'spot' } : null
-    const t = targets()[0]
-    return t ? { point: { x: t.x, z: t.z }, name: targetName(t), key: t.key, kind: t.kind } : null
+    const list = targets(), b = ctx.view().me.battery
+    const t = list.find(x => dist(b, x) <= b.reach) || list[0]
+    return t ? { point: { x: t.x, z: t.z }, name: targetName(t), key: t.key, kind: t.kind, skipped: t !== list[0] ? list[0] : null } : null
   }
 
   // ---------- fire control ----------
@@ -77,8 +78,8 @@ export function makeDossiers(ctx) {
       name = o.manual ? `Grid ${(o.manual.x / 1000).toFixed(1)} · ${(o.manual.z / 1000).toFixed(1)}` : 'No manual target'
       note = o.manual ? `Set by a long-press · ${km(dist(b, o.manual))} · until you set another` : 'Long-press the map to set one.'
     } else if (c) {
-      const t = targets()[0]
-      name = c.name; note = `Primary from Intelligence · ${t.kind === 'emplacement' ? 'on the front' : `seen R${seenRound(t)}`} · ${km(dist(b, c.point))}`
+      const t = targets().find(x => x.key === c.key)
+      name = c.name; note = `${c.skipped ? `${targetName(c.skipped)} is out of range: next in reach` : 'Primary from Intelligence'} · ${t.kind === 'emplacement' ? 'on the front' : `seen R${seenRound(t)}`} · ${km(dist(b, c.point))}`
     } else { name = 'No primary'; note = 'Nothing found to fire on yet: no shot. Send the drone, or long-press the map for a manual target.' }
     const warn = !b.alive ? '' : o.mode === 'move' && o.move ? 'DRIVING: no shot while the battery drives.'
       : !b.supplied ? `NO SUPPLY: no standing fuel depot within ${kmOf(CARDS.depot.supply)}. Drive closer to one.`
@@ -204,8 +205,8 @@ export function makeDossiers(ctx) {
     else if (launch) {
       const hits = ours.filter(e => e.type === 'hit' && e.touched.side !== mine)
       const named = hits.map(h => h.touched.kind === 'emplacement' ? 'an emplacement' : `their ${h.touched.name.toLowerCase()}`)
-      out.push(['OUR SHOT', hits.length ? 'm' : '', hits.length ? `Hit: ${named.join(', ')}.`
-        : land?.at && launch.target ? `${cap(missText(miss(launch.at, launch.target, land.at)))} of the target.` : 'Lost off the map.'])
+      out.push(['OUR SHOT', hits.length ? 'm' : '', (launch.skipped ? 'Primary out of range: fired on the next in reach. ' : '') + (hits.length ? `Hit: ${named.join(', ')}.`
+        : land?.at && launch.target ? `${cap(missText(miss(launch.at, launch.target, land.at)))} of the target.` : 'Lost off the map.')])
     }
     for (const imp of ev.filter(e => e.type === 'impact' && e.side !== mine)) {
       const lost = ev.filter(e => e.type === 'lost' && e.touched.side === mine && e.n === imp.n && e.side === imp.side)

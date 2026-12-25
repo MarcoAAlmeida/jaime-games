@@ -37,11 +37,13 @@
 // batteries move through it in one fixed-step simulation (src/sim.js).
 //
 // What the battery fires on: 'primary', the first standing target of the
-// side's priority list; 'manual', the order's own coordinate (a spot on the
+// side's priority list in reach (the ones before it are skipped, and the
+// launch event says so); 'manual', the order's own coordinate (a spot on the
 // ground); 'hold', nothing. It doesn't fire in a round it drives, nor out of
-// a standing depot's supply radius, nor at a target out of its reach (unless
-// the order overrides all three of azimuth, elevation and charge); a
-// 'no-shot' event says why. A target's key is "<side>:<id>". The priority
+// a standing depot's supply radius, nor at a manual target out of its reach,
+// nor on the primary with nothing on its list in reach (unless the order
+// overrides all three of azimuth, elevation and charge); a 'no-shot' event
+// says why. A target's key is "<side>:<id>". The priority
 // list is kept with the match: by default every target the side can see,
 // ranked battery > barracks > depot > drone base > emplacement, then by
 // distance; a target newly seen goes in by that rank; a destroyed one leaves
@@ -59,8 +61,8 @@
 // covers is known for good (a base rebuilt elsewhere is new, and must be
 // seen again). The enemy battery is seen only while a drone covers it at the
 // round's end; otherwise the side keeps its last-known ghost. The front is in
-// plain view, and your own things always known. A drone flies a diamond
-// through the midpoints of its enemy segment's sides, over and over; each
+// plain view, and your own things always known. A drone flies a square loop
+// inside its enemy segment (corners and middle within its sensor), over and over; each
 // barracks rolls once a round against each enemy drone within its anti-drone
 // radius (src/cards.js). A lost drone is replaced at the base a round later;
 // a destroyed base takes its drone with it and reappears in another of the
@@ -208,13 +210,13 @@ export function makeMatch({ seed, size, sides, dice = seed, terrain = null }) {
   return match
 }
 
-/** The diamond a drone flies over enemy segment `seg`: the midpoints of the segment's four sides, clockwise from its north. */
+/** The loop a drone flies over enemy segment `seg`: a square the drone card's inset inside the segment's edges, clockwise from its north-west corner. */
 export function patternFor(match, id, seg) {
-  const foe = foeOf(match, id), b = bandOf(match.size, seg), x0 = foe.sector.x0, x1 = foe.sector.x1
-  const xm = (x0 + x1) / 2, zm = (b.z0 + b.z1) / 2
-  return [{ x: xm, z: b.z1 }, { x: x1, z: zm }, { x: xm, z: b.z0 }, { x: x0, z: zm }]
+  const foe = foeOf(match, id), b = bandOf(match.size, seg), i = CARDS.drone.inset
+  const x0 = foe.sector.x0 + i, x1 = foe.sector.x1 - i, z0 = b.z0 + i, z1 = b.z1 - i
+  return [{ x: x0, z: z1 }, { x: x1, z: z1 }, { x: x1, z: z0 }, { x: x0, z: z0 }]
 }
-/** A drone's route onto pattern `p` from where it is: straight to the nearest point of the diamond, then round it for good. */
+/** A drone's route onto pattern `p` from where it is: straight to the nearest point of the loop, then round it for good. */
 function routeOnto(p, from) {
   let best = null
   for (let i = 0; i < 4; i++) {
@@ -385,17 +387,21 @@ export function resolveRound(match, terrain, orders) {
       }
     }
     // what it fires on: the primary, the manual coordinate, or nothing
-    let target = null, key = null, why = null
-    if (order.fire === 'primary') { if (list[0]) { target = { x: list[0].x, z: list[0].z }; key = list[0].key } else why = 'no primary target' }
-    else if (order.fire === 'manual') { if (order.manual) target = order.manual; else why = 'no manual target' }
-    else why = 'holding fire'
+    // (on the primary: the first target on the list in reach, so the list's order says what comes next)
+    let target = null, key = null, why = null, skipped = null
     const full = order.override && ['az', 'el', 'charge'].every(k => order.override[k] !== null)
+    if (order.fire === 'primary') {
+      const first = full ? list[0] : list.find(t => reaches(terrain, b, t).ok)
+      if (first) { target = { x: first.x, z: first.z }; key = first.key; if (first !== list[0]) skipped = list[0].key }
+      else why = list[0] ? 'out of range' : 'no primary target'
+    } else if (order.fire === 'manual') { if (order.manual) target = order.manual; else why = 'no manual target' }
+    else why = 'holding fire'
     if (target && !supplied(match, s.id)) { why = 'no fuel depot in reach'; target = null }
-    if (target && !full && !reaches(terrain, b, target).ok) { why = 'out of range'; target = null }
+    if (target && !full && order.fire === 'manual' && !reaches(terrain, b, target).ok) { why = 'out of range'; target = null }
     if (!target) { emit(match, { type: 'no-shot', side: s.id, why }); continue }
     const aimed = { ...order, target }
     const g = gunnery(match, s.id, aimed, terrain, wind)
-    shots.push({ side: s.id, n: s.shots.length + 1, order: aimed, key, from: { x: b.x, z: b.z }, aim: g.aim, crew: g.shot })
+    shots.push({ side: s.id, n: s.shots.length + 1, order: aimed, key, skipped, from: { x: b.x, z: b.z }, aim: g.aim, crew: g.shot })
   }
 
   // the round's game time: shells, drones and driving batteries, all in one world
@@ -412,7 +418,7 @@ export function resolveRound(match, terrain, orders) {
     f.seconds = e ? e.t : run.time
     f.playback = playbackFor(f.seconds)
     f.seen = []
-    emit(match, { type: 'launch', side: f.side, n: f.n, at: { x: f.from.x, z: f.from.z }, target: f.order.target, aim: { ...f.aim } })
+    emit(match, { type: 'launch', side: f.side, n: f.n, at: { x: f.from.x, z: f.from.z }, target: f.order.target, key: f.key, skipped: f.skipped, aim: { ...f.aim } })
   }
   for (const f of shots) emit(match, { type: 'impact', t: f.seconds, side: f.side, n: f.n, at: f.impact && { x: f.impact.x, z: f.impact.z }, lost: !f.impact })
 

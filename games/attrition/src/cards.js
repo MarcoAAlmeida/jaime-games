@@ -31,7 +31,8 @@ export const CARDS = {
   },
   drone: {
     name: 'Surveillance drone',
-    speed: 40, // km/h: a lap of a segment's diamond (about 9.7 km) in about 5 rounds
+    speed: 40, // km/h: a lap of a segment's loop (about 8.2 km) in about 4 rounds
+    inset: 680, // m: its loop is a square this far inside the segment's edges, so the sensor reaches the corners and the middle
     altitude: 300, // m above the ground, for drawing
     sensor: 1200, // m: hexes this close to it are uncovered, and what stands there seen
     hits: 3, // it takes this many
@@ -47,6 +48,7 @@ export const CARDS = {
     name: 'Barracks',
     footprint: { w: 160, d: 100, h: 40 },
     antiDrone: { radius: 1000, kill: 100 }, // m: one roll a round per enemy drone this close; certain within `kill` (destroyed outright), falling to nothing at `radius`
+    fromFront: 3000, // m: it stands at most this far from the front line, always within reach of the enemy's gun
     // it also supplies the front: src/front.js (FRONT.supply, FRONT.perBarracks)
   },
   depot: {

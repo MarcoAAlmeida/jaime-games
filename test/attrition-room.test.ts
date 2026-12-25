@@ -82,7 +82,8 @@ function keepsSecrets(t: Table, viewer: Seat) {
     if (known.has(q.id) || !q.alive) continue // found, or destroyed (and so named where it stood)
     if (q.kind === 'battery' && me.ghost && me.ghost.x === q.x && me.ghost.z === q.z) continue // where a drone of ours saw it
     expect(sent.includes(`"x":${q.x},"z":${q.z}`), `${q.id} at ${q.x},${q.z} is hidden from seat ${viewer}`).toBe(false)
-    expect(sent.includes(String(q.x)) && sent.includes(String(q.z)), `${q.id}'s coordinates`).toBe(false)
+    const whole = (n: number) => new RegExp(`(?<![\\d.])${n}(?![\\d.])`).test(sent) // the number itself, not digits inside another
+    expect(whole(q.x) && whole(q.z), `${q.id}'s coordinates`).toBe(false)
   }
   const sector = sectorsFor(t.game.settings.size)[viewer]
   const over = (p: number[]) => p[0]! >= sector.x0 && p[0]! <= sector.x1

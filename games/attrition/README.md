@@ -22,7 +22,9 @@ that centres the map) and the tactical screen over it.
 
 - **Setup.** Before round 1 you lay out your sector (the west third): your
   battery, your drone base (anywhere in your sector), and a barracks and a
-  fuel depot in each segment (the map's thirds, north, centre and south). The seed gives a first layout; pick a piece and
+  fuel depot in each segment (the map's thirds, north, centre and south); a
+  barracks stands within 3 km of the front line, so it is always within
+  reach of the enemy's gun and can't hide in the rear. The seed gives a first layout; pick a piece and
   tap where it goes, then START. The enemy's layout, in the east third, comes
   from the seed too and stays hidden.
 - **Advisors.** Your staff is the interface: a column of five chips at the
@@ -37,7 +39,8 @@ that centres the map) and the tactical screen over it.
   running while you read. Their remarks queue beside the chips and go by
   themselves; none blocks the game.
 - **Orders** stand until you change them, round after round. Fire control's
-  dossier: FIRE ON PRIMARY (the top of Intelligence's list), MANUAL (a spot
+  dossier: FIRE ON PRIMARY (the first target on Intelligence's list that is
+  in reach: one out of reach is skipped, and the report says so), MANUAL (a spot
   you long-press on the map) or HOLD; the target and its note, with a red
   warning when it is out of range, the battery out of supply or driving;
   SHOOT, or MOVE to a spot you tap; the bracket and the shots walking in;
@@ -55,8 +58,9 @@ that centres the map) and the tactical screen over it.
   and it fires no shot in a round it drives; it stops when it gets there.
   It fires only within 3 km of a standing fuel depot of yours, and never at
   a target out of its reach (only a full override, all three values, fires
-  anyway): the round's report says "No shot: out of range" or "no fuel depot
-  in reach". While you give your order the map shows the gun's reach (an
+  anyway): on the primary it takes the next target in reach on the list,
+  and with none, or a manual spot too far, the round's report says "No
+  shot: out of range"; out of supply, "no fuel depot in reach". While you give your order the map shows the gun's reach (an
   orange ring) and, when you are moving or out of supply, each standing
   depot's 3 km (mint rings). A shell hits whatever stands under it when it
   lands, so a battery that drives off in time gets away.
@@ -70,9 +74,9 @@ that centres the map) and the tactical screen over it.
 - **Drones and the fog.** Only drones uncover the enemy. Intelligence sends
   yours to one of their segments (NORTH, CENTRE, SOUTH: the enemy third of
   that band) or RECALLs it home; the next round it takes off, or turns, by
-  the shortest straight route, and flies a diamond through the midpoints of
-  the segment's sides, over and over (one lap about 4.8 rounds at 40 km/h);
-  the diamond is drawn on the map and the drone flies along it in the
+  the shortest straight route, and flies a square loop 680 m inside the
+  segment's edges, over and over, so its sensor covers every corner and the
+  middle (one lap about 4.1 rounds at 40 km/h); the loop is drawn on the map and the drone flies along it in the
   playback. Every hex its 1.2 km sensor covers is uncovered for good (the
   enemy sector's ground no drone has covered is shaded, in 256 m hexes), and
   every enemy building it covers is known for good, drawn in red, and goes on
@@ -231,15 +235,16 @@ terrain takes 0.8–0.9 s, done once when a room wakes; the busiest resolve of
 a hard-against-hard match took 19 ms, most take 4–6 ms. The Workers limit is
 30 s of CPU per request, so a round is far from it.
 
-**Slice 5's numbers** (`npm run tune`, 2026-12-25, seed dunes, 12 matches a
-pairing): a drone flies 2 km a round and laps a segment's 9.65 km diamond in
-4.83 rounds; a battery drives 750 m a round on sand and 250 m on rock (this
-map is 30% rock); the gun reaches 6.12 km on flat ground. Hard against hard
-lasts 38 rounds (median; p90 55), normal against hard 42, easy against hard
-28, all won by destroying the battery; easy against easy stalls (6 of 12
-reach 150 rounds). A side loses about 7 drones a match, one every 12 rounds
-aloft, mostly shot down over a segment's barracks lap after lap (a single
-pass can only kill overhead: 3 hits, one roll a round).
+**Slice 5's numbers** (`npm run tune`, 2026-12-25, rules 3, seed dunes, 12
+matches a pairing): a drone flies 2 km a round and laps a segment's 8.21 km
+loop in 4.11 rounds; a battery drives 750 m a round on sand and 250 m on
+rock (this map is 30% rock); the gun reaches 6.12 km on flat ground. Hard
+against hard lasts 32 rounds (median; p90 41), normal against hard 32, easy
+against hard 16; most end with a battery destroyed, some (1 to 5 of 12) by
+the front. Easy against easy: median 12, 4 of 12 reach 150 rounds. A side
+loses about 2 drones a match against hard play, one every 26 rounds aloft:
+the loop keeps 680 m in from the edges, and a single pass only kills
+overhead (3 hits, one roll a round).
 
 On a phone held sideways, the first touch goes full screen; installed to the
 home screen (the manifest), it starts full screen. iPhone Safari can't, so it
@@ -289,7 +294,7 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 | `src/fullscreen.js` | full screen with no button |
 | `src/main.js` | the page: engine, the splash, the debug readout, the URL parameters |
 | `public/manifest.webmanifest` | installed to the home screen: full screen, landscape |
-| `scripts/check.mjs` | runs with `npm run check`: same seed, same map; a crater digs and scorches; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; bodies fly the same together or alone; a headless match ends the same from the same seed and orders, and a view holds nothing hidden; the gun reaches about 6 km; point ↔ hex both ways, neighbours and distance, sand and rock; a drone's lap is 4 to 5 rounds, it flies its card's speed, uncovered ground never comes back, recall lands it, a barracks kills one overhead and its chance falls with distance, a new one a round later; the enemy battery seen, then a ghost; found buildings stay known; per-seat views and playbacks leak nothing, every round of an AI match; a battery drives 750 m on sand and 250 on rock, no shot that round, only inside its sector, no shot out of range or supply, and gets away from a shell by driving; the drone base comes back after 1, 2, 3 rounds in another segment; the front holds with equal barracks and is overwhelmed with fewer, and losing it all loses; both nations' scripts have every event, a name for every role, and only the values each event gives; an AI-against-AI match ends, the same way from the same seed; a stationary crew hits within N at every level; win, lose, draw, surrender; every event kind has a route, every dossier renders every round of an AI match and opening them leaves nothing unread |
+| `scripts/check.mjs` | runs with `npm run check`: same seed, same map; a crater digs and scorches; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; bodies fly the same together or alone; a headless match ends the same from the same seed and orders, and a view holds nothing hidden; the gun reaches about 6 km; point ↔ hex both ways, neighbours and distance, sand and rock; a drone's lap is 4 to 5 rounds and its sensor reaches every corner of the segment, it flies its card's speed, uncovered ground never comes back, recall lands it, a barracks kills one overhead and its chance falls with distance, a new one a round later; the enemy battery seen, then a ghost; found buildings stay known; per-seat views and playbacks leak nothing, every round of an AI match; a battery drives 750 m on sand and 250 on rock, no shot that round, only inside its sector, no shot out of range or supply, the primary skipping to the next target in reach, barracks within 3 km of the front and in the enemy gun's reach, and gets away from a shell by driving; the drone base comes back after 1, 2, 3 rounds in another segment; the front holds with equal barracks and is overwhelmed with fewer, and losing it all loses; both nations' scripts have every event, a name for every role, and only the values each event gives; an AI-against-AI match ends, the same way from the same seed; a stationary crew hits within N at every level; win, lose, draw, surrender; every event kind has a route, every dossier renders every round of an AI match and opening them leaves nothing unread |
 | `scripts/tune.mjs` | `npm run tune -w games/attrition [-- trials seed matches]`: many crews walk shells in at each XP level, stationary and moving, out to the gun's reach; then the rules' numbers from the cards: a drone's lap, a battery's drive a round on sand and rock, matches between AIs (rounds, how they end, drone losses), and how often a drone dies passing a barracks by distance |
 
 `npm run dev -w games/attrition` serves it on port 5176, also to phones on

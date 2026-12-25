@@ -63,10 +63,10 @@ console.log(`(${((performance.now() - t0) / 1000).toFixed(1)} s; "moving" moves 
 const t1 = performance.now(), sec = sectorsFor(size)
 const fresh = (seed, t, levels = ['hard', 'hard']) => makeMatch({ seed, size, terrain: t, sides: sec.map((x, i) => ({ id: x.side, sector: x, layout: seededLayout(seed + i, t, x), xp: DIFFICULTY[levels[i]].xp })) })
 {
-  // a drone's lap: the diamond's length at the card's speed
+  // a drone's lap: the loop's length at the card's speed
   const m = fresh(seed, terrain), p = patternFor(m, 1, 'centre')
   const per = p.reduce((a, q, i) => a + Math.hypot(p[(i + 1) % 4].x - q.x, p[(i + 1) % 4].z - q.z), 0), each = kmh(CARDS.drone.speed) * roundSeconds()
-  console.log(`\nrules: a round is ${roundSeconds() / 60} min. Drone ${CARDS.drone.speed} km/h: ${each.toFixed(0)} m a round; a segment's diamond is ${(per / 1000).toFixed(2)} km, one lap ${(per / each).toFixed(2)} rounds`)
+  console.log(`\nrules: a round is ${roundSeconds() / 60} min. Drone ${CARDS.drone.speed} km/h: ${each.toFixed(0)} m a round; a segment's loop is ${(per / 1000).toFixed(2)} km, one lap ${(per / each).toFixed(2)} rounds`)
   // a battery driving: per round on sand and on rock, from a match with the board made all one ground
   const out = []
   for (const g of ['s', 'r']) {
