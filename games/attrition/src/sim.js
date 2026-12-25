@@ -39,12 +39,12 @@ export const MODELS = {
 export const MOVERS = {
   // a drone: along its route at `speed` m/s, `alt` m above the ground; a `loop` route starts again from its first point
   drone(b, env, dt) {
-    let [x, , z] = b.pos, left = b.speed * dt
+    let [x, , z] = b.pos, left = b.speed * dt, lap = 0
     while (left > 1e-9 && b.next < b.route.length) {
       const [tx, tz] = b.route[b.next], d = Math.hypot(tx - x, tz - z)
       if (d > left) { x += (tx - x) * left / d; z += (tz - z) * left / d; left = 0; break }
-      x = tx; z = tz; left -= d; b.next++
-      if (b.next >= b.route.length && b.loop) b.next = b.loopFrom ?? 0
+      x = tx; z = tz; left -= d; lap += d; b.next++
+      if (b.next >= b.route.length && b.loop) { b.next = b.loopFrom ?? 0; if (lap < 1e-6) break; lap = 0 } // a loop with no length: it hovers
     }
     return { pos: [x, heightAt(env.ground, x, z) + b.alt, z], done: b.next >= b.route.length }
   },

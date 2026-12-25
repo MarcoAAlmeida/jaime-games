@@ -175,8 +175,8 @@ export function makeDossiers(ctx) {
     const at = tabs.includes(ctx.ui.round) ? ctx.ui.round : ended
     const rep = ended >= 1 ? reportOf(at) : [['', 'k', 'The first report comes after round 1.']]
     const det = kind => v.detected.filter(d => d.kind === kind), mineGone = kind => det(kind).filter(d => !d.alive).length
-    const g = v.enemy.battery
-    const tally = [['Battery', g ? (g.seen ? 'in sight' : `last seen R${g.round}`) : 'not found', g ? (g.seen ? 'o' : '') : 'k'],
+    const g = v.enemy.battery, killed = v.events.some(e => e.type === 'lost' && e.touched.kind === 'battery' && e.touched.side !== me())
+    const tally = [['Battery', killed ? 'destroyed' : g ? (g.seen ? 'in sight' : `last seen R${g.round}`) : 'not found', killed ? 'm' : g ? (g.seen ? 'o' : '') : 'k'],
       ['Base', det('base').some(d => d.alive) ? 'found' : det('base').length ? 'destroyed' : 'not found', det('base').some(d => d.alive) ? 'o' : ''],
       ['Barracks', `${det('barracks').length} of 3${mineGone('barracks') ? ` · ${mineGone('barracks')} gone` : ''}`, mineGone('barracks') ? 'm' : ''],
       ['Depots', `${det('depot').length} of 3${mineGone('depot') ? ` · ${mineGone('depot')} gone` : ''}`, mineGone('depot') ? 'm' : '']]

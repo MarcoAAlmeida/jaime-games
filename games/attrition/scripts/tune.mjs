@@ -112,7 +112,7 @@ const fresh = (seed, t, levels = ['hard', 'hard']) => makeMatch({ seed, size, te
       for (const x of m.sides[1].structures) if (x.kind === 'barracks') x.alive = false
       const bk = m.sides[1].structures.find(x => x.id === 'barracks-centre'), d = m.sides[0].drone
       Object.assign(bk, { alive: true, x: size * 0.8, z: size / 2 + off })
-      Object.assign(d, { state: 'out', x: size * 0.8 - 1000, z: size / 2, route: [[size * 0.8 + 1000, size / 2]], next: 0, loopFrom: 0 })
+      Object.assign(d, { state: 'out', x: size * 0.8 - 1000, z: size / 2, route: [[size * 0.8 + 1000, size / 2], [size * 0.8 + 3000, size / 2]], next: 0, loopFrom: 0 })
       m.sides[0].assign = 'centre'
       resolveRound(m, terrain, { 1: { fire: 'hold' }, 2: { fire: 'hold' } })
       if (m.events.some(e => e.type === 'drone-lost')) died++
