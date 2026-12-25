@@ -231,6 +231,16 @@ terrain takes 0.8–0.9 s, done once when a room wakes; the busiest resolve of
 a hard-against-hard match took 19 ms, most take 4–6 ms. The Workers limit is
 30 s of CPU per request, so a round is far from it.
 
+**Slice 5's numbers** (`npm run tune`, 2026-12-25, seed dunes, 12 matches a
+pairing): a drone flies 2 km a round and laps a segment's 9.65 km diamond in
+4.83 rounds; a battery drives 750 m a round on sand and 250 m on rock (this
+map is 30% rock); the gun reaches 6.12 km on flat ground. Hard against hard
+lasts 38 rounds (median; p90 55), normal against hard 42, easy against hard
+28, all won by destroying the battery; easy against easy stalls (6 of 12
+reach 150 rounds). A side loses about 7 drones a match, one every 12 rounds
+aloft, mostly shot down over a segment's barracks lap after lap (a single
+pass can only kill overhead: 3 hits, one roll a round).
+
 On a phone held sideways, the first touch goes full screen; installed to the
 home screen (the manifest), it starts full screen. iPhone Safari can't, so it
 gets a one-time hint to add it to the home screen. On a desktop, F toggles it.

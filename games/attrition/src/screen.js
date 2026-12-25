@@ -174,7 +174,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed, side 
       { id: 2, sector: sectors[1], layout: theirs, xp: ai ? DIFFICULTY[level].xp : 0 },
     ] })
     // a dev hook: the match's event and input logs, as JSON, and where the screen stands (the smoke checks read it)
-    window.__attrition = { logs: () => logsOf(match), state: () => ({ phase, turn, secs, paused, open, order: structuredClone(order), outcome: myView.outcome }) }
+    window.__attrition = { logs: () => logsOf(match), view: () => structuredClone(myView), state: () => ({ phase, turn, secs, paused, open, order: structuredClone(order), outcome: myView.outcome }) }
     setPhase('aim')
   }
 
@@ -927,7 +927,7 @@ export function makeScreen({ scene, canvas, camera, terrain, ground, seed, side 
   if (net) duel = (() => {
     let g = null, before = null, sent = '', timer = 0, launched = 0, played = 0, lostAt = 0, said = ''
     // the dev hook the smoke checks read, as solo's (no logs here: the room keeps them)
-    window.__attrition = { logs: () => null, state: () => ({ phase, turn, secs, paused, open, order: structuredClone(order), outcome: myView.outcome, room: g?.phase, pause: g?.pause.state, side: me, away: g?.away, roomNow: net.now() }) }
+    window.__attrition = { logs: () => null, view: () => structuredClone(myView), state: () => ({ phase, turn, secs, paused, open, order: structuredClone(order), outcome: myView.outcome, room: g?.phase, pause: g?.pause.state, side: me, away: g?.away, roomNow: net.now() }) }
     const send = m => net.send(m)
     const layoutNow = () => Object.fromEntries(mapped().map(q => [q.id, { x: Math.round(q.x), z: Math.round(q.z) }]))
     let dug = 0
