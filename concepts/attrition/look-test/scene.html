@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #1f1714; font-family: system-ui, sans-serif; }
+canvas { width: 100%; height: 100%; display: block; }
+#band { position: absolute; left: 0; top: 0; right: 0; height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 8px; background: rgba(22,17,15,0.72); border-bottom: 1px solid rgba(254,177,104,0.4); color: #f7efe5; font: 600 12px ui-monospace, monospace; }
+#band b { background: #feb168; color: #16110f; font: 700 14px system-ui; letter-spacing: 0.12em; padding: 6px 10px; }
+#cap { position: absolute; right: 8px; bottom: 8px; max-width: 340px; padding: 6px 10px; background: rgba(22,17,15,0.85); border: 1px solid rgba(254,177,104,0.5); color: #e0d4c6; font: 12px/1.35 system-ui; }
+#cap div:first-child { color: #feb168; font-weight: 700; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="band"><b>ATTRITION</b><span style="color:#c2b3a3">QASR v AI · HARD</span><span>R4</span><span><span style="color:#feb168">ORDERS</span> 0:17</span><span style="color:#c2b3a3">➤ 4.0 m/s</span></div>
+<div id="cap"><div id="capT"></div><div id="capN"></div></div>
+<script src="node_modules/babylonjs/babylon.js"></script>
+<script src="scene.js"></script>
+</body>
+</html>

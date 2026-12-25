@@ -487,6 +487,8 @@ These may bring a change of board (the front's grid, hexes or not) that track C 
 
 Decided on 2026-12-25 (Marco): **the world becomes 3D, made in code** (many small terraced tiles, props from simple shapes, sun, shadows, tilt-shift), and **the pieces become 3D models in the game**, so the shell camera keeps working from any angle and the camera keeps all its moves. The pieces come from a 3D model pipeline in boterie. Far out, pieces show as markers; close in, as models. The research is in `jaime/research/attrition/`.
 
+Also decided on 2026-12-25, after a 3D test scene (`look-test/`, written up in chapter 2 of the research line): pieces and props are drawn 3 to 4 times true size while the rules keep true distances; the desert stays sparse for now; the sectors are sunny and the front bleak, each side's ground telling who holds it (Qasr's paved roads, oil and irrigated fields; the Dunes' tracks, scrub and tents); and **a day and night cycle** goes in as a look first (sun, sky and exposure; fires and muzzle flashes light the night). What night changes in the rules is decided with the fog of war in track A.
+
 The fog of war's look (no more green stain along shell paths) follows from track A.
 
 **D · Strategy.** The game of strategic decisions in "Direction": a setup phase with choices that differ by faction, and new unit types (recon and attack drones, missiles, air and missile defence). It waits on A for the rules and on B for opponents that can cope with choices.
