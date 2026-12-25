@@ -467,6 +467,48 @@ Reworked on 2026-12-24 (Marco), updated on 2026-12-25. Slices 0 to 4 bootstrappe
 | 5 · Drones and real ranges | Unit cards in real units (every number in one table, rules version 4); a 256 m hex board with sand and rock; 3-minute rounds with drones and driving batteries in the same simulation as shells; surveillance drones as the only way to see (square loops that reach a segment's corners, barracks shooting them down, the drone base and its respawns, the enemy battery's ghost); a 6 km gun, the primary skipping to the next target in reach; barracks within 2.4 km of the front, never out of the enemy's reach; a stalemate after 60 rounds; fire only in a depot's supply and not while driving; the AI doing all of it; strict per-seat views (see "Slice 5, decided") | 2026-12-25 |
 | 6 · The look | The miniature world on the hex board: one terraced tile per hex (sand in 8 m steps, rock cliffs at 44 and 76 m, the riverbed a step down) on a plinth on a table, and the rules on the same terraces (rules version 5, buildings on one level, craters as marks); sun, sky, shadows fitted to the camera, ambient occlusion, tilt-shift, glow, grading; a cosmetic day every 20 rounds with tinted nights and fire light; trenches that lean with the front, wire, no man's land, forts and their wrecks; seeded decoration by nation, never on a footprint; code placeholder models 4× true size with wrecked and burning states, pins past 9 km; fog on the tiles in three looks; quality levels chosen by measuring (screenshots in `look-test/slice-6/`) | 2026-12-25 |
 
+### Next: slice 7, following the battle (decided 2026-12-25)
+
+Agreed after playing slice 6. No rule changes, so the room isn't redeployed.
+It splits in two if needed: points 1, 4–8 and 10 first (the interface and the
+reaches), then 2, 3 and 9 (drones and the cameras).
+
+1. **Fog:** BOTH becomes the default look.
+2. **Drones you can follow:** their own pin in the side's colour with a heading
+   arrow, the sensor's 1.2 km circle on the ground moving with the drone, and
+   its square loop drawn faintly, brighter where it is now. The enemy drone
+   the same, only while you can see it.
+3. **Drone camera:** a picture-in-picture that shows whenever your drone flies
+   (during playback), looking down and ahead. Switched off, it comes back from
+   the drone's row in SUPPLY. Rendered at low resolution, every other frame,
+   without post effects; it shares the corner with the shell camera.
+4. **SUPPLY lists your assets:** battery, drone base, drone, each barracks and
+   depot, with status (ok, burning, destroyed, moving), segment, distance to
+   the front, rounds since last hit, and SHOW ON MAP (the camera flies there
+   and highlights it). The drone's row has its CAM switch.
+5. **Intelligence's targets** get SHOW ON MAP per row.
+6. **Dossiers:** the button at the bottom becomes DISMISS and only closes the
+   dossier; flying to a subject is the rows' SHOW ON MAP.
+7. **Starting view:** oblique from behind your own sector, looking across the
+   front with the whole board in frame (as Marco's screenshot of 2026-12-25),
+   for setup and the match, mirrored for the east side.
+8. **Camera readout:** one line under the compass row, always on, styled to
+   match the game's look: heading, tilt, distance and the target's grid
+   position (e.g. `AZ 225° · TILT 38° · R 9.1 KM · ⌖ −2.1, 0.4`), enough to
+   rebuild any screenshot's view.
+9. **Shell camera:** a small picture-in-picture by default, tap to make it big
+   and again to make it small; Help gets BIG / SMALL / OFF. Both cameras show
+   only what your side may see (today the shell camera shows hidden enemy
+   pieces).
+10. **Reaches on the map**, a dashed edge over a faint fill in the side's colour:
+    - always: your battery's gun reach (as now) and your drone's sensor;
+    - on focus (an opened asset or target, or its SHOW ON MAP), for a few
+      seconds: a depot's supply (3 km), a barracks' anti-drone circle (1 km,
+      certain within 100 m), an emplacement's 3.5 km;
+    - REACHES ALL, a toggle at the top of SUPPLY: every reach at once, yours
+      and the known enemy's (found barracks' anti-drone circles, the gun
+      reach from the enemy battery's last known position), until turned off.
+
 ### Next: four tracks
 
 The order from here: **slice 5** opened track A (drones, range, movement, unit cards; decided below) and is tuned by play; **the look** (track C) was built as slice 6, with placeholder models until boterie's; **AI** (track B) opens its discussion once the rules have settled; **strategy** (track D) last. The boterie 3D model pipeline for the pieces can run alongside, since the game only needs its models when the look is built.
