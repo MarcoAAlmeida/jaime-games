@@ -4,7 +4,11 @@
 // whole match plays headless in a test (test/attrition-room.test.ts).
 //
 // The rules are the page's own (games/attrition/src/rules.js), bundled where
-// they are. Seat 0 plays side 1 (the west sector), seat 1 side 2 (the east).
+// they are. The room's Workers Build runs only when something under rooms/
+// changes, so a commit that changes the rules alone leaves the room on the old
+// ones (and a match between the new page and the old room can't start): with
+// RULES_VERSION, bump this line too. Built on rules 3.
+// Seat 0 plays side 1 (the west sector), seat 1 side 2 (the east).
 //
 //   waiting → setup → orders → resolve → report → orders … → over
 //   waiting: until the creator has set the match up and both seats are taken
