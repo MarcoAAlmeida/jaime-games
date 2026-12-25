@@ -475,6 +475,31 @@ Reworked on 2026-12-24 (Marco). Slices 0 to 4 bootstrapped the game from nothing
 
 These may bring a change of board (the front's grid, hexes or not) that track C also cares about; decide the board once, with both in view. Matches played under the old rules stay in the logs under their rules version.
 
+#### Slice 5, decided (Marco, 2026-12-25)
+
+Track A's first slice: drones replace shell paths as the way to see the enemy, a battery's range and movement become real, and every number lives on a unit card.
+
+- **Time.** A round is 3 minutes of game time. Every quantity is in real units: metres, km/h, minutes. Every value here is tentative and will be tuned over a few sessions of play, so all of them live in one table of unit cards in the rules, shown as such in the dossiers, and changing one bumps RULES_VERSION.
+- **The board.** A hex grid over the whole map (256 m tiles, 40 across a 10 km map) records terrain types, building placement and what each side has uncovered. Ballistics, sensors, speeds and ranges stay in metres; one pure function maps a point to its hex and back. The 3D world (track C) will draw one tile per rules hex.
+- **Fog of war.** Shell paths no longer clear the fog. Only surveillance drones uncover the enemy for now (agents, radar and attack drones come later). Ground and fixed buildings (barracks, depots, the drone base) once seen stay known for good; the enemy battery is seen only while a drone sees it, and otherwise leaves a last-known ghost. The front is known to both sides. Night is cosmetic only. The shell camera stays as it is for now.
+- **Surveillance drone.** Assigned to an enemy front segment (the enemy third of one band, about 3.4 by 3.4 km). It flies a diamond through the midpoints of the segment's four sides, over and over, slowly: one lap takes 4 to 5 rounds. It can be reassigned (shortest route from where it is) or recalled (straight home, no evasion) at any time. The enemy sees a drone over its ground.
+- **Drone base.** One per side, placed at setup in its own sector, hidden until an enemy drone sees it, destroyed by shells like any building. Its drone is lost with it. It reappears in a random other friendly segment after a delay one round longer than the last time. A new drone is ready one round after the previous one was lost.
+- **Barracks against drones.** Each barracks rolls once a round against each enemy drone within its anti-drone radius, with a chance that falls with distance; directly overhead the drone is destroyed. A drone takes a few hits. Nothing else shoots drones yet (air defence later).
+- **Battery range** comes from the physics: a lower muzzle velocity, not a separate rule. About 6 km: from the rear it reaches the front but not the enemy's depots, so hitting the enemy's rear means moving up into ground the enemy's drones scan.
+- **Battery movement.** An order to a point; the battery travels straight there at the speed of the ground under it (sand, rock; no roads yet), and does not fire in a round it moves. It fires only within a fuel depot's supply radius.
+- **AI.** The built-in AI does everything a player can: assigns, reassigns and recalls drones, places the base, moves the battery. How it should really play is track B.
+
+First values (all tentative):
+
+| Card | Values |
+| --- | --- |
+| Battery | muzzle 245 m/s (about 6 km); one shot a round; 15 km/h on sand, 5 km/h on rock; no fire in a round it moves; within 3 km of a standing depot to fire |
+| Surveillance drone | 40 km/h (a 9.6 km lap in about 5 rounds); sensor radius 1.2 km; 3 hits; replaced one round after it is lost |
+| Drone base | one per side; respawn delay one round longer each time it is destroyed |
+| Barracks | anti-drone radius 1 km: certain kill within 100 m, a chance falling to zero at 1 km, one roll a round per drone; supplies the front as before |
+| Fuel depot | supply radius 3 km |
+| Front emplacement | as before (range 3.5 km) |
+
 **B · AI.** The reason for this whole exercise: to understand how AI works by building opponents for a game we know inside out. It opens with a discussion of realistic options before any code: scripted and utility-based players, search (lookahead, Monte Carlo), learning from logged matches, reinforcement learning by self-play, language models as players or advisors, and what each would teach. It builds on what exists: the controller's view and order, the event and input logs, forks that roll new dice, the room. It also brings solo matches into the room with the AI on the server (the browser's play code cleaned up then), and an AI that can take a disconnected seat. It starts once track A has settled the rules, so nothing is learned on rules about to change.
 
 **C · The look.** A separate discussion from rules and AI: how to make the game attractive. To explore, starting with what popular games of this kind use:
