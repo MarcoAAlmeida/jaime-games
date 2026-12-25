@@ -1,9 +1,11 @@
 // Attrition: a seeded desert map seen from above, with the tactical screen
 // over it (src/screen.js). The gestures and compass are slice 0's.
-//   ?debug                   the slice 0 readout (seed, fps, tiles, timings), and tap to drop a crater
+//   ?debug                   the readout (seed, fps, draw calls, instances, timings), and tap to drop a crater
 //   ?seed=<digits or text>   the same seed always gives the same map
 //   ?size=<metres>           the square map's width (default 10240: 10 km, 40 tiles)
-//   ?cell=<metres>           the distance between height samples (default 8)
+//   ?cell=<metres>           the distance between samples of the field the terraces come from (default 8)
+//   ?quality=low|medium|high this once, past the automatic choice (Help keeps a setting)
+//   ?hour=<0..24>            the time of day held there (for looking at dusk and night)
 //   ?play=sandbox|match      straight into the game, past the splash, this once (then the address drops it)
 //   ?ai=easy|normal|hard     the AI's difficulty in a match (default normal)
 //   ?room=<id>               a match between two people, in that room (rooms/src/attrition.ts): the
@@ -13,19 +15,23 @@
 // The splash covers the map while it is made, then offers the tutorial
 // (src/tutorial.js), the sandbox (the enemy holds its fire) and a match
 // against the built-in AI (src/ai.js) at a difficulty.
-// The map is made in a worker (src/worker.js) and drawn by src/ground.js.
+// The map is made in a worker (src/worker.js) and drawn by src/world.js: the
+// terraced hex board as a miniature on a table, with sun, shadows and tilt-shift.
 import { Engine } from '@babylonjs/core/Engines/engine.js'
 import { Scene } from '@babylonjs/core/scene.js'
 import { Color4 } from '@babylonjs/core/Maths/math.color.js'
-import { seedFrom, crater } from './terrain.js'
-import { makeGround, TILE } from './ground.js'
+import { seedFrom } from './terrain.js'
+import { makeWorld } from './world.js'
+import { LEVELS, startLevel, measure } from './quality.js'
+import { BOARD } from './cards.js'
+import { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstrumentation.js'
 import { makeCamera } from './camera.js'
 import { makeOverlay } from './overlay.js'
 import { makeScreen } from './screen.js'
 import { autoFullscreen } from './fullscreen.js'
 import { makeTutorial } from './tutorial.js'
 import { startChoice, setChoice } from './choice.js'
-import { NATIONS, myNation, setNation, forceNation, paint } from './nation.js'
+import { NATIONS, myNation, theirNation, setNation, forceNation, paint } from './nation.js'
 import { connect, newRoomId, matchUrl } from './net.js'
 import { renderSVG } from 'uqr'
 import { unlock, ctx as audioCtx } from './sound.js' // mute and the volumes are in Help (src/dossiers.js)
@@ -82,17 +88,14 @@ if (debug || chosen || room) splash.hidden = true
 // the first touch goes full screen (on a phone held sideways) and unlocks the sound
 autoFullscreen(unlock)
 const engine = new Engine(canvas, true, { preserveDrawingBuffer: false, stencil: false, powerPreference: 'high-performance' }, false)
-engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2))
 
-// The heights are one texture, so the map can't have more samples per side
-// than the GPU's largest texture.
-const step = cell * TILE // the map grows by whole tiles
-const most = Math.floor((engine.getCaps().maxTextureSize - 1) / TILE) * step
+// The map grows by whole hexes (BOARD.tile), from 2 km to 16 km.
+const step = BOARD.tile
 const asked = Number(params.get('size')) || 10240
-const size = Math.min(most, Math.max(step, Math.round(asked / step) * step))
+const size = Math.min(16384, Math.max(2048, Math.round(asked / step) * step))
 
 const scene = new Scene(engine)
-scene.clearColor = new Color4(0.91, 0.82, 0.65, 1) // the desert haze, the same as the far fog
+scene.clearColor = new Color4(0.14, 0.1, 0.08, 1) // the room around the table (src/look.js sets it by the time of day)
 scene.skipPointerMovePicking = true
 
 const km = size >= 10000 ? `${(size / 1000).toFixed(1)} km` : `${size} m`
@@ -117,19 +120,25 @@ function whenReady() {
   build(made)
 }
 function build(terrain) {
-  let craters = 0
-  let ground, screen, tour
+  let world, screen, tour
   const camera = makeCamera(scene, canvas, terrain, (x, z) => {
     if (tour?.active || !splash.hidden) return // the tutorial and the splash leave the map's taps alone
     if (!debug) return screen?.tap(x, z) // a tap on the map is the screen's: a place, a target, a move
-    ground.update(crater(terrain, x, z)) // in the debug sandbox it drops a crater
-    craters++
+    world.crater(x, z) // in the debug sandbox it drops a crater
   })
   // a long press on the map: a manual target (src/screen.js)
   camera.onLongPress = (x, z) => { if (!tour?.active && splash.hidden && !debug) screen?.longPress(x, z) }
-  ground = makeGround(scene, camera, terrain)
+  const side = room ? first.game.side : 1
+  const nationsNow = () => side === 1 ? { 1: myNation().id, 2: theirNation().id } : { 2: myNation().id, 1: theirNation().id }
+  const forced = LEVELS[params.get('quality')]
+  let level = forced || startLevel()
+  engine.setHardwareScalingLevel(level.scale / Math.min(window.devicePixelRatio || 1, 2))
+  world = makeWorld({ scene, camera, terrain, nations: nationsNow(), level })
+  if (params.has('hour')) world.look.setHour(Number(params.get('hour')) % 24, true)
   makeOverlay(camera)
-  screen = makeScreen({ scene, canvas, camera, terrain, ground, seed: seedFrom(seedText), side: room ? first.game.side : 1, net: link })
+  screen = makeScreen({ scene, canvas, camera, terrain, world, seed: seedFrom(seedText), side, net: link, nations: nationsNow })
+  const setLevel = l => { level = l; engine.setHardwareScalingLevel(l.scale / Math.min(window.devicePixelRatio || 1, 2)); world.setLevel(l) }
+  screen.hooks.quality = setLevel
   hud.hidden = !debug // the readout stays only with ?debug, once the map is made
   // the splash's choices, now that there is a map to show
   const home = () => camera.flyTo({ x: 0, z: 0, radius: camera.limits.far * 0.55 })
@@ -159,19 +168,24 @@ function build(terrain) {
   for (const id of ['tutorialBtn', 'sandboxBtn', 'matchBtn', 'inviteBtn']) document.getElementById(id).disabled = false
   document.getElementById('splashNote').textContent = `Map ${seedText} · ${km} across`
   const ready = Math.round(performance.now() - started)
-  const capped = size < Math.round(asked / step) * step ? ` (largest this GPU allows)` : ''
 
+  const inst = new SceneInstrumentation(scene)
+  inst.captureFrameTime = true
   function drawHud() {
-    hud.innerHTML = `seed ${seedText}  ·  ${Math.round(engine.getFps())} fps\n`
-      + `${km}${capped} · ${cell} m cells · ${ground.tiles} tiles · ${Math.round(ground.triangles / 1000)}k tris\n`
-      + `made in ${terrain.ms} ms, ready in ${ready} ms · ${craters} craters\n`
+    const st = world.stats()
+    hud.innerHTML = `seed ${seedText}  ·  ${Math.round(engine.getFps())} fps · ${level.name}\n`
+      + `${km} · ${st.tiles} tiles · ${st.decor} props · ${st.pieces} pieces · ${scene.getActiveMeshes().length} meshes\n`
+      + `${inst.drawCallsCounter.current} draw calls · frame ${inst.frameTimeCounter.lastSecAverage.toFixed(1)} ms\n`
+      + `made in ${terrain.ms} ms, ready in ${ready} ms · ${st.craters} craters\n`
       + `<span class="hint">${HINT}</span>`
   }
   drawHud()
   setInterval(drawHud, 500)
   engine.runRenderLoop(() => scene.render())
   // for the smoke test and for measuring from the console
-  window.attrition = { scene, terrain, ground, screen, tour, camera, audio: audioCtx }
+  window.attrition = { scene, terrain, world, screen, tour, camera, audio: audioCtx, engine, instrumentation: inst, setLevel, LEVELS }
+  // the quality level from a short measurement, unless one was asked for (src/quality.js)
+  if (!forced) measure(engine, scene, level, setLevel, (l, fps) => { window.attrition.quality = { level: l.name, fps } })
 }
 addEventListener('resize', () => engine.resize())
 

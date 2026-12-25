@@ -1,11 +1,11 @@
 // Runs with `npm test` (test/games.test.ts): the map is the seed's, every
 // time, and a shell flies the same way every time.
 import assert from 'node:assert/strict'
-import { makeTerrain, seedFrom, crater, heightAt } from '../src/terrain.js'
+import { makeTerrain, seedFrom, heightAt, tileTop } from '../src/terrain.js'
 import { fire, windFor, aimAt, solve, shell, reaches, LONGEST } from '../src/ballistics.js'
 import { simulate } from '../src/sim.js'
 import { makeMatch, viewFor, resolveRound, standIn, toOrder, struck, logsOf, surrender, playedFor, patternFor, SEEN, CRATER } from '../src/controller.js'
-import { CARDS, ROUND, antiDroneChance, reachOnFlat, roundSeconds, kmh } from '../src/cards.js'
+import { CARDS, ROUND, BOARD, antiDroneChance, reachOnFlat, roundSeconds, kmh } from '../src/cards.js'
 import { gridFor, hexAt, centreOf, neighbours, hexDistance, hexesWithin, groundOf } from '../src/hex.js'
 import { sectorsFor, seededLayout, segmentOf, bandOf, KINDS, whyNot } from '../src/layout.js'
 import { crewAim, outlook, CREW } from '../src/crew.js'
@@ -15,6 +15,7 @@ import { aiOrder, aiMemory, DIFFICULTY } from '../src/ai.js'
 import { parseScript, problems } from '../src/script.js'
 import { readFileSync } from 'node:fs'
 import { RULES_VERSION } from '../src/rules.js'
+import { decorPlan, clearOf, covers, DECOR } from '../src/decorplan.js'
 import { ADVISORS, ROUTE, unread } from '../src/advisors.js'
 import { makeDossiers } from '../src/dossiers.js'
 
@@ -31,17 +32,38 @@ for (let k = 0; k < a.marks.length; k += 2) if (a.marks[k] > 230) inBed++
 const bed = inBed / (a.side * a.side)
 assert.ok(bed > 0.01 && bed < 0.2, `one riverbed crosses the map (${(bed * 100).toFixed(1)}% of it)`)
 
-const before = heightAt(a, 500, 500)
-crater(a, 500, 500)
-assert.ok(heightAt(a, 500, 500) < before - 3, 'a crater digs a bowl')
-assert.ok(a.marks[(Math.round(500 / 8) * a.side + Math.round(500 / 8)) * 2 + 1] > 230, 'and scorches the ground')
+// ---------- the terraced ground ----------
+// every hex flat at its level: the rules' height at its centre and near each edge is the drawn tile's top
+{
+  const t = makeTerrain(seedFrom('terraces'), 10240, 8), g = gridFor(t.size)
+  assert.deepEqual(t.level, makeTerrain(seedFrom('terraces'), 10240, 8).level, 'the same seed gives the same terraces')
+  let bad = 0
+  for (let i = 0; i < g.count; i++) {
+    const top = tileTop(t, i), c = centreOf(g, i)
+    if (c.x > t.size || c.z > t.size) continue // a hex hanging over the map's edge: the rules take the nearest inside
+    const inner = g.w / 2 * 0.97 // just inside each of the six edges
+    const probes = [[0, 0], ...[0, 1, 2, 3, 4, 5].map(k => [inner * Math.cos(k * Math.PI / 3), inner * Math.sin(k * Math.PI / 3)])]
+    for (const [dx, dz] of probes) {
+      const x = c.x + dx, z = c.z + dz
+      if (x < 0 || z < 0 || x > t.size || z > t.size) continue
+      if (heightAt(t, x, z) !== top.y) bad++
+    }
+  }
+  assert.equal(bad, 0, 'the ground the rules use is the drawn terrace, at every hex\'s centre and edges')
+  const levels = new Set(t.level), T = BOARD.terrace
+  assert.ok([...levels].every(v => v === T.bed || T.rock.includes(v) || (v >= 0 && v <= T.sand * T.levels.length && v % T.sand === 0)), `heights come in terraces only (${[...levels].sort((x, y) => x - y).join(', ')} m)`)
+  for (let i = 0; i < g.count; i++) if (Math.abs(centreOf(g, i).x - t.size / 2) < T.front) assert.equal(t.level[i], 0, 'the front is flat')
+  const rock = [...t.ground].filter(c => c === 'r').length / g.count
+  assert.ok(rock > 0.05 && rock < 0.5, `some of the map is rock (${(rock * 100).toFixed(0)}%)`)
+}
 
 // ---------- ballistics ----------
 // A test ground: flat at 0 m, 10 km square, with a 300 m wall along x = 3000..3100.
+// (terraced like the real ground: the wall is the hexes whose centres lie between x = 3000 and 3256, so its west face is a hex edge)
 function flat(size = 10240, cell = 8, wall = false) {
-  const n = size / cell, side = n + 1, height = new Float32Array(side * side)
-  if (wall) for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) if (i * cell >= 3000 && i * cell <= 3100) height[j * side + i] = 300
-  return { size, cell, n, side, height }
+  const n = size / cell, side = n + 1, height = new Float32Array(side * side), g = gridFor(size), level = new Float32Array(g.count)
+  if (wall) for (let i = 0; i < g.count; i++) { const c = centreOf(g, i); if (c.x >= 3000 && c.x < 3256) level[i] = 300 }
+  return { size, cell, n, side, height, level, ground: 's'.repeat(g.count) }
 }
 const still = { speed: 0, dir: 0 }
 const gun = { x: 1000, z: 5000 }
@@ -55,8 +77,9 @@ assert.ok(s1.impact && Math.abs(s1.impact.x - 7000) < 25 && Math.abs(s1.impact.z
 const low = { az: 90, el: 8, charge: 100 }, near = { x: 2000, z: 5000 } // without the wall this lands about 1.7 km out, past it
 const clear = fire(flat(), near, low, still)
 assert.ok(clear.impact.x > 3200, `without the ridge the low shot lands past it (${clear.impact.x.toFixed(0)})`)
-const s2 = fire(flat(10240, 8, true), near, low, still)
-assert.ok(s2.impact && s2.impact.x >= 2990 && s2.impact.x <= 3010 && s2.impact.y > 0, `a shot into a ridge stops at its face (x ${s2.impact && s2.impact.x.toFixed(1)}, y ${s2.impact && s2.impact.y.toFixed(1)})`)
+const walled = flat(10240, 8, true), s2 = fire(walled, near, low, still)
+const face = (() => { const g = gridFor(10240), c = centreOf(g, hexAt(g, s2.impact.x + 2, s2.impact.z)); return c.x - g.w / 2 })()
+assert.ok(s2.impact && Math.abs(s2.impact.x - face) < 3 && s2.impact.y === 300, `a shot into a ridge stops at its face (x ${s2.impact && s2.impact.x.toFixed(1)}, face at ${face})`)
 
 // wind moves the impact the way it blows: north wind pushes it north, east wind pushes it long
 const north = fire(flat(), gun, order, { speed: 8, dir: 0 }), east = fire(flat(), gun, order, { speed: 8, dir: 90 })
@@ -92,7 +115,6 @@ function match(seedText) {
   const orders = [{ az: 80, el: 40, charge: 50 }, { az: 85.5, el: 38, charge: 52 }, { az: 84, el: 41.5, charge: 51 }]
   orders.forEach((o, i) => {
     const f = fire(t, { x: 600, z: 2000 }, o, windFor(seed, i + 1))
-    if (f.impact) crater(t, f.impact.x, f.impact.z, 20, 6)
     out.push(f.impact && [f.impact.x, f.impact.z], f.seconds)
   })
   return out
@@ -117,13 +139,18 @@ function headless(seedText = 'dunes', rounds = 4) {
 }
 const h1 = headless(), h2 = headless()
 assert.deepEqual(h1.end, h2.end, 'a headless match from the same seed and orders ends the same')
+{ // craters are marks: the ground the rules see never changes
+  const fresh = makeTerrain(seedFrom('dunes'), 4096, 8)
+  assert.ok(h1.end.map.craters.length > 0, `the headless match left craters (${h1.end.map.craters.length})`)
+  assert.deepEqual(Array.from(h1.t.level), Array.from(fresh.level), 'and the terraced heights are as the map was made')
+}
 assert.deepEqual(h1.results.map(r => r.shots.map(x => x.impact)), h2.results.map(r => r.shots.map(x => x.impact)), 'and every round of it lands the same')
 assert.equal(h1.end.myShots.length, 4, 'each order fired one shell')
 assert.equal(h1.end.incoming.length, 4, 'and the stand-in fired four back')
 assert.ok(h1.end.incoming.every(i => Object.keys(i).join() === 'round,impact,lost'), 'incoming shells show only their crater, and what you lost')
 {
   const enemy = h1.m.sides[1].structures, text = JSON.stringify(h1.views[0])
-  assert.ok(enemy.every(x => !text.includes(`"x":${x.x},`) && !text.includes(`"z":${x.z},`)), 'a view holds nothing of the enemy\'s layout')
+  assert.ok(enemy.every(x => !text.includes(`"x":${x.x},"z":${x.z}`)), 'a view holds nothing of the enemy\'s layout (no position of theirs, as a pair)')
 }
 assert.deepEqual(h1.views[1].wind, windFor(seedFrom('dunes'), 2), 'the view carries the round\'s wind')
 assert.deepEqual(toOrder({ fire: 'manual', mode: 'shoot', manual: { x: 1.234, z: 5 }, move: { x: 1, z: 1 }, override: { az: 370, el: 90, charge: -4 } }),
@@ -154,6 +181,26 @@ assert.equal(toOrder({}, { fire: 'hold', manual: null }).fire, 'hold', 'fire car
   const ground = groundOf(t), rock = [...ground].filter(c => c === 'r').length / ground.length
   assert.ok(ground.length === g.count && /^[sr]+$/.test(ground), 'every hex is sand or rock')
   assert.ok(rock > 0.05 && rock < 0.6, `from the terrain: rock where it is steep or high (${(rock * 100).toFixed(0)}% of the map)`)
+}
+
+// ---------- decoration (src/decorplan.js): the seed's, and never on a footprint ----------
+{
+  const seed = seedFrom('dunes'), t = makeTerrain(seed, 10240, 8), sec = sectorsFor(10240), nations = { 1: 'qasr', 2: 'dunes' }
+  const a = decorPlan(t, nations), b = decorPlan(t, nations)
+  assert.deepEqual(a, b, `the same seed gives the same decoration (${a.length} items)`)
+  assert.notDeepEqual(decorPlan(makeTerrain(seedFrom('qasr'), 10240, 8), nations), a, 'another seed, another world')
+  const kinds = new Set(a.map(it => it.kind))
+  for (const k of ['road', 'pump', 'pivot', 'house', 'track', 'tent', 'scrub']) assert.ok(kinds.has(k), `the plan has ${k}`)
+  assert.ok(a.every(it => it.a || Math.abs(it.x - 5120) >= DECOR.front), 'nothing in the front band (the trenches are there)')
+  let worst = 0
+  for (const [i, x] of sec.entries()) for (const lay of [seededLayout(seed, t, x), seededLayout(seed + i + 7, t, x)]) {
+    const fps = Object.entries(lay).map(([id, p]) => { const k = KINDS[id.split('-')[0]]; return { x: p.x, z: p.z, w: k.w, d: k.d } })
+    const kept = clearOf(a, fps)
+    worst = Math.max(worst, kept.filter(it => fps.some(fp => covers(it, fp))).length)
+    assert.ok(kept.length < a.length && kept.length > a.length * 0.8, `a layout clears a little decoration (${a.length - kept.length} of ${a.length})`)
+  }
+  assert.equal(worst, 0, 'decoration never covers a footprint, with its margin')
+  assert.ok(decorPlan(t, nations, 0.45).length < a.length, 'a lower density keeps fewer scattered items')
 }
 
 // a match on a 10 km map with both layouts from a seed, and its helpers
@@ -498,7 +545,10 @@ const events = []
   const mine = [v2.targets[1].key, v2.targets[0].key, ...v2.targets.slice(2).map(x => x.key)]
   const r3 = resolveRound(m, t, { 1: { fire: 'primary', priorities: mine } })
   assert.equal(r3.shots.find(x => x.side === 1).key, '2:depot-centre', 'the player\'s order of the list is what fires')
-  assert.equal(viewFor(m, 1).targets[0].key, '2:depot-centre', 'and it is kept')
+  { // kept: the depot stays first, unless that shell destroyed it (then it drops to the bottom, struck through, and the barracks leads)
+    const keys = viewFor(m, 1).targets.map(x => x.key)
+    assert.ok(ed.alive ? keys[0] === '2:depot-centre' : keys[0] === '2:barracks-centre' && keys.at(-1) === '2:depot-centre', `and it is kept (${keys.slice(0, 2).join(', ')}, the depot ${ed.alive ? 'standing' : 'destroyed'})`)
+  }
   // a destroyed target leaves the list, so the next one is primary by itself
   ed.alive = false
   const r4 = resolveRound(m, t, { 1: {} })
@@ -671,6 +721,7 @@ for (const nation of ['qasr', 'dunes']) {
   assert.deepEqual(found, [], found.join('\n'))
 }
 
-console.log(`attrition: ok, heights ${lo.toFixed(1)} to ${hi.toFixed(1)} m, riverbed ${(bed * 100).toFixed(1)}% of the map; `
+const tiers = (() => { const t = makeTerrain(seedFrom('dunes'), 10240, 8); return [...new Set(t.level)].sort((a, b) => a - b).join('/') })()
+console.log(`attrition: ok, terraces ${tiers} m (field ${lo.toFixed(1)} to ${hi.toFixed(1)} m), riverbed ${(bed * 100).toFixed(1)}% of the map; `
   + `6 km shot ${s1.seconds.toFixed(0)} s (plays ${s1.playback.toFixed(1)} s), lob ${lob.seconds.toFixed(0)} s (plays ${lob.playback.toFixed(1)} s), `
   + `ridge stop at x ${s2.impact.x.toFixed(0)}, 8 m/s wind drift ${(north.impact.z - s1.impact.z).toFixed(0)} m`)

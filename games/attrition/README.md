@@ -1,13 +1,51 @@
 # Attrition
 
-Turn-based artillery on a desert front you can scar. The concept and the
+Turn-based artillery on a desert front, a miniature on a table. The concept and the
 plan are in [concepts/attrition/README.md](../../concepts/attrition/README.md).
 
-## Now: slice 5, drones and real ranges (on slices 2 to 4: the battery, playable, voices and smoke, the front, sound, advisors, two players)
+## Now: slice 6, the look (on slices 2 to 5: the battery, playable, voices and smoke, the front, sound, advisors, two players, drones and real ranges)
 
 A seeded desert seen from above, full screen, with slice 0's gestures (pan,
 pinch, twist to turn, two-finger tilt, the compass, and a button beside it
 that centres the map) and the tactical screen over it.
+
+- **The miniature world (slice 6).** The board is the rules' hex board: one
+  terraced tile per hex (pointy-top, 256 m across), flat-shaded, a colour
+  each, no textures and no grid lines, on a dark plinth on a table. Sand
+  steps in 8 m terraces, rock stands in cliffs at 44 and 76 m, the dry
+  riverbed is a step down, and the front's band is flat. The rules' ground
+  is the same terraces (rules 5), so a shell lands on what you see. Sun and
+  sky, soft shadows fitted to what the camera sees, ambient occlusion, depth
+  of field as tilt-shift (sharp at the camera's target, softer zoomed out,
+  none close in), glow on fire and muzzle flashes, a graded picture. A day
+  passes every 20 rounds from the morning; at night it is tinted, never
+  dark, and burning depots light the ground around them. The time is only
+  looks: the rules never see it.
+- **The front.** Each side's trench line, square-wave fire bays with a dark
+  cut and sandbag parapets, communication trenches back to dugouts, wire in
+  front, shell holes in no man's land and the ground drained to browns and
+  greys. Each segment's lines lean toward whoever is being pushed back, up
+  to 700 m at the breaking point, and move as the front does. Emplacements
+  are sandbagged forts where the rules put them, wrecked when knocked out;
+  a collapsed segment's trench is broken and its wire gone.
+- **Each side.** Decoration from the match's seed (both players see the same
+  world), by who holds the side: Qasr has paved roads, an oil field and
+  green irrigation circles, a white town with palms; the Dunes have dirt
+  tracks, tent camps, more scrub and a mud-brick village. It is sparse, and
+  never covers a building: it clears from your pieces and from the enemy's
+  once found.
+- **Pieces.** Placeholder models built in code (`src/models.js`), in the
+  nation's colours, drawn 4 times their real size so they fill the rules'
+  footprints; wrecked when destroyed, and a destroyed depot burns. Past 9 km
+  of camera distance the models hide and the pins carry them.
+- **Craters** are marks: a scorched disc, a darker centre and a few clods.
+  The ground never changes.
+- **Fog.** Enemy ground no drone has covered is darker and tinted toward the
+  enemy's colour on the tiles themselves; Help switches between three looks
+  (tint, half dark, both).
+- **Quality.** Low, medium or high (shadow size, ambient occlusion,
+  tilt-shift, glow, antialiasing, night lights, decoration density), chosen
+  by measuring the first seconds, or set in Help.
 
 - **Splash.** While the map is made, the title, then TUTORIAL, SANDBOX (the
   enemy battery holds its fire) and MATCH: against the built-in AI, easy,
@@ -229,7 +267,7 @@ through the room's rules headless.
 cards and the hex board) that the
 page and the match room (`rooms/src/attrition.ts`) both use; the rooms Worker
 bundles these files where they are, with no copy. `RULES_VERSION` is in it
-(2 since slice 5); raise it with any change to a unit card.
+(5 since slice 6, the terraced ground); raise it with any change to a unit card or to the ground.
 `scripts/check.mjs` fails if anything it reaches imports Babylon or touches
 the DOM. Measured in workerd (wrangler dev, 2026-12-24): making the 10 km
 terrain takes 0.8–0.9 s, done once when a room wakes; the busiest resolve of
@@ -252,23 +290,49 @@ loses about 2 drones a match against hard play, one every 26 rounds aloft:
 the loop keeps 680 m in from the edges, and a single pass only kills
 overhead (3 hits, one roll a round).
 
+**Slice 6's numbers** (2026-12-25, 844×390, seed solo6, headless Chromium on
+a laptop's Intel Iris Xe with the frame cap off: not a phone, so read them as
+relative). Whole board in view / one sector / trenches close:
+
+| Level | fps | draw calls | thin instances | props |
+| --- | --- | --- | --- | --- |
+| low | 417 / 298 / 315 | 41 / 46 / 35 | 25 k | 1327 |
+| medium | 185 / 166 / 136 | 69 / 79 / 62 | 34 k | 1784 |
+| high | 77 / 85 / 63 | 118 / 117 / 84 | 42 k | 2155 |
+
+The tiles are one draw call for 1880 hexes; most of the instances are
+trench sandbags and decoration. Auto picked high on that laptop (60 fps capped
+through a whole match against the AI). Any device starts at medium (or what auto chose
+there last time), measures 1.5 s, and steps once: up to high at 55 fps, down
+to low under 32 (`src/quality.js`).
+
 On a phone held sideways, the first touch goes full screen; installed to the
 home screen (the manifest), it starts full screen. iPhone Safari can't, so it
 gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 
 - `?seed=` digits or any text; the same seed always gives the same map (kept in the address).
-- `?size=` the square map's width in metres, in whole tiles of 32 cells (default 10240, 10 km, 40 tiles; capped by the GPU's largest texture, 64 km on most).
-- `?cell=` metres between height samples (default 8).
+- `?size=` the square map's width in metres, in whole hexes of 256 m (default 10240, 10 km, 40 hexes; 2 to 16 km).
+- `?cell=` metres between samples of the field the terraces come from (default 8).
+- `?quality=low|medium|high` the picture's level this once, past the automatic choice (Help keeps a setting).
+- `?hour=` the time of day, held there whatever the round (dusk 18, night 22), to look at it.
 - `?reveal` shows the enemy's layout on the map (grey tags with a ?), to try things out without the hunt.
 - `?xp=` your crew's starting experience (0 green, 6 trained, 15 seasoned, 28 veteran, 45 elite), to try the levels.
 - `?play=sandbox` or `?play=match` straight into the game, past the splash, this once (the address then drops it); `?ai=easy|normal|hard` the AI in a match. What you pick on the splash is kept for the tab, not in the address: a reload shows the splash again, SAME MAP and NEW MAP play the same way past it. The top band says which you're in (QASR · SANDBOX, or QASR v AI · NORMAL).
-- `?debug` slice 0's readout (seed, frame rate, tiles, triangles, timings), and a tap drops a crater.
+- `?debug` the readout (seed, frame rate, quality level, tiles, props, pieces, draw calls, frame time, timings), and a tap drops a crater.
 
 | File | What |
 | --- | --- |
-| `src/terrain.js` | the heightmap from the seed (hills, ridges, dunes, one dry riverbed) and craters; no Babylon, so it runs in the worker and can run on the server |
+| `src/terrain.js` | the field from the seed (hills, ridges, dunes, one dry riverbed) and the terraces made of it: each hex's level and kind (sand, rock, riverbed, front), `heightAt` for the rules; no Babylon, so it runs in the worker and can run on the server |
 | `src/worker.js` | makes the map off the main thread and hands the arrays over |
-| `src/ground.js` | the terrain on screen: heights and marks as GPU textures; one 32×32 grid reused as tiles, fine near the camera and coarser far away (a quadtree), stitched where sizes meet; flat shading and colours in the shader; a crater uploads only its patch |
+| `src/world.js` | everything drawn of the board in one place: tiles, light, models, decoration, the front, fog, and craters as marks |
+| `src/tiles.js` | the hex tiles as thin instances of one prism, their colours (by kind, height, holder and the drained front), the plinth and the table |
+| `src/look.js` | sun, sky, shadows fitted to the camera, ambient occlusion, tilt-shift, glow, grading, the cosmetic day (`DAY`), fire lights at night, muzzle flashes |
+| `src/quality.js` | the levels (`LEVELS`), the setting, and choosing one by measuring the frame rate |
+| `src/kit.js` | shapes and batches of thin instances (one draw call a shape), merged vertex-coloured meshes |
+| `src/models.js` | the pieces' placeholder models (battery, barracks, depot, drone base, emplacement, drone), their wrecked, burning and ghost states, models close and pins far; `PIECE_SCALE`, `PROP_SCALE`, `MARKER_DISTANCE` |
+| `src/decorplan.js`, `src/decor.js` | the decoration plan from the seed and the terrain (no Babylon; the checks read it), and drawing it, clear of every footprint |
+| `src/trenches.js` | the front on screen: the trench lines leaning with the front, wire, no man's land, the forts, each segment's balance, tracers |
+| `src/fog.js` | covered enemy ground on the tiles: the three looks (`FOG`) and the setting |
 | `src/camera.js` | the camera from above, tilt following zoom within limits; pan, pinch, twist to turn, two-finger or right-drag tilt and turn, wheel, tap, long press; `flyTo` |
 | `src/overlay.js` | on top of the map: a compass that turns with it (tap: north up), a ring under each finger, a label naming the gesture |
 | `src/cards.js` | the unit cards: every number of the rules in real units (battery, drone, drone base, barracks, fuel depot, emplacement, shell, the round's 3 minutes, the board's tile); everything else reads them. No Babylon, no DOM |
@@ -281,7 +345,6 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 | `src/front.js` | the front's rules: the hex strip, emplacements placed, firing and knocked out, segments holding, collapsing and collapsed; every number in `FRONT`. No Babylon, no DOM |
 | `src/ai.js` | the built-in AI: an order from its side's view, at a difficulty (`DIFFICULTY`). No Babylon, no DOM |
 | `src/aiworker.js` | the AI's seat in the browser, a Web Worker |
-| `src/frontview.js` | the front on screen: the strip, emplacements, each segment's balance, tracers |
 | `src/screen.js`, `src/screen.css` | the tactical screen: the top band, PAUSE and NEXT PHASE, setup, the advisor chips and their dossiers, the standing order, the shell camera, the end, labels pinned to the ground, long press and taps, and the round flowing on |
 | `src/advisors.js` | the five advisors, `ROUTE` (which advisor each event goes to, and whether it is bad news) and the unread counts; no Babylon, no DOM |
 | `src/dossiers.js` | each advisor's dossier as HTML from the side's view and events: fire control, intelligence (the list and the report by round), the front, logistics, help; no Babylon |
@@ -300,7 +363,7 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 | `src/fullscreen.js` | full screen with no button |
 | `src/main.js` | the page: engine, the splash, the debug readout, the URL parameters |
 | `public/manifest.webmanifest` | installed to the home screen: full screen, landscape |
-| `scripts/check.mjs` | runs with `npm run check`: same seed, same map; a crater digs and scorches; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; bodies fly the same together or alone; a headless match ends the same from the same seed and orders, and a view holds nothing hidden; the gun reaches about 6 km; point ↔ hex both ways, neighbours and distance, sand and rock; a drone's lap is 4 to 5 rounds and its sensor reaches every corner of the segment, it flies its card's speed, uncovered ground never comes back, recall lands it, a barracks kills one overhead and its chance falls with distance, a new one a round later; the enemy battery seen, then a ghost; found buildings stay known; per-seat views and playbacks leak nothing, every round of an AI match; a battery drives 750 m on sand and 250 on rock, no shot that round, only inside its sector, no shot out of range or supply, the primary skipping to the next target in reach, barracks within 2.4 km of the front and in the enemy gun's reach, a stalemate after the round cap, and gets away from a shell by driving; the drone base comes back after 1, 2, 3 rounds in another segment; the front holds with equal barracks and is overwhelmed with fewer, and losing it all loses; both nations' scripts have every event, a name for every role, and only the values each event gives; an AI-against-AI match ends, the same way from the same seed; a stationary crew hits within N at every level; win, lose, draw, surrender; every event kind has a route, every dossier renders every round of an AI match and opening them leaves nothing unread |
+| `scripts/check.mjs` | runs with `npm run check`: same seed, same map and terraces; the rules' height is the drawn terrace at hex centres and edges, the front's band is flat; craters leave the heights alone; the same seed gives the same decoration, none in the front band and none on a footprint; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; bodies fly the same together or alone; a headless match ends the same from the same seed and orders, and a view holds nothing hidden; the gun reaches about 6 km; point ↔ hex both ways, neighbours and distance, sand and rock; a drone's lap is 4 to 5 rounds and its sensor reaches every corner of the segment, it flies its card's speed, uncovered ground never comes back, recall lands it, a barracks kills one overhead and its chance falls with distance, a new one a round later; the enemy battery seen, then a ghost; found buildings stay known; per-seat views and playbacks leak nothing, every round of an AI match; a battery drives 750 m on sand and 250 on rock, no shot that round, only inside its sector, no shot out of range or supply, the primary skipping to the next target in reach, barracks within 2.4 km of the front and in the enemy gun's reach, a stalemate after the round cap, and gets away from a shell by driving; the drone base comes back after 1, 2, 3 rounds in another segment; the front holds with equal barracks and is overwhelmed with fewer, and losing it all loses; both nations' scripts have every event, a name for every role, and only the values each event gives; an AI-against-AI match ends, the same way from the same seed; a stationary crew hits within N at every level; win, lose, draw, surrender; every event kind has a route, every dossier renders every round of an AI match and opening them leaves nothing unread |
 | `scripts/tune.mjs` | `npm run tune -w games/attrition [-- trials seed matches]`: many crews walk shells in at each XP level, stationary and moving, out to the gun's reach; then the rules' numbers from the cards: a drone's lap, a battery's drive a round on sand and rock, matches between AIs (rounds, how they end, drone losses), and how often a drone dies passing a barracks by distance |
 
 `npm run dev -w games/attrition` serves it on port 5176, also to phones on

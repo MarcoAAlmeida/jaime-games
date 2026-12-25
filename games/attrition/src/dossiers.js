@@ -9,6 +9,7 @@
 //   intel:  the drone's orders, the priority list (▲▼ to reorder; top is the primary), and the report by round
 //   front:  each segment's balance; supply: the fuel depots and their reach; help: settings, and every unit card
 // Each dossier ends with the unit cards of what it commands (src/cards.js), written from their numbers.
+import { FOG } from './fog.js'
 import { miss } from './ballistics.js'
 import { outlook, levelFor } from './crew.js'
 import { segmentOf, SEGMENTS } from './layout.js'
@@ -43,7 +44,7 @@ const cardsOf = (...kinds) => `<div class="cards">${kinds.map(k => `<div class="
  * ctx: { view(): the side's view, or null before the match; order: the screen's order
  * ({ fire, manual, mode, move, override, prio }); aim: { az, el, ch }; arm(): what the
  * next tap sets; own(): your pieces in map metres ({ name, tag, x, z }); size;
- * cast(role): a name; settings(): { levels, muted, autopause }; ui: { round } (intel's tab) }
+ * cast(role): a name; settings(): { levels, muted, autopause, quality, qualityNow, fog }; ui: { round } (intel's tab) }
  */
 export function makeDossiers(ctx) {
   const me = () => ctx.view().side
@@ -275,6 +276,10 @@ export function makeDossiers(ctx) {
       <div class="col">${vol}
         <div class="row"><button data-act="mute" aria-pressed="${s.muted}">${s.muted ? 'SOUND OFF' : 'SOUND ON'}</button><button data-act="autopause" aria-pressed="${s.autopause}">AUTO-PAUSE ${s.autopause ? 'ON' : 'OFF'}</button></div>
         <span class="k small">Auto-pause stops the clock when you lose a structure or a segment is pushed back.</span>
+        <div class="row">${['auto', 'low', 'medium', 'high'].map(q => `<button data-act="quality" data-v="${q}" aria-pressed="${s.quality === q}">${q === 'auto' ? `AUTO${s.qualityNow ? ' · ' + s.qualityNow.toUpperCase() : ''}` : q.toUpperCase()}</button>`).join('')}</div>
+        <span class="k small">Picture: shadows, ambient occlusion, tilt-shift, glow and how much decoration. Auto measures this device.</span>
+        <div class="row">${FOG.modes.map(m => `<button data-act="fog" data-v="${m}" aria-pressed="${s.fog === m}">FOG · ${m.toUpperCase()}</button>`).join('')}</div>
+        <span class="k small">How enemy ground no drone has covered looks: tinted toward the enemy, half dark, or both.</span>
       </div>
       <div class="col">
         <button class="big" data-act="tutorial">REPLAY THE TUTORIAL</button>
