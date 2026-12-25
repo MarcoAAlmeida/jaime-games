@@ -449,7 +449,7 @@ carries a multiplayer 3D game in the browser; neither plays like Attrition.
 
 ## Plan
 
-Reworked on 2026-12-24 (Marco). Slices 0 to 4 bootstrapped the game from nothing: a terrain, a gun, a front, voices, sound, advisors and two players. What comes next is not a list of slices yet but four tracks, each of which **opens with a discussion** before anything is specified. The order matters: the rules decide how a match is won, so they come before the AI learns to play, and before the look is designed around them.
+Reworked on 2026-12-24 (Marco), updated on 2026-12-25. Slices 0 to 4 bootstrapped the game from nothing: a terrain, a gun, a front, voices, sound, advisors and two players. What comes next is not a list of slices yet but four tracks, each of which **opens with a discussion** before anything is specified. The order matters: the rules decide how a match is won, so they come before the AI learns to play, and before the look is designed around them.
 
 ### Built
 
@@ -466,6 +466,8 @@ Reworked on 2026-12-24 (Marco). Slices 0 to 4 bootstrapped the game from nothing
 | 4 · Two players | The match room resolves; a server clock; agreed pauses; forfeit on disconnect; logs in R2 and D1 (see "Two players, decided for slice 4") | 2026-12-24 |
 
 ### Next: four tracks
+
+The order from here: **slice 5** opens track A (drones, range, movement, unit cards; decided below) and is then tuned by play; **the look** (track C, decided) is built next, on slice 5's hex board; **AI** (track B) opens its discussion once the rules have settled; **strategy** (track D) last. The boterie 3D model pipeline for the pieces can run alongside, since the game only needs its models when the look is built.
 
 **A · Rules that decide the match.** First, because the AI and the look both depend on them. Three discussions, each changing how a match is won:
 
