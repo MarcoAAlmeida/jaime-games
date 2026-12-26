@@ -34,7 +34,7 @@ const kmOf = m => `${+(m / 1000).toFixed(1)} km`
 /** The unit cards, as one line each, from their numbers: change a card and this follows. */
 export const CARD_TEXT = {
   battery: () => { const c = CARDS.battery; return `${c.muzzle} m/s · reaches about ${kmOf(reachOnFlat())} · ${c.shots} shot a round · ${c.speed.sand} km/h on sand, ${c.speed.rock} on rock · no shot in a round it drives · fires only within ${kmOf(CARDS.depot.supply)} of a standing depot` },
-  drone: () => { const c = CARDS.drone; return `${c.speed} km/h · sensor ${kmOf(c.sensor)} · ${c.hits} hits · a new one ${c.replace} round after a loss · one lap of a segment about ${lapRounds().toFixed(1)} rounds` },
+  drone: () => { const c = CARDS.drone; return `${c.speed} km/h · sensor ${kmOf(c.sensor)} · ${c.hits} hits · a new one ${c.replace} round after a loss · a segment's lap ${lapRounds().toFixed(1)} rounds · FOLLOW circles at ${c.follow.close} m` },
   base: () => { const c = CARDS.base; return `${c.perSide} a side · shells destroy it, and its drone · it comes back in another segment ${c.respawn.first}, ${c.respawn.first + c.respawn.more}, ${c.respawn.first + 2 * c.respawn.more}… rounds after each loss` },
   barracks: () => { const a = CARDS.barracks.antiDrone; return `stands within ${kmOf(CARDS.barracks.fromFront)} of the front line · keeps ${FRONT.perBarracks} emplacements on the line, ${FRONT.supply} new a round · shoots at drones within ${kmOf(a.radius)}, certain within ${a.kill} m` },
   depot: () => `supplies a battery within ${kmOf(CARDS.depot.supply)}`,
@@ -146,16 +146,18 @@ export function makeDossiers(ctx) {
     return rows
   }
   const seenRound = t => t.kind === 'battery' ? ctx.view().enemy.battery?.round ?? '?' : ctx.view().detected.find(d => d.key === t.key)?.round ?? '?'
+  /** What the drone follows, or will: "enemy battery", "enemy barracks · north"; searching for a battery gone from sight. */
+  const followed = () => { const f = ctx.view().me.drone.follow, t = f?.searching && !ctx.order.prio ? f : targets()[0]; return t ? `${targetName(t).toLowerCase()}${t.searching ? `, lost R${ctx.view().enemy.battery.round}` : ''}` : 'nothing yet' }
   /** The drone: its state, and its orders (a segment of the enemy's to fly over, or home). */
   function drone() {
     const v = ctx.view(), d = v.me.drone, base = v.me.base, o = ctx.order
     const state = !base.alive ? `LOST WITH ITS BASE · base back in R${base.back}`
       : d.state === 'down' ? `SHOT DOWN · the next one is ready in R${d.ready}`
-        : d.state === 'home' ? (d.segment ? 'AT THE BASE · takes off this round' : 'AT THE BASE')
-          : d.state === 'back' ? `FLYING HOME · ${d.hp} of ${CARDS.drone.hits} hits left` : `OVER THEIR ${d.segment.toUpperCase()} · ${d.hp} of ${CARDS.drone.hits} hits left`
-    const want = o.drone || d.segment
+        : d.state === 'home' ? (d.order ? 'AT THE BASE · takes off this round' : 'AT THE BASE')
+          : d.state === 'back' ? `FLYING HOME · ${d.hp} of ${CARDS.drone.hits} hits left` : d.order === 'follow' ? `ON ${followed().toUpperCase()} · ${d.hp}/${CARDS.drone.hits}` : `OVER THEIR ${d.segment.toUpperCase()} · ${d.hp} of ${CARDS.drone.hits} hits left`
+    const want = o.drone || d.order
     const btn = (id, t) => `<button data-act="drone" data-v="${id}" aria-pressed="${id === 'recall' ? o.drone === 'recall' : want === id && o.drone !== 'recall'}">${t}</button>`
-    return `<div class="drone">${label(`DRONE ${d.n} · ${state}`)}<div class="row four">${btn('north', 'NORTH')}${btn('centre', 'CENTRE')}${btn('south', 'SOUTH')}${btn('recall', 'RECALL')}</div></div>`
+    return `<div class="drone">${label(`DRONE ${d.n} · ${state}`)}<div class="row four">${btn('north', 'NORTH')}${btn('centre', 'CENTRE')}${btn('south', 'SOUTH')}${btn('follow', 'FOLLOW')}${btn('recall', 'RECALL')}</div></div>`
   }
 
   // ---------- intelligence ----------
@@ -312,9 +314,9 @@ export function makeDossiers(ctx) {
       add('Supply', b.supplied ? 'In reach' : 'NONE: no shot', b.supplied ? '' : 'd'); add('Crew', `${esc(cap(levelFor(b.xp).name))} · XP ${b.xp}`)
       if (b.alive) orders = press('fire', 'primary', 'PRIMARY', o.fire === 'primary') + press('fire', 'hold', 'HOLD', o.fire === 'hold') + press('mode', o.mode === 'move' ? 'shoot' : 'move', 'MOVE', o.mode === 'move') + press('advisor', 'fire', 'MORE ▸', false)
     } else if (mine && id === 'drone') {
-      const d = v.me.drone, now = o.drone || d.segment || 'recall'
-      add('Order', now === 'recall' ? (d.flying ? 'Fly home' : 'Stay at base') : `Watch their ${now}${o.drone ? ', from this round' : ''}`)
-      orders = SEGMENTS.map(g => press('drone', g, g.toUpperCase(), now === g)).join('') + press('drone', 'recall', 'RECALL', now === 'recall')
+      const d = v.me.drone, now = o.drone || d.order || 'recall'
+      add('Order', now === 'recall' ? (d.flying ? 'Fly home' : 'Stay at base') : `${now === 'follow' ? `Follow · ${esc(followed())}` : `Watch their ${now}`}${o.drone ? ', from this round' : ''}`)
+      orders = SEGMENTS.map(g => press('drone', g, g.toUpperCase(), now === g)).join('') + '</div><div class="row">' + press('drone', 'follow', 'FOLLOW PRIMARY', now === 'follow') + press('drone', 'recall', 'RECALL', now === 'recall')
     } else if (mine && id.startsWith('barracks')) add('Does', `${FRONT.perBarracks} emplacements, ${FRONT.supply} new a round`)
     else if (mine && id.startsWith('depot')) add('Battery', !a || a.state === 'burning' ? 'Supplies nothing' : dist(p, b) <= CARDS.depot.supply ? `In its reach · ${km(dist(p, b))}` : `Out of its reach · ${km(dist(p, b))}`)
     if (a && a.hit !== null) add('Last hit', a.hit ? `${a.hit} round${a.hit > 1 ? 's' : ''} ago` : 'This round', 'd')

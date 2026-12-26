@@ -7,14 +7,14 @@
 // they are. The room's Workers Build runs only when something under rooms/
 // changes, so a commit that changes the rules alone leaves the room on the old
 // ones (and a match between the new page and the old room can't start): with
-// RULES_VERSION, bump this line too. Built on rules 5.
+// RULES_VERSION, bump this line too. Built on rules 6.
 // Seat 0 plays side 1 (the west sector), seat 1 side 2 (the east).
 //
 //   waiting → setup → orders → resolve → report → orders … → over
 //   waiting: until the creator has set the match up and both seats are taken
 //   setup:   both sides lay out their sectors at once, hidden; ends when both are ready or on the clock
 //            (a side that sent no layout gets the one the seed gives)
-//   orders:  each side sends its order (contract 5) as often as it likes; ends when both are ready or
+//   orders:  each side sends its order (contract 6) as often as it likes; ends when both are ready or
 //            on the clock; a side that sent none this round repeats its last
 //   resolve: the room resolves the round at once; this phase is the pages playing it back, and ends
 //            when both say they're done, or at a cap

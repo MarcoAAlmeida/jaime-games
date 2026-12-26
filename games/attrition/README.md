@@ -161,7 +161,13 @@ that centres the map) and the tactical screen over it.
   the shortest straight route, and flies a square loop 680 m inside the
   segment's edges, over and over, so its sensor covers every corner and the
   middle (one lap about 4.1 rounds at 40 km/h); the loop is drawn on the map and the drone flies along it in the
-  playback. Every hex its 1.2 km sensor covers is uncovered for good (the
+  playback. FOLLOW sends it round your primary
+  instead, and anew each round as the primary moves or changes: at 400 m, or
+  1,150 m from a barracks, out of its reach (`follow` on the drone's card). A
+  battery that drives off stays in its sensor; one gone from sight is
+  searched for 900 m round its last sighting for 3 rounds, then the drone
+  goes on to the new primary. It uses only what your side knows.
+  Every hex its 1.2 km sensor covers is uncovered for good (the
   enemy sector's ground no drone has covered is shaded, in 256 m hexes), and
   every enemy building it covers is known for good, drawn in red, and goes on
   the target list. The enemy battery is seen only while a drone covers it at
@@ -310,7 +316,7 @@ through the room's rules headless.
 cards and the hex board) that the
 page and the match room (`rooms/src/attrition.ts`) both use; the rooms Worker
 bundles these files where they are, with no copy. `RULES_VERSION` is in it
-(5 since slice 6, the terraced ground); raise it with any change to a unit card or to the ground.
+(6 since the drone's FOLLOW order); raise it with any change to a unit card or to the ground.
 `scripts/check.mjs` fails if anything it reaches imports Babylon or touches
 the DOM. Measured in workerd (wrangler dev, 2026-12-24): making the 10 km
 terrain takes 0.8–0.9 s, done once when a room wakes; the busiest resolve of
@@ -418,7 +424,7 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 | `src/ballistics.js` | shells on the simulation, the wind for each round, a first solution, a solution walked in on the real ground, whether a point is in reach, how far a shot missed |
 | `src/layout.js` | what a side lays out: the pieces, the segments, where a piece may stand, a layout from the seed |
 | `src/crew.js` | crew gunnery: the bracketing model, XP levels, the stationary bonus, the sure shot, luck; every number in `CREW` |
-| `src/controller.js` | the controller contract (version 5): each side's view (what its drones uncovered, the buildings they found, the enemy battery seen or its ghost), its standing order (fire on the primary, a manual target or hold; the ranked target list; SHOOT or MOVE; the drone's segment or recall), a round resolved from the orders alone (drones and bases, gunnery within reach and supply, one simulation of shells, drones and drives, barracks against drones, sensors, damage where things stood, the front, the outcome); `playedFor`, what a side may see of a round; the event log with who may see each event, the input log, the dice; surrender |
+| `src/controller.js` | the controller contract (version 6): each side's view (what its drones uncovered, the buildings they found, the enemy battery seen or its ghost), its standing order (fire on the primary, a manual target or hold; the ranked target list; SHOOT or MOVE; the drone's segment, follow or recall), a round resolved from the orders alone (drones and bases, gunnery within reach and supply, one simulation of shells, drones and drives, barracks against drones, sensors, damage where things stood, the front, the outcome); `playedFor`, what a side may see of a round; the event log with who may see each event, the input log, the dice; surrender |
 | `src/front.js` | the front's rules: the hex strip, emplacements placed, firing and knocked out, segments holding, collapsing and collapsed; every number in `FRONT`. No Babylon, no DOM |
 | `src/ai.js` | the built-in AI: an order from its side's view, at a difficulty (`DIFFICULTY`). No Babylon, no DOM |
 | `src/aiworker.js` | the AI's seat in the browser, a Web Worker |

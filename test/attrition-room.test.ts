@@ -112,6 +112,7 @@ describe('a match between two people, in the room', { timeout: 90_000 }, () => {
     const o = checkOrder(t.game, 0, { fire: 'bogus', manual: { x: -50, z: 99999 }, priorities: ['2:battery', known], mode: 'shoot', drone: 'everywhere', override: { az: 400, el: 99, charge: 'x' } })!
     expect(o.fire).toBe('primary')
     expect(o.drone).toBe(null)
+    expect(checkOrder(t.game, 0, { drone: 'follow' })).toMatchObject({ drone: 'follow' })
     expect(checkOrder(t.game, 0, { drone: 'north', mode: 'move', move: { x: 500, z: 500 } })).toMatchObject({ drone: 'north', mode: 'move', move: { x: 500, z: 500 } })
     expect(o.manual).toEqual({ x: 0, z: t.game.settings.size })
     expect(o.priorities).toEqual([known]) // their battery isn't known to side 1

@@ -45,6 +45,7 @@ export const CARDS = {
     altitude: 300, // m above the ground, for drawing
     sensor: 1200, // m: hexes this close to it are uncovered, and what stands there seen
     hits: 3, // it takes this many
+    follow: { close: 400, clear: 1150, search: 900, rounds: 3 }, // m: on FOLLOW it circles the primary this near, a barracks from `clear` (out of its reach), and a battery gone from sight at `search` around its last sighting, for this many rounds
     replace: 1, // rounds after a drone is lost, the next is ready at the base
   },
   base: {

@@ -398,8 +398,8 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
       if (v === 'move') { openDossier(null); arm = 'move'; pill('TAP WHERE THE BATTERY GOES') } else { order.move = null; arm = null }
     } else if (act === 'drone') {
       const d = myView.me.drone
-      order.drone = v === d.segment && v !== 'recall' ? null : v // its standing segment again: nothing to change
-      pill(v === 'recall' ? 'DRONE RECALLED · HOME THIS ROUND' : `DRONE TO THEIR ${v.toUpperCase()}`, 1800)
+      order.drone = v === d.order && v !== 'recall' ? null : v // its standing segment again: nothing to change
+      pill(v === 'recall' ? 'DRONE RECALLED · HOME THIS ROUND' : v === 'follow' ? 'DRONE FOLLOWS THE PRIMARY' : `DRONE TO THEIR ${v.toUpperCase()}`, 1800)
     } else if (act === 'helptab') ui.help = v
     else if (act === 'override') { order.override = !order.override; if (order.override) overrideFrom() }
     else if (act === 'nudge') { if (e.detail === 0 && order.override) nudge(b) } // the keyboard's Enter; a finger is pointerdown's

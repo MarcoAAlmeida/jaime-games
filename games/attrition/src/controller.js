@@ -30,7 +30,7 @@
 //   }
 //   order = { fire: 'primary' | 'manual' | 'hold', manual: { x, z } | null, priorities: [key] | null,
 //             mode: 'shoot' | 'move', move: { x, z } | null,       // move: drive there (it stands until the battery arrives)
-//             drone: 'north' | 'centre' | 'south' | 'recall' | null, // assign the drone to that enemy segment, or recall it; null: as it is
+//             drone: 'north' | 'centre' | 'south' | 'follow' | 'recall' | null, // assign the drone to that enemy segment, or to the primary, or recall it; null: as it is
 //             override: { az, el, charge } | null }          // degrees, degrees, percent; any of the three may be null
 //
 // A round is ROUND.minutes of game time. Shells, drones and driving
@@ -62,7 +62,10 @@
 // seen again). The enemy battery is seen only while a drone covers it at the
 // round's end; otherwise the side keeps its last-known ghost. The front is in
 // plain view, and your own things always known. A drone flies a square loop
-// inside its enemy segment (corners and middle within its sensor), over and over; each
+// inside its enemy segment (corners and middle within its sensor), over and over;
+// on 'follow' it circles the side's primary target, as the side knows it, and is
+// sent round it anew each round (the enemy battery gone from sight, round its
+// last sighting, for a few rounds: followOf); each
 // barracks rolls once a round against each enemy drone within its anti-drone
 // radius (src/cards.js). A lost drone is replaced at the base a round later;
 // a destroyed base takes its drone with it and reappears in another of the
@@ -99,7 +102,7 @@ import { makeFront, frontView, emplacementsStruck, frontFire, applyFire, frontRo
 import { CARDS, ROUND, roundSeconds, kmh, antiDroneChance, reachOnFlat } from './cards.js'
 import { gridFor, hexesWithin, groundOf, groundAt } from './hex.js'
 
-export const CONTRACT = 5 // the view and order's version (3: the front; 4: events, fire and priorities; 5: drones, range, driving)
+export const CONTRACT = 6 // the view and order's version (3: the front; 4: events, fire and priorities; 5: drones, range, driving; 6: the drone's 'follow')
 export const CRATER = { radius: CARDS.shell.blast } // metres: the blast reaches this far (the crater is a mark on the ground, not a hole: the ground never changes)
 const SENSE_EVERY = 5 // s of game time between the points a drone's sensor is checked at
 const SHOWN_EVERY = 5 // s between the points of a drone's or a battery's path kept for playback
@@ -109,7 +112,7 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v))
 const pt = p => p && Number.isFinite(+p.x) && Number.isFinite(+p.z) ? { x: round2(+p.x), z: round2(+p.z) } : null
 
 export const FIRE = ['primary', 'manual', 'hold']
-export const DRONE_ORDERS = [...SEGMENTS, 'recall']
+export const DRONE_ORDERS = [...SEGMENTS, 'follow', 'recall']
 /**
  * An order from anything: a known fire and mode, points and override to a
  * hundredth, the override within the gun's limits. `last`: the side's last
@@ -200,7 +203,7 @@ export function makeMatch({ seed, size, sides, dice = seed, terrain = null }) {
         id: s.id, sector: s.sector, structures,
         crew: { xp: s.xp ?? 0, moved: false, bracket: null },
         shots: [], incoming: [], detected: [], lastOrder: null, priorities: [],
-        uncovered: [], ghost: null, assign: null,
+        uncovered: [], ghost: null, assign: null, tail: null, // tail: what its drone follows, and round what
         drone: { n: 1, state: 'home', hp: CARDS.drone.hits, x: base.x, z: base.z, route: null, next: 0, loopFrom: 0, ready: 1 },
         base: { fallen: 0, delay: 0, back: null },
       }
@@ -217,16 +220,42 @@ export function patternFor(match, id, seg) {
   const x0 = foe.sector.x0 + i, x1 = foe.sector.x1 - i, z0 = b.z0 + i, z1 = b.z1 - i
   return [{ x: x0, z: z1 }, { x: x1, z: z1 }, { x: x1, z: z0 }, { x: x0, z: z0 }]
 }
+/**
+ * What side `id`'s drone follows on 'follow': its primary, from what the side
+ * knows alone: { key, kind, name, segment, x, z, r (its circle), searching }, or
+ * null with nothing to follow. The enemy battery it was following leaves the
+ * target list when it goes out of sight: the drone then searches round its last
+ * sighting for the card's rounds, unless `given` (an order's list) puts something else on top.
+ */
+export function followOf(match, id, given = null) {
+  const s = sideOf(match, id), foe = foeOf(match, id), F = CARDS.drone.follow, all = new Map(targetables(match, id).map(t => [t.key, t]))
+  const top = (s.priorities || []).map(k => all.get(k)).find(Boolean) || null, g = s.ghost
+  if (foe && s.tail?.kind === 'battery' && g && !g.seen && match.round - g.round <= F.rounds && (!given?.length || given[0] === s.tail.key))
+    return { ...describe(foe.id, batteryOf(foe)), x: g.x, z: g.z, r: F.search, searching: true }
+  return top && { ...top, r: top.kind === 'barracks' ? F.clear : F.close, searching: false }
+}
+/** The loop round what it follows: eight corners at its radius, kept on the map. */
+export function circleOf(match, { x, z, r }) {
+  return Array.from({ length: 8 }, (_, i) => ({ x: round2(clamp(x + r * Math.sin(i * Math.PI / 4), 50, match.size - 50)), z: round2(clamp(z + r * Math.cos(i * Math.PI / 4), 50, match.size - 50)) }))
+}
+/** The loop side `id`'s drone is to fly, by its standing order. */
+function loopOf(match, id) {
+  const s = sideOf(match, id)
+  if (s.assign !== 'follow') return s.assign ? patternFor(match, id, s.assign) : null
+  const f = followOf(match, id)
+  return f && circleOf(match, f)
+}
 /** A drone's route onto pattern `p` from where it is: straight to the nearest point of the loop, then round it for good. */
 function routeOnto(p, from) {
+  const n = p.length
   let best = null
-  for (let i = 0; i < 4; i++) {
-    const a = p[i], b = p[(i + 1) % 4], dx = b.x - a.x, dz = b.z - a.z
-    const u = clamp(((from.x - a.x) * dx + (from.z - a.z) * dz) / (dx * dx + dz * dz), 0, 1)
+  for (let i = 0; i < n; i++) {
+    const a = p[i], b = p[(i + 1) % n], dx = b.x - a.x, dz = b.z - a.z
+    const u = clamp(((from.x - a.x) * dx + (from.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1)
     const q = { x: a.x + dx * u, z: a.z + dz * u }, d = Math.hypot(q.x - from.x, q.z - from.z)
     if (!best || d < best.d) best = { d, q, i }
   }
-  const after = [1, 2, 3, 4].map(k => p[(best.i + k) % 4])
+  const after = p.map((_, k) => p[(best.i + 1 + k) % n])
   return { route: [[best.q.x, best.q.z], ...after.map(v => [v.x, v.z])], next: 0, loopFrom: 1 }
 }
 
@@ -358,19 +387,27 @@ export function resolveRound(match, terrain, orders) {
     if (orders[s.id]) match.inputs.orders.push({ round, side: s.id, order: structuredClone(order) })
     const d = s.drone, base = baseOf(s)
     if (order.drone === 'recall' && (s.assign || d.state === 'out')) {
-      s.assign = null
+      s.assign = s.tail = null
       if (d.state === 'out' && base) Object.assign(d, { state: 'back', route: [[base.x, base.z]], next: 0, loopFrom: 0 })
       emit(match, { type: 'drone-recalled', side: s.id, touched: { side: s.id, id: `drone-${d.n}`, kind: 'drone', name: 'Drone' }, at: { x: d.x, z: d.z } })
-    } else if (SEGMENTS.includes(order.drone) && order.drone !== s.assign) {
-      s.assign = order.drone
-      if (d.state === 'out' || d.state === 'back') Object.assign(d, { state: 'out', ...routeOnto(patternFor(match, s.id, s.assign), d) })
+    } else if (order.drone && order.drone !== 'recall' && order.drone !== s.assign) {
+      s.assign = order.drone; s.tail = null
+      if (s.assign !== 'follow' && (d.state === 'out' || d.state === 'back')) Object.assign(d, { state: 'out', ...routeOnto(patternFor(match, s.id, s.assign), d) })
       emit(match, { type: 'drone-assigned', side: s.id, touched: { side: s.id, id: `drone-${d.n}`, kind: 'drone', name: 'Drone' }, segment: s.assign, at: { x: d.x, z: d.z } })
     }
   }
   for (const s of match.sides) { // a drone at home with a standing assignment takes off
     const d = s.drone
-    if (d.state === 'home' && s.assign && baseOf(s)) {
-      Object.assign(d, { state: 'out', ...routeOnto(patternFor(match, s.id, s.assign), d) })
+    if (s.assign === 'follow') { // on the primary: sent round it anew when it has moved, or is another
+      const given = parsed[s.id]?.priorities ?? null
+      rankTargets(match, s.id, given)
+      const f = followOf(match, s.id, given), was = s.tail
+      if (f && (d.state === 'back' || (d.state === 'out' && !(was && was.key === f.key && was.x === f.x && was.z === f.z && was.r === f.r)))) Object.assign(d, { state: 'out', ...routeOnto(circleOf(match, f), d) })
+      s.tail = f && { key: f.key, kind: f.kind, x: f.x, z: f.z, r: f.r }
+    }
+    const loop = d.state === 'home' && s.assign && baseOf(s) && loopOf(match, s.id)
+    if (loop) {
+      Object.assign(d, { state: 'out', ...routeOnto(loop, d) })
       emit(match, { type: 'drone-launched', side: s.id, touched: { side: s.id, id: `drone-${d.n}`, kind: 'drone', name: 'Drone' }, segment: s.assign, at: { x: d.x, z: d.z } })
     }
     if (d.state === 'out' || d.state === 'back') flyers[s.id] = { id: `drone-${s.id}`, model: 'drone', pos: [d.x, 0, d.z], route: d.route, next: d.next, loop: d.state === 'out', loopFrom: d.loopFrom, speed: kmh(CARDS.drone.speed), alt: CARDS.drone.altitude }
@@ -626,7 +663,7 @@ export function viewFor(match, id, timeLeftMs = 0) {
         moveTo: me.lastOrder?.mode === 'move' ? me.lastOrder.move : null, supplied: supplied(match, id), reach: Math.round(reachOnFlat()) },
       barracks: mine('barracks'), depots: mine('depot'),
       base: { id: base.id, x: base.x, z: base.z, alive: base.alive, back: me.base.back },
-      drone: { n: d.n, state: d.state, hp: d.hp, x: d.x, z: d.z, segment: me.assign, pattern: me.assign ? patternFor(match, id, me.assign) : null, ready: d.state === 'down' ? d.ready : null, flying },
+      drone: { n: d.n, state: d.state, hp: d.hp, x: d.x, z: d.z, order: me.assign, segment: SEGMENTS.includes(me.assign) ? me.assign : null, pattern: loopOf(match, id), follow: me.assign === 'follow' ? followOf(match, id) : null, ready: d.state === 'down' ? d.ready : null, flying },
     },
     myShots: me.shots,
     incoming: me.incoming,

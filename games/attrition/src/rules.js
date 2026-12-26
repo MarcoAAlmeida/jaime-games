@@ -11,8 +11,9 @@
 // range, driving, unit cards, the hex board); 3: barracks near the front, the
 // drone's square loop, the primary skipping targets out of reach; 4: a
 // stalemate after ROUND.max rounds, barracks within 2.4 km of the front; 5:
-// the terraced hex ground, craters as marks, buildings on level ground.
-export const RULES_VERSION = 5
+// the terraced hex ground, craters as marks, buildings on level ground; 6: the
+// drone's FOLLOW order.
+export const RULES_VERSION = 6
 
 export {
   CONTRACT, CRATER, FIRE, RANK, SEEN, DRONE_ORDERS,

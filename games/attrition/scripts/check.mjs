@@ -286,6 +286,46 @@ const events = []
   events.push(...m.events)
 }
 
+// ---------- the drone on FOLLOW ----------
+{
+  const { m, t } = big(), foe = m.sides[1], eb = part(m, 2, 'battery'), F = CARDS.drone.follow, sec = foe.sector
+  quiet(m)
+  Object.assign(eb, { x: sec.x0 + 700, z: m.size / 2 })
+  m.sides[0].ghost = { x: eb.x, z: eb.z, round: 1, seen: true } // a sighting to start from
+  const go = (o = {}, drive = null) => { resolveRound(m, t, { 1: { ...held, ...o }, 2: { ...held, ...(drive ? { mode: 'move', move: drive } : {}) } }); return viewFor(m, 1) }
+  let v = go({ drone: 'follow' })
+  assert.ok(v.me.drone.order === 'follow' && v.me.drone.state === 'out' && v.me.drone.segment === null, 'on FOLLOW it takes off')
+  assert.ok(m.events.some(e => e.type === 'drone-assigned' && e.segment === 'follow'), 'and says so')
+  m.sides[0].ghost = { x: eb.x, z: eb.z, round: m.round, seen: true }; Object.assign(m.sides[0].drone, { x: eb.x - 600, z: eb.z })
+  v = go()
+  assert.ok(v.enemy.battery.seen && v.me.drone.follow.kind === 'battery', 'it circles the battery, the primary')
+  for (let r = 0; r < 6; r++) { // it drives off, at its full speed, and stays in sight
+    v = go({}, { x: sec.x1 - 100, z: m.size / 2 + 2000 })
+    assert.ok(v.enemy.battery.seen, `a battery that drives off is still seen (round ${r + 1}, ${Math.round(Math.hypot(eb.x - v.me.drone.x, eb.z - v.me.drone.z))} m)`)
+  }
+  // gone from sight: it searches round the last sighting, wider, and never knows where the battery is
+  const last = { ...v.enemy.battery }
+  Object.assign(eb, { x: sec.x1 - 100, z: 200 })
+  v = go()
+  const f = v.me.drone.follow
+  assert.ok(!v.enemy.battery.seen && f.searching && f.r === F.search && Math.hypot(f.x - last.x, f.z - last.z) < 1200 && Math.hypot(f.x - eb.x, f.z - eb.z) > 1500, 'out of sight, it searches round the last sighting, not round the battery')
+  for (let r = 0; r <= F.rounds + 1; r++) v = go()
+  assert.ok(v.me.drone.follow && !v.me.drone.follow.searching && v.me.drone.follow.key === v.targets[0].key, 'then goes on to the primary')
+  // a barracks: from outside its reach
+  const bk = part(m, 2, 'barracks-south'); bk.alive = true
+  m.sides[0].detected.push({ side: 2, id: bk.id, round: m.round, n: null }); m.sides[0].drone.hp = CARDS.drone.hits
+  const key = `2:${bk.id}`
+  for (let r = 0; r < 6; r++) v = go({ priorities: [key] })
+  assert.ok(v.me.drone.follow.key === key && v.me.drone.state === 'out', 'another primary, and it goes there')
+  const c = v.me.drone.pattern
+  assert.ok(c.length === 8 && c.every((p, i) => { const q = c[(i + 1) % 8]; return p.x < 51 || p.x > m.size - 51 || Math.hypot((p.x + q.x) / 2 - bk.x, (p.z + q.z) / 2 - bk.z) > CARDS.barracks.antiDrone.radius }), 'round a barracks out of its reach')
+  const hp = v.me.drone.hp; for (let r = 0; r < 5; r++) v = go()
+  assert.equal(v.me.drone.hp, hp, 'which can\'t hit it there')
+  v = go({ drone: 'recall' })
+  assert.ok(v.me.drone.order === null && v.me.drone.follow === null && v.me.drone.state === 'back', 'RECALL ends it')
+  events.push(...m.events)
+}
+
 // ---------- fog of war ----------
 {
   const { m, t } = big()
