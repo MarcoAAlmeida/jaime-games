@@ -71,10 +71,12 @@
       <div class="head"><b id="dosTitle"></b><span id="dosWho" class="k"></span></div>
       <div id="dosBody"></div>
     </section>
-    <section id="shell" class="ui" data-augmented-ui="tl-clip br-clip border" aria-label="Shell camera" hidden>
-      <div class="band"><span id="camTitle">SHELL CAM</span><button id="shellClose" aria-label="Close the shell camera">✕</button></div>
+    <!-- the cameras (src/pip.js): holes in the page they are drawn into, in the bottom right corner; the shell's grows on a tap -->
+    <section id="dronePip" class="ui pip" aria-label="Drone camera" hidden><div id="droneView"></div><span id="droneTag" class="camtag" hidden>LOST</span><button id="droneOff" aria-label="Switch the drone camera off">✕</button></section>
+    <section id="shell" class="ui pip" role="button" tabindex="0" aria-label="Shell camera: tap to change its size" hidden>
+      <span id="camTitle" class="camtag"></span>
       <div id="shellView"></div>
-      <div id="incoming" hidden><div class="band">INCOMING</div><div id="incomingView"></div></div>
+      <div id="incoming" hidden><span class="camtag">INCOMING</span><div id="incomingView"></div></div>
     </section>
     <section id="end" class="ui glass" data-augmented-ui="tl-clip br-clip border" aria-label="The match is over" hidden>
       <div id="endTitle">VICTORY</div>

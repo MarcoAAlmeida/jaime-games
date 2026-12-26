@@ -3,8 +3,8 @@
 // flows on by itself:
 //   setup:   before round 1, lay out your battery, drone base, barracks and fuel depots
 //   orders:  the round's clock runs (ORDERS 0:30); your standing order is kept from round to round
-//   resolve: at zero, or on NEXT PHASE, the order goes in; every shell flies (fast playback), with a large shell camera,
-//            while the drones fly and a battery drives
+//   resolve: at zero, or on NEXT PHASE, the order goes in; every shell flies (fast playback) while the drones fly and a
+//            battery drives, with the shell camera and the drone camera as pictures-in-pictures (src/pip.js)
 //   report:  a short countdown (REPORT 0:05), then the next round; the cast sums it up beside the chips
 //   over:    a battery is destroyed, a whole front collapsed, or you surrendered: you won, lost or drew
 // Nothing waits on a confirmation: NEXT PHASE skips any wait, PAUSE stops the
@@ -28,7 +28,9 @@
 // "in a match" below. Both play back the same shape: playedFor in the rules,
 // what this side may see of the round. Only drones uncover the enemy: the
 // enemy sector's ground no drone has covered is darkened on its tiles
-// (src/fog.js), and the enemy battery shows where it was last seen.
+// (src/fog.js), and the enemy battery shows where it was last seen. An enemy
+// piece has a model only once your view holds it (src/sight.js), so no camera
+// can show one you haven't found.
 // Everything drawn of the board is src/world.js's: the tiles, the pieces'
 // models, the trenches, the decoration, craters, light and the day.
 // Positions here are centred on the map (−half..half); the shared modules use
@@ -38,7 +40,6 @@ import { fogMode, setFogMode } from './fog.js'
 import { Vector3, Matrix } from '@babylonjs/core/Maths/math.vector.js'
 import { Color3 } from '@babylonjs/core/Maths/math.color.js'
 import { Viewport } from '@babylonjs/core/Maths/math.viewport.js'
-import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera.js'
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial.js'
 import { CreateSphere } from '@babylonjs/core/Meshes/Builders/sphereBuilder.js'
 import { CreateLines } from '@babylonjs/core/Meshes/Builders/linesBuilder.js'
@@ -58,14 +59,16 @@ import { ADVISORS, unread } from './advisors.js'
 import { makeDossiers, targetName } from './dossiers.js'
 import { makeDrape } from './drape.js'
 import { reachesOf, reachOf } from './reaches.js'
+import { sightOf, myLoop, enemyLoop, stretchOf, headingOn } from './sight.js'
+import { makePips, shellCamSetting, setShellCamSetting, droneCamSetting, setDroneCamSetting } from './pip.js'
 import { LAYER } from './models.js'
 
 const TURN_SECONDS = 30
 const RECENT = 3 // the last few impacts show their settings on the map
-const HOLD = 1200 // ms the shell camera stays on the impact before the report
+const HOLD = 1200 // ms the cameras stay on the impact before the report
 const REPORT_SECONDS = 5 // the report phase's countdown, then the next round by itself
 const FOCUS = 6000 // ms a thing you opened or asked to see stays marked, with its reach
-const PLAYBACK_MIN = 2.5 // s: a round with no shell in it still shows its drones and drives
+const PLAYBACK_MIN = 4 // s: a round with no shell in it still shows its drones and drives
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
 
@@ -102,22 +105,14 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
   const gun = own[0]
   const mapped = () => own.map(q => ({ ...q, ...toMap(q) }))
   function place(q, x, z, keep = false) { q.x = x; q.z = z; q.model.place(x, groundY(x, z), z); q.pin.move(x, z); if (!keep) keepClear() }
-  // the enemy's, from the seed too. Hidden from the map until detected, but
-  // there in the world: the shell camera, flying over them, shows them
+  // the enemy's, from the seed too: only for the match to begin with. Nothing of it is drawn until your view holds it
   // (in a match the enemy's layout is theirs to choose and the room's to keep: nothing of it here)
   const theirs = net ? null : seededLayout(seed, terrain, theirSector)
-  const MAP = 0x0fffffff, HIDDEN = 0x10000000, MAP_ONLY = 0x20000000 // camera layers: both cameras', what only the shell camera sees, what only the map shows
-  const reveal = new URLSearchParams(location.search).has('reveal') // ?reveal: show the enemy layout on the map too
-  const theirMeshes = net ? {} : Object.fromEntries(pieces().map(p => {
-    const c = fromMap(theirs[p.id]), b = model(p.kind, them, HIDDEN)
-    b.place(c.x, groundY(c.x, c.z), c.z)
-    return [`${them}:${p.id}`, b]
-  }))
-  // decoration keeps off every building's footprint: yours, and the enemy's that the page knows of
+  const reveal = !net && new URLSearchParams(location.search).has('reveal') // ?reveal: show the enemy layout on the map too
+  // decoration keeps off every building's footprint: yours, and the enemy's once found (a gap in it would tell on one that isn't)
   function keepClear() {
     const fp = (kind, x, z) => ({ x, z, w: KINDS[kind].w, d: KINDS[kind].d })
     const list = own.map(q => fp(q.kind, q.x + half, q.z + half))
-    if (theirs) for (const p of pieces()) list.push(fp(p.kind, theirs[p.id].x, theirs[p.id].z))
     for (const d of myView.detected || []) list.push(fp(d.kind, d.x, d.z))
     if (myView.me?.base) list.push(fp('base', myView.me.base.x, myView.me.base.z))
     world.decor.set(list)
@@ -131,9 +126,9 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
     list.push(p); return p
   }
   own.forEach(q => { q.pin = pin(q.x, q.z, `<span class="tag b">${q.tag}</span>`) })
-  camera.layerMask = MAP | MAP_ONLY | (reveal ? HIDDEN : 0)
-  if (reveal) { // a look behind the fog, for trying things out: the enemy layout on the map, tagged grey
-    pieces().forEach(p => { const c = fromMap(theirs[p.id]); pin(c.x, c.z, `<span class="tag k">${nameOf(p).tag} ?</span>`) })
+  camera.layerMask = LAYER.all | LAYER.map
+  if (reveal) { // a look behind the fog, for trying things out: the enemy layout on the map (and only there), tagged grey
+    pieces().forEach(p => { const c = fromMap(theirs[p.id]); model(p.kind, them, LAYER.map).place(c.x, groundY(c.x, c.z), c.z); pin(c.x, c.z, `<span class="tag k">${nameOf(p).tag} ?</span>`) })
   }
   for (const [name, z] of [['NORTH', s / 3], ['CENTRE', 0], ['SOUTH', -s / 3]]) pin(-half + 0.04 * s, z, `<span class="tag k sector">${name}</span>`)
   const east = me === 1 ? 1 : -1 // where the enemy is
@@ -160,6 +155,11 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
     for (const p of list) {
       if (p.off) { p.el.style.display = 'none'; continue }
       const q = Vector3.Project(p.pos, Matrix.IdentityReadOnly, m, g)
+      if (p.head !== undefined) { // the way it flies, as it looks from here
+        const a = p.head, r = Vector3.Project(p.pos.add(new Vector3(Math.sin(a) * 60, 0, Math.cos(a) * 60)), Matrix.IdentityReadOnly, m, g)
+        p.el.querySelector('.way').setAttribute('transform', `rotate(${Math.round(Math.atan2(r.x - q.x, q.y - r.y) * 180 / Math.PI)})`)
+        p.el.classList.toggle('near', camera.radius < 1500) // close in, off the drone itself
+      }
       const show = q.z > 0 && q.z < 1 && q.x > -50 && q.x < w + 50 && q.y > -50 && q.y < h + 50
       p.el.style.display = show ? '' : 'none'
       if (show) p.el.style.translate = `${q.x}px ${q.y}px`
@@ -323,7 +323,7 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
   const dossiers = makeDossiers({
     view: () => match ? myView : null, order, aim, arm: () => arm, size, ui,
     own: () => own.map(q => ({ name: q.name, tag: q.tag, ...toMap(q) })),
-    settings: () => ({ levels: { effects: levelOf('effects'), voices: levelOf('voices'), ambience: levelOf('ambience') }, muted: isMuted(), autopause, surrendering: !!surrendering, quality: qualitySetting(), qualityNow: world.level.name, fog: fogMode() }),
+    settings: () => ({ levels: { effects: levelOf('effects'), voices: levelOf('voices'), ambience: levelOf('ambience') }, muted: isMuted(), autopause, surrendering: !!surrendering, quality: qualitySetting(), qualityNow: world.level.name, fog: fogMode(), shellCam: shellCamSetting(), droneCam: droneCamSetting() }),
   })
   const chipsEl = $('#chips')
   chipsEl.innerHTML = ADVISORS.map(a => `<button class="chip" data-id="${a.id}" aria-pressed="false"><img alt="" width="54" height="54"><span class="tag">${a.tag}</span><b class="count" hidden></b></button>`).join('')
@@ -404,6 +404,8 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
     else if (act === 'nudge') { if (e.detail === 0 && order.override) nudge(b) } // the keyboard's Enter; a finger is pointerdown's
     else if (act === 'up' || act === 'down') reorder(+b.dataset.i, act === 'up' ? -1 : 1)
     else if (act === 'show') return showOnMap(b.dataset.key)
+    else if (act === 'cam') { setDroneCamSetting(!droneCamSetting()); drawCameras() }
+    else if (act === 'shellcam') { setShellCamSetting(v); drawCameras() }
     else if (act === 'reaches') ui.reaches = !ui.reaches
     else if (act === 'round') ui.round = +v
     else if (act === 'past') { ui.past = !ui.past; showShots() }
@@ -467,54 +469,62 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
 
   // ---------- fog: what your shells' paths have shown, on the map and one panel each ----------
   const seenOnMap = new Map() // "side:id" → { mesh, pin }
-  const keyOf = d => `${d.side}:${d.id}`
   const enemyName = d => d.kind === 'battery' ? 'Enemy battery' : d.name
   function drawSeen() {
-    for (const d of myView.detected || []) {
-      const c = fromMap(d), k = KINDS[d.kind]
-      let it = seenOnMap.get(keyOf(d))
+    for (const d of sightOf(myView)) {
+      if (d.side === me || !KINDS[d.kind] || d.kind === 'battery') continue // the front draws its own, drawGhost the battery
+      const c = fromMap(d), tagText = nameOf(d).tag, ok = d.state === 'ok'
+      let it = seenOnMap.get(d.key)
       if (!it) {
-        it = { model: theirMeshes[keyOf(d)] || model(d.kind, them), pin: pin(c.x, c.z, `<span class="tag r">${nameOf(d).tag}</span>`) }
-        it.model.setLayer(MAP); it.model.place(c.x, groundY(c.x, c.z), c.z)
-        seenOnMap.set(keyOf(d), it)
+        it = { model: model(d.kind, them), pin: pin(c.x, c.z, '<span class="tag r"></span>') }
+        it.model.place(c.x, groundY(c.x, c.z), c.z)
+        seenOnMap.set(d.key, it)
         keepClear()
       }
-      void k
-      it.model.setState(stateOf(d.kind, d.alive))
+      it.model.setState(d.state)
       const tag = it.pin.el.querySelector('.tag')
-      tag.className = `tag ${d.alive ? 'r' : 'k'}`; tag.textContent = d.alive ? nameOf(d).tag : `${nameOf(d).tag} ✕`
+      tag.className = `tag ${ok ? 'r' : 'k'}`; tag.textContent = ok ? tagText : `${tagText} ✕`
     }
   }
   // ---------- what the drones know: your drone and its pattern, the enemy's over your ground, covered ground, the enemy battery ----------
   const ALOFT = 120 // m above the ground a drone is drawn (it flies higher; drawn there it would leave the view)
   const DRONE_SCALE = 9 // drawn this many times its size, so it reads from above
-  const marker = (id, tag) => {
-    const m = world.models.piece({ kind: 'drone', nation: nationOf(id), scale: DRONE_SCALE }); m.setVisible(false)
-    const p = pin(0, 0, `<span class="tag ${tag[0]}">${tag[1]}</span>`); p.off = true
-    let last = null
+  const LOOP = { near: 700, points: 40 } // m each way of the drone its loop is bright, and in how many points
+  // a drone on the map: its model, a mark in its side's colour with an arrow for the way it flies, and its loop
+  const drape = makeDrape({ scene, canvas, camera, groundY, size })
+  const marker = (id, cls) => {
+    const make = () => world.models.piece({ kind: 'drone', nation: nationOf(id), scale: DRONE_SCALE, layer: id === me ? LAYER.map | LAYER.shell : null }) // your drone's camera doesn't see your drone
+    const m = make(); m.setVisible(false)
+    const p = pin(0, 0, '<svg viewBox="-17 -17 34 34" aria-hidden="true"><path class="way" d="M0 -16 L5.5 -8.5 H-5.5 Z"/><circle class="disc" r="8.5"/><path class="craft" d="M-4 -4 L4 4 M4 -4 L-4 4"/></svg><b></b>', `pin dronemark ${cls}`)
+    p.off = true
+    let last = null, from = null, loop = null, lines = null, drawnLoop = null // from: where its heading was last taken
+    // the loop, faint, and bright where the drone is now
+    function setLoop(l) {
+      const key = l ? JSON.stringify(l) + nationOf(id) : null
+      if (key === drawnLoop) return
+      drawnLoop = key; loop = l; lines?.forEach(x => x.dispose()); lines = null
+      if (!l) return
+      const colour = (id === me ? myNation() : theirNation()).map, all = []
+      l.forEach((a, i) => { const b = l[(i + 1) % l.length], n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 80); for (let k = 0; k < n; k++) all.push(fromMap({ x: a.x + (b.x - a.x) * k / n, z: a.z + (b.z - a.z) * k / n })) })
+      lines = [drape.edge(all.length, { colour, alpha: 0.45, px: 1.5, closed: true }), drape.edge(LOOP.points, { colour, px: 3.5 })]
+      lines[0].set(all); lines[1].show(false)
+    }
     return {
-      model: m, pin: p,
+      model: m, pin: p, setLoop,
+      get at() { return last },
       show(x, z) {
-        const yaw = last && Math.hypot(x - last.x, z - last.z) > 0.5 ? Math.atan2(x - last.x, z - last.z) : m.position ? undefined : 0
-        m.setVisible(true); m.place(x, groundY(x, z) + ALOFT, z, yaw ?? (last?.yaw || 0)); last = { x, z, yaw: yaw ?? last?.yaw ?? 0 }
-        p.off = false; p.move(x, z)
+        const way = from ? Math.hypot(x - from.x, z - from.z) : 0, turned = way > 3 && way < 1500, yaw = turned ? Math.atan2(x - from.x, z - from.z) : last?.yaw ?? headingOn(loop, toMap({ x, z }))
+        if (!from || way > 3) from = { x, z }
+        m.setVisible(true); m.place(x, groundY(x, z) + ALOFT, z, yaw); last = { x, z, yaw }
+        p.off = false; p.head = yaw; p.pos = at(x, z, ALOFT)
+        const near = loop && stretchOf(loop, toMap({ x, z }), LOOP.near, LOOP.points)
+        if (near) lines[1].set(near.map(fromMap))
+        lines?.[1].show(!!near)
       },
-      hide() { m.setVisible(false); p.off = true },
+      hide() { m.setVisible(false); p.off = true; last = from = null; lines?.[1].show(false) },
     }
   }
-  const myDrone = marker(me, ['b', 'DRONE']), enemyDrone = marker(them, ['r', 'ENEMY DRONE'])
-  /** A closed line draped over the ground through map-metre points. */
-  function drapeLoop(points, hex, up = 8) {
-    const out = []
-    for (let i = 0; i < points.length; i++) {
-      const a = fromMap(points[i]), b = fromMap(points[(i + 1) % points.length])
-      const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 80))
-      for (let k = 0; k < n; k++) out.push(at(a.x + (b.x - a.x) * k / n, a.z + (b.z - a.z) * k / n, up))
-    }
-    out.push(out[0])
-    const l = CreateLines('loop', { points: out }, scene); l.color = Color3.FromHexString(hex); l.isPickable = false
-    return l
-  }
+  const myDrone = marker(me, 'mine'), enemyDrone = marker(them, 'theirs')
   // the enemy sector's ground no drone of yours has covered: darker, tinted toward the enemy, on the tiles themselves (src/fog.js)
   let coverCount = -1
   function drawCover(force = false) {
@@ -530,21 +540,20 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
     const g = myView.enemy.battery
     if (!g) { ghost.pin.off = true; ghost.model?.setVisible(false); return }
     const c = fromMap(g)
-    if (!ghost.model) ghost.model = model('battery', them, MAP_ONLY)
+    if (!ghost.model) ghost.model = model('battery', them)
     ghost.model.setVisible(true); ghost.model.place(c.x, groundY(c.x, c.z), c.z)
     ghost.model.setState(g.seen ? 'ok' : 'ghost')
     ghost.pin.off = false; ghost.pin.move(c.x, c.z)
     const tag = ghost.pin.el.querySelector('.tag')
     tag.className = `tag ${g.seen ? 'r' : 'k'}`; tag.textContent = g.seen ? 'ENEMY BATTERY' : `BATTERY? R${g.round}`
   }
-  // your drone where it flies, with its pattern; the enemy's over your ground
-  let patternLine = null, patternKey = null
+  // your drone where it flies, with its loop; the enemy's over your ground
   function drawDrones() {
-    const d = myView.me.drone, c = fromMap(d)
-    if (d.flying) { myDrone.show(c.x, c.z); myDrone.pin.el.querySelector('.tag').textContent = `DRONE ${d.hp}/${CARDS.drone.hits}` } else myDrone.hide()
-    const key = d.segment || ''
-    if (key !== patternKey) { patternKey = key; patternLine?.dispose(); patternLine = d.pattern ? drapeLoop(d.pattern, myNation().light) : null }
-    const e = myView.enemy.drones[0]
+    const d = myView.me.drone, c = fromMap(d), e = myView.enemy.drones[0]
+    myDrone.setLoop(myLoop(myView))
+    myDrone.pin.el.querySelector('b').textContent = d.hp < CARDS.drone.hits ? `${d.hp}/${CARDS.drone.hits}` : ''
+    if (d.flying) myDrone.show(c.x, c.z); else myDrone.hide()
+    enemyDrone.setLoop(e ? enemyLoop(myView, e) : null)
     if (e) { const q = fromMap(e); enemyDrone.show(q.x, q.z) } else enemyDrone.hide()
   }
   function drawIntel() {
@@ -552,13 +561,12 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
     drawCover(); drawGhost(); drawDrones(); drawReaches()
   }
   // ---------- how far things reach (src/reaches.js), in their side's colour ----------
-  const drape = makeDrape({ scene, canvas, camera, groundY, size })
   const circles = new Map() // key → { drawn, sig }
   let focus = null // { key, timer }: what you opened or asked to see, for FOCUS ms
   const FILL = { battery: 0.05, drone: 0.12, depot: 0.09, barracks: 0.14, emplacement: 0.035 } // the wider and the more of them, the fainter
   function drawReaches() {
     const list = match && myView.me && phase !== 'setup'
-      ? reachesOf(myView, { all: ui.reaches, focus: focus?.key, supply: arm === 'move' || order.mode === 'move' || (myView.me.battery.alive && !myView.me.battery.supplied) }) : []
+      ? reachesOf(playing(), { all: ui.reaches, focus: focus?.key, supply: arm === 'move' || order.mode === 'move' || (myView.me.battery.alive && !myView.me.battery.supplied) }) : []
     const want = new Set(), many = list.filter(r => r.kind === 'emplacement' || r.kind === 'depot')
     for (const r of list) {
       // neighbours of a kind share one outline
@@ -572,6 +580,12 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
         under: rest.length ? (x, z) => rest.some(o => (x - o.x) ** 2 + (z - o.z) ** 2 < o.r2) : null }) })
     }
     for (const [key, c] of circles) if (!want.has(key)) { c.drawn.dispose(); circles.delete(key) }
+  }
+  /** The view, with the drones the playback shows in the air (one may take off, or come over, in this round). */
+  function playing() {
+    if (!movers.length) return myView
+    const first = t => ({ x: t[0][0], z: t[0][2] }), d = result.drone?.track, e = result.enemyDrone?.track
+    return { ...myView, me: { ...myView.me, drone: d ? { ...myView.me.drone, ...first(d), flying: true } : myView.me.drone }, enemy: { ...myView.enemy, drones: e ? [first(e)] : myView.enemy.drones } }
   }
   /** During the playback a reach goes along with its battery or drone. */
   function moveReach(key, x, z) { const c = circles.get(key); if (c) { c.sig = ''; c.drawn.move(x, z) } }
@@ -589,43 +603,58 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
   function startMovers(dur) {
     movers = []
     const share = track => Math.min(1, (track.length - 1) * 5 / Math.max(1, result.seconds)) // tracks keep a point every 5 s
-    const each = [[result.moved?.track, (x, z) => { place(gun, x, z); moveReach(`${me}:battery`, x, z) }], [result.drone?.track, (x, z) => { myDrone.show(x, z); moveReach(`${me}:drone`, x, z) }], [result.enemyDrone?.track, (x, z) => { enemyDrone.show(x, z); moveReach(`${them}:drone`, x, z) }]]
-    for (const [track, put] of each) if (track?.length > 1) movers.push({ put, pts: track.map(p => fromMap({ x: p[0], z: p[2] })), t: 0, dur: Math.max(0.5, dur * share(track)) })
+    const each = [[result.moved?.track, (x, z) => { place(gun, x, z); moveReach(`${me}:battery`, x, z) }], [result.drone?.track, (x, z) => { myDrone.show(x, z); moveReach(`${me}:drone`, x, z) }], [result.enemyDrone?.track, (x, z) => { enemyDrone.setLoop(enemyLoop(myView, toMap({ x, z }))); enemyDrone.show(x, z); moveReach(`${them}:drone`, x, z) }]]
+    for (const [track, put] of each) if (track?.length > 1) movers.push({ put, pts: track.map(p => fromMap({ x: p[0], z: p[2] })), t: 0, dur: Math.max(0.5, dur * share(track)), lost: track === result.drone?.track && !!result.drone.lost })
+    drawReaches()
   }
   function stepMovers(dt) {
     for (const m of movers) {
       m.t = Math.min(1, m.t + dt / m.dur)
       const n = m.pts.length - 1, i = m.t * n, k = Math.min(n - 1, Math.floor(i)), u = i - k, a = m.pts[k], b = m.pts[k + 1]
       m.put(a.x + (b.x - a.x) * u, a.z + (b.z - a.z) * u)
+      if (m.lost && m.t >= 1) $('#droneTag').hidden = false // shot down: its camera stays on where
     }
   }
   function stopMovers() { stepMovers(1e9); movers = [] }
 
-  // ---------- the shell camera: large, only while shells fly ----------
-  const shellCam = new FreeCamera('shell', at(0, 0, 400), scene)
-  shellCam.minZ = 2; shellCam.maxZ = size * 4; shellCam.fov = 0.9
-  shellCam.layerMask = MAP | HIDDEN // it sees what the fog keeps off the map
-  // and a smaller one in its corner for the enemy's shell (only what flew over your own sector)
-  const enemyCam = new FreeCamera('incoming', at(0, 0, 400), scene)
-  enemyCam.minZ = 2; enemyCam.maxZ = size * 4; enemyCam.fov = 0.9
-  enemyCam.layerMask = MAP
-  let camOn = false, insetOn = false
-  const viewOf = el => { const r = el.getBoundingClientRect(), w = canvas.clientWidth, h = canvas.clientHeight; return new Viewport(r.left / w, 1 - r.bottom / h, r.width / w, r.height / h) }
-  function placeShellView() {
-    if (!camOn) return
-    shellCam.viewport = viewOf($('#shellView'))
-    if (insetOn) enemyCam.viewport = viewOf($('#incomingView'))
+  // ---------- the cameras: the shell's and the drone's, in the corner while the round plays (src/pip.js) ----------
+  // The labels belong to the map: they are cut away where a picture stands.
+  const cut = boxes => {
+    layer.style.clipPath = boxes.length ? `path(evenodd, "M0 0H${innerWidth}V${innerHeight}H0Z${boxes.map(b => `M${b.x} ${b.y}h${b.w}v${b.h}h${-b.w}Z`).join('')}")` : ''
   }
-  function shellCamera(on, inset = false) {
-    camOn = on; insetOn = on && inset; $('#shell').hidden = !on; $('#incoming').hidden = !insetOn
-    layer.hidden = on // the labels belong to the map, not to the shell's view
-    scene.activeCameras = on ? (insetOn ? [camera, shellCam, enemyCam] : [camera, shellCam]) : [camera]
-    scene.cameraToUseForPointers = camera
-    placeShellView()
+  const pips = makePips({ scene, canvas, look: world.look, models: world.models, size, onLayout: cut })
+  const sharp = () => scene.getEngine().getRenderWidth() / Math.max(1, canvas.clientWidth)
+  const shellPip = pips.pip({ name: 'shell', el: $('#shellView'), layer: LAYER.shell, density: sharp, samples: 4 })
+  const enemyPip = pips.pip({ name: 'incoming', el: $('#incomingView'), layer: LAYER.shell, density: sharp, z: 1 })
+  const dronePip = pips.pip({ name: 'drone', el: $('#droneView'), layer: LAYER.drone, every: 2, density: () => 1.25, fov: 1 })
+  let shells = null // while shells fly: { title, short, both, enemy }
+  let droneUp = false // while your drone's flight plays
+  /** What is on screen now, from what flies and what you picked. */
+  function drawCameras() {
+    const how = shells ? shellCamSetting() : 'off', big = how === 'big', el = $('#shell')
+    el.hidden = how === 'off'; el.classList.toggle('big', big); el.classList.toggle('enemy', !!shells?.enemy)
+    if (shells) $('#camTitle').textContent = big ? shells.title : shells.short
+    $('#incoming').hidden = !(big && shells.both)
+    shellPip.show(how !== 'off'); enemyPip.show(big && shells.both)
+    const drone = droneUp && !big && droneCamSetting()
+    $('#dronePip').hidden = !drone; $('#dronePip').classList.toggle('beside', how === 'small')
+    dronePip.show(drone)
   }
-  // dismissing it lands every shell now and opens the damage report
-  $('#shellClose').onclick = () => { if (flights.length) finish(true); else toReport() }
-  shellCamera(false)
+  function shellCamera(now) { shells = now || null; if (!now) droneUp = false; drawCameras() }
+  $('#shell').onclick = () => { setShellCamSetting(shellCamSetting() === 'big' ? 'small' : 'big'); drawCameras() } // big and small, on a tap
+  $('#shell').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') $('#shell').click() }
+  $('#droneOff').onclick = () => { setDroneCamSetting(false); drawCameras() } // back from the drone's row in SUPPLY
+  // the drone camera flies where the drone does, looking down and ahead; it turns a corner over a moment
+  const droneAt = { x: 0, z: 0, y: 0, yaw: 0, to: null }
+  function flyDroneCam(dt) {
+    const d = myDrone.at
+    if (!dronePip.on || !d) return
+    const k = droneAt.to ? 1 - Math.exp(-dt * 5) : 1, y = groundY(d.x, d.z) + CARDS.drone.altitude
+    droneAt.y += (y - droneAt.y) * k; droneAt.to = d
+    droneAt.yaw += Math.atan2(Math.sin(d.yaw - droneAt.yaw), Math.cos(d.yaw - droneAt.yaw)) * k
+    dronePip.camera.position.set(d.x, droneAt.y, d.z)
+    dronePip.camera.rotation.set(0.62, droneAt.yaw, 0) // 36° below the horizon
+  }
 
   // ---------- the round ----------
   const shots = [] // your shots on the map: { lines: [edge, core], pin, flying }
@@ -810,25 +839,24 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
       const path = pts(mineShot.track)
       shots.push({ lines: trackLines(path), pin: null, flying: true })
       showShots()
-      flights.push({ pts: path, playback: mineShot.playback, shell, t: 0, wait: 0, cam: shellCam, mine: true, scale: mineShot.playback / Math.max(1, mineShot.seconds) })
+      flights.push({ pts: path, playback: mineShot.playback, shell, t: 0, wait: 0, cam: shellPip.camera, mine: true, scale: mineShot.playback / Math.max(1, mineShot.seconds) })
     }
     if (theirShot && theirShot.track.length > 1) { // the enemy's, only over your sector, landing as yours does
       const shell = CreateSphere('incoming', { diameter: 40 }, scene); shell.material = enemyShellMat
       shell.setEnabled(false)
       const playback = theirShot.playback, mine = flights[0]
-      flights.push({ pts: pts(theirShot.track), playback, shell, t: 0, wait: mine ? Math.max(0, mine.playback - playback) : 0, cam: mine ? enemyCam : shellCam, mine: false, scale: playback / Math.max(1, theirShot.seconds) })
+      flights.push({ pts: pts(theirShot.track), playback, shell, t: 0, wait: mine ? Math.max(0, mine.playback - playback) : 0, cam: mine ? enemyPip.camera : shellPip.camera, mine: false, scale: playback / Math.max(1, theirShot.seconds) })
     }
-    startMovers(Math.max(PLAYBACK_MIN, ...flights.map(f => f.playback + f.wait)))
-    if (flights.length) {
-      $('#camTitle').textContent = mineShot ? `SHELL CAM · SHOT ${mineShot.n}` : 'INCOMING · NO SHOT OF YOURS THIS ROUND'
-      shellCamera(true, !!(mineShot && flights.length > 1))
-    } else {
-      pill('NO SHOT THIS ROUND')
-      holding = setTimeout(() => { land(); toReport() }, 1500)
+    startMovers(Math.max(flights.length ? 0 : PLAYBACK_MIN, ...flights.map(f => f.playback + f.wait)))
+    droneUp = result.drone?.track.length > 1; $('#droneTag').hidden = true; droneAt.to = null
+    if (flights.length) shellCamera(mineShot ? { title: `SHELL CAM · SHOT ${mineShot.n}`, short: `#${mineShot.n}`, both: flights.length > 1 } : { title: 'INCOMING · NO SHOT OF YOURS THIS ROUND', short: 'INCOMING', both: false, enemy: true })
+    else {
+      drawCameras()
+      pill('NO SHOT THIS ROUND', 2000)
+      holding = setTimeout(() => { land(); toReport() }, movers.length ? PLAYBACK_MIN * 1000 : 1500)
     }
   }
   scene.onBeforeRenderObservable.add(() => {
-    placeShellView()
     if (!flights.length) return
     const dt = scene.getEngine().getDeltaTime() / 1000
     for (const f of flights) {
@@ -843,7 +871,7 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
     }
     if (flights.every(f => f.t >= 1)) finish()
   })
-  scene.onBeforeRenderObservable.add(() => stepMovers(scene.getEngine().getDeltaTime() / 1000))
+  scene.onBeforeRenderObservable.add(() => { const dt = scene.getEngine().getDeltaTime() / 1000; stepMovers(dt); flyDroneCam(dt) })
   // a camera rides behind its shell, looking along the way it flies
   function follow(f, t) {
     const n = f.pts.length - 1, i = t * n, k = Math.floor(i)
@@ -856,7 +884,7 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
       f.cam.setTarget(ahead)
     }
   }
-  // every shell has landed (or the camera was dismissed): the craters, then the report
+  // every shell has landed (or NEXT PHASE landed them): the craters, then the report
   function finish(now = false) {
     for (const f of flights) { if (f.heard !== 'burst') { f.heard = 'burst'; impactSound(f) } f.shell.dispose() }
     flights = []
@@ -1136,7 +1164,6 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
   function recolour() {
     world.setNations(nationsNow())
     for (const q of own) q.model.setNation(nationOf(me))
-    for (const m of Object.values(theirMeshes)) m.setNation(nationOf(them))
     for (const it of seenOnMap.values()) it.model.setNation(nationOf(them))
     ghost.model?.setNation(nationOf(them))
     myDrone.model.setNation(nationOf(me)); enemyDrone.model.setNation(nationOf(them))
@@ -1144,5 +1171,7 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
     if (match) drawCover(true)
     drawChips()
   }
-  return { tap, longPress, recolour, smoke, ambience, hooks, pause: setPaused, isOpen: () => !!open, open: openDossier, room: s => duel?.onState(s), link: on => duel?.link(on) }
+  // for the checks and for measuring: the pieces there are models of, and the drone camera held on
+  const cams = { drawn: () => world.models.list().map(p => ({ ...p, ...toMap(p) })), drone(on) { droneUp = on; drawCameras() }, picks: () => ({ shell: shellPip.on, incoming: enemyPip.on, drone: dronePip.on }) }
+  return { cams, tap, longPress, recolour, smoke, ambience, hooks, pause: setPaused, isOpen: () => !!open, open: openDossier, room: s => duel?.onState(s), link: on => duel?.link(on) }
 }

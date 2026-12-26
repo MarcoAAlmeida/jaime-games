@@ -10,6 +10,7 @@ import { sectorsFor, seededLayout } from '../src/layout.js'
 import { aiOrder, aiMemory } from '../src/ai.js'
 import { startView, readout, viewFrom, readTwo, azimuthOf, alphaOf, FOV, START } from '../src/view.js'
 import { reachesOf, reachOf } from '../src/reaches.js'
+import { sightOf, enemyLoop, nearestOn, stretchOf, headingOn } from '../src/sight.js'
 
 // ---------- the map camera's arithmetic (src/view.js) ----------
 {
@@ -76,7 +77,7 @@ import { reachesOf, reachOf } from '../src/reaches.js'
   for (const [kind, r] of Object.entries(R)) assert.ok(Math.abs(reachOf(kind).r - r) < 1e-6, `the ${kind}'s reach is its card's`)
   assert.equal(reachOf('barracks').inner, CARDS.barracks.antiDrone.kill, 'and so is the circle no drone survives')
   assert.equal(reachOf('base'), null)
-  let enemy = 0
+  let enemy = 0, hidden = 0, found = 0, ghosts = 0, loops = 0
   while (!m.outcome && m.round <= 60) {
     resolveRound(m, t, { 1: aiOrder(viewFor(m, 1), mem[1]), 2: aiOrder(viewFor(m, 2), mem[2]) })
     for (const id of [1, 2]) {
@@ -90,9 +91,34 @@ import { reachesOf, reachOf } from '../src/reaches.js'
         const known = r.kind === 'battery' ? [v.enemy.battery] : r.kind === 'drone' ? v.enemy.drones : v.detected.filter(d => d.key === r.key && d.alive && d.kind === 'barracks')
         assert.ok(known.some(k => k.x === r.x && k.z === r.z), `an enemy reach (${r.key}) stands where side ${id} knows it to`)
       }
+      // what the map and both cameras may draw (src/sight.js): of the enemy, only what the view holds
+      const mine = m.sides[id - 1], foe = m.sides[2 - id], sight = sightOf(v), theirs = sight.filter(x => x.side !== id && x.kind !== 'emplacement')
+      for (const x of foe.structures) {
+        const drawn = theirs.filter(q => q.key === `${foe.id}:${x.id}`)
+        if (x.kind === 'battery') { // where it was last seen, never where it is
+          assert.deepEqual(drawn.map(q => [q.x, q.z]), mine.ghost ? [[mine.ghost.x, mine.ghost.z]] : [])
+          if (drawn[0]?.state === 'ghost') ghosts++
+        } else if (mine.detected.some(d => d.id === x.id)) { found++; assert.equal(drawn.length, 1, `side ${id} sees the ${x.id} it found`) }
+        else { hidden++; assert.equal(drawn.length, 0, `no camera of side ${id} shows the ${x.id} it hasn't found`); assert.ok(!sight.some(q => q.x === x.x && q.z === x.z), 'nor anything standing where it is') }
+      }
+      const up = foe.drone.state === 'out' || foe.drone.state === 'back', over = up && foe.drone.x >= mine.sector.x0 && foe.drone.x <= mine.sector.x1
+      assert.equal(theirs.filter(q => q.kind === 'drone').length, over ? 1 : 0, 'their drone only over our ground')
+      assert.equal(theirs.length, theirs.filter(q => q.kind === 'drone').length + (mine.ghost ? 1 : 0) + mine.detected.length, 'and nothing else of theirs')
+      for (const e of v.enemy.drones) {
+        const l = enemyLoop(v, e)
+        if (l) { loops++; assert.ok(nearestOn(l, e).d <= 60, 'their loop is drawn only under a drone flying it') }
+      }
       for (const d of v.me.depots) assert.equal(reachesOf(v, { focus: `${id}:${d.id}` }).some(r => r.kind === 'depot'), d.alive, 'a standing depot shows its supply on focus')
     }
   }
   assert.ok(enemy > 0, 'some of the enemy\'s reaches were known')
+  assert.ok(hidden > 0 && found > 0 && ghosts > 0 && loops > 0, `the match tried it all: ${hidden} hidden, ${found} found, ${ghosts} ghosts, ${loops} loops`)
 }
-console.log('attrition: the screen ok, views, gestures and reaches')
+{ // a loop: where a drone is on it, the stretch around it, and the way it faces
+  const loop = [{ x: 0, z: 1000 }, { x: 1000, z: 1000 }, { x: 1000, z: 0 }, { x: 0, z: 0 }]
+  assert.equal(headingOn(loop, { x: 500, z: 1010 }), Math.PI / 2, 'east along its north side')
+  const s = stretchOf(loop, { x: 900, z: 1000 }, 300, 7)
+  assert.deepEqual([s[0], s[3], s[6]].map(p => [Math.round(p.x), Math.round(p.z)]), [[600, 1000], [900, 1000], [1000, 800]], 'round the corner')
+  assert.equal(stretchOf(loop, { x: 500, z: 500 }, 300, 7), null, 'none off the loop')
+}
+console.log('attrition: the screen ok, views, gestures, reaches and what the cameras may draw')

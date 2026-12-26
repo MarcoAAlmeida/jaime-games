@@ -46,7 +46,7 @@ const cardsOf = (...kinds) => `<div class="cards">${kinds.map(k => `<div class="
  * ctx: { view(): the side's view, or null before the match; order: the screen's order
  * ({ fire, manual, mode, move, override, prio }); aim: { az, el, ch }; arm(): what the
  * next tap sets; own(): your pieces in map metres ({ name, tag, x, z }); size;
- * cast(role): a name; settings(): { levels, muted, autopause, quality, qualityNow, fog }; ui: { round (intel's tab), reaches (REACHES ALL) } }
+ * cast(role): a name; settings(): { levels, muted, autopause, quality, qualityNow, fog, shellCam, droneCam }; ui: { round (intel's tab), reaches (REACHES ALL) } }
  */
 export function makeDossiers(ctx) {
   const me = () => ctx.view().side
@@ -276,10 +276,11 @@ export function makeDossiers(ctx) {
     ]
   }
   function supply() {
+    const cam = ctx.settings().droneCam
     const tone = { ok: 'm', moving: 'o', burning: 'd', destroyed: 'd', away: 'k' }
     const rows = assets().map(a => `<div class="asset"><b>${esc(a.name)}</b><span class="mono ${tone[a.state]}">${esc(a.status)}</span><span>${cap(a.segment)}</span>`
       + `<span class="mono">${km(a.front)}</span><span class="mono${a.hit === null ? ' k' : ' d'}">${a.hit === null ? '–' : a.hit}</span>`
-      + `<button data-act="show" data-key="${a.key}" aria-label="Show ${esc(a.name)}, ${a.segment}, on the map"${a.state === 'away' ? ' disabled' : ''}>${SPOT} SHOW ON MAP</button></div>`).join('')
+      + `<span class="do">${a.key.endsWith(':drone') ? `<button data-act="cam" aria-pressed="${!!cam}">CAM</button>` : ''}<button data-act="show" data-key="${a.key}" aria-label="Show ${esc(a.name)}, ${a.segment}, on the map"${a.state === 'away' ? ' disabled' : ''}>${SPOT} SHOW ON MAP</button></span></div>`).join('')
     return `<div class="assets"><div class="asset head"><button data-act="reaches" aria-pressed="${!!ctx.ui.reaches}">REACHES ALL</button><span></span><span></span><span>TO FRONT</span><span>ROUNDS SINCE HIT</span><span></span></div>${rows}</div>`
   }
 
@@ -300,6 +301,7 @@ export function makeDossiers(ctx) {
         <span class="k small">How enemy ground no drone has covered looks: tinted toward the enemy, half dark, or both.</span>
       </div>
       <div class="col">
+        <div class="row shellcam"><span class="k">SHELL CAM</span>${['big', 'small', 'off'].map(v => `<button data-act="shellcam" data-v="${v}" aria-pressed="${s.shellCam === v}">${v.toUpperCase()}</button>`).join('')}</div>
         <button class="big" data-act="tutorial">REPLAY THE TUTORIAL</button>
         <button class="big" data-act="restart">RESTART THE MATCH</button>
         <button class="big red" data-act="surrender">${s.surrendering ? 'SURRENDER? TAP AGAIN' : 'SURRENDER'}</button>

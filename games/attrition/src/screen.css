@@ -48,12 +48,18 @@ button:disabled { opacity: .4; cursor: default; }
 #startBtn { grid-column: 2; grid-row: 2 / span 2; height: 100%; min-height: 64px; background: var(--orange); color: #1d1410; font: 700 16px var(--hud); letter-spacing: .12em; --aug-tl: 14px; --aug-br: 14px; }
 .tag.b.sel { background: var(--mine-light); color: var(--mine-ink); }
 
-/* the shell camera: large, only while shells fly; a second Babylon camera drawn into the hole in this frame */
-#shell { left: 50%; top: calc(var(--t) + 58px); translate: -50% 0; width: min(78vw, 980px); z-index: 5;
-  --aug-tl: 22px; --aug-br: 22px; --aug-border-all: 1px; --aug-border-bg: #feb168cc; }
-#shell .band { display: flex; justify-content: space-between; align-items: center; background: #16110fe0; font: 700 12px var(--mono); letter-spacing: .1em; padding: 8px 10px 8px 24px; }
-#shell .band button { color: var(--orange); padding: 2px 8px; font: 700 12px var(--mono); letter-spacing: .1em; border: 1px solid #feb16880; }
-#shellView { height: min(calc(100vh - var(--t) - var(--b) - 120px), 560px); }
+/* the cameras: see-through holes, drawn on the canvas below (src/pip.js). Side by side in the bottom right corner, the shell's in it;
+   a tap makes the shell's big, over the map */
+.pip { --w: 300px; right: var(--r); bottom: var(--b); width: var(--w); z-index: 3; box-shadow: 0 0 0 1px var(--edge, #feb168cc), 0 0 0 3px #16110fb0; }
+#shellView, #droneView { aspect-ratio: 16 / 9; }
+#shell { cursor: pointer; }
+#dronePip { --edge: var(--mine-light); }
+#dronePip.beside { right: calc(var(--r) + var(--w) + 10px); }
+.camtag { position: absolute; left: 0; top: 0; padding: 1px 6px; font: 700 10.5px/1.5 var(--mono); letter-spacing: .08em; color: var(--orange); background: #16110fd8; }
+#dronePip .camtag { color: var(--danger); } #shell.enemy { --edge: var(--theirs-light); } #shell.enemy > .camtag { color: var(--theirs-light); }
+#droneOff { position: absolute; right: 0; top: 0; width: 32px; height: 30px; font: 700 12px var(--mono); color: var(--ink); text-shadow: 0 0 3px #000, 0 0 3px #000; }
+#shell.big { left: 50%; right: auto; bottom: auto; top: calc(var(--t) + 58px); translate: -50% 0; width: min(78vw, 980px); z-index: 5; }
+#shell.big #shellView { aspect-ratio: auto; height: min(calc(100vh - var(--t) - var(--b) - 90px), 580px); }
 
 /* the match is over */
 #end { left: 50%; top: 50%; translate: -50% -50%; z-index: 6; width: min(460px, 86vw); padding: 22px 26px 20px; text-align: center; --aug-tl: 22px; --aug-br: 22px; }
@@ -83,6 +89,13 @@ button:disabled { opacity: .4; cursor: default; }
 .tag.front.collapsed { border-color: var(--danger); color: var(--danger); }
 .tag.front.collapsed:not(.mine) { border-color: var(--mint); color: var(--mint); }
 .tag.front.collapsing:not(.mine) { color: var(--mint); border-color: var(--mint); }
+/* a drone: a disc in its side's colour, an arrow round it for the way it flies */
+.dronemark { transform: translate(-50%, -50%); z-index: 2; } .dronemark.near { transform: translate(-50%, -150%); }
+.dronemark svg { display: block; width: 34px; height: 34px; filter: drop-shadow(0 0 1.5px #16110f); }
+.dronemark .disc { fill: var(--c); stroke: #16110f; stroke-width: 1; } .dronemark .way { fill: var(--c); stroke: #16110f; stroke-width: 1; stroke-linejoin: round; }
+.dronemark .craft { fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; }
+.dronemark b { position: absolute; left: 100%; top: 50%; translate: 0 -50%; padding: 0 4px; font: 700 10px/1.5 var(--mono); color: var(--ink); background: #16110fd8; } .dronemark b:empty { display: none; }
+.dronemark.mine { --c: var(--mine); } .dronemark.theirs { --c: var(--theirs); }
 .hitmark { transform: translate(-50%, -50%); }
 .hitmark span { display: grid; place-items: center; width: 22px; height: 22px; rotate: 45deg; background: var(--orange); border: 2px solid #000; }
 .hitmark span i { rotate: -45deg; font: 700 11px var(--mono); font-style: normal; color: #1d1410; }
@@ -110,9 +123,9 @@ button:disabled { opacity: .4; cursor: default; }
   #setup { width: 380px; padding: 8px 10px; gap: 6px 10px; grid-template-columns: 1fr 90px; }
   #setupNote { font-size: 11px; }
   #pieces button { font-size: 10.5px; padding: 4px 5px; }
-  #shell { top: calc(var(--t) + 40px); width: min(86vw, 760px); }
-  #shellView { height: calc(100vh - var(--t) - var(--b) - 82px); }
-  #shell .band { font-size: 10px; padding: 4px 8px 4px 20px; }
+  .pip { --w: 208px; }
+  #shell.big { top: calc(var(--t) + 58px); width: min(86vw, 760px); }
+  #shell.big #shellView { height: calc(100vh - var(--t) - var(--b) - 60px); }
   #pill { top: calc(var(--t) + 44px); font-size: 10px; padding: 6px 12px; }
 }
 
@@ -160,8 +173,8 @@ body.touring #setup, body.touring #skipBtn { display: none !important; }
 #levels .k { font: 600 11px var(--mono); letter-spacing: .08em; }
 #matchBtn:not(:disabled) { border-color: var(--orange); }
 /* the enemy shell's camera, small, in the shell camera's corner */
-#incoming { position: absolute; right: 10px; bottom: 10px; width: 34%; border: 1px solid var(--theirs-light); z-index: 1; } /* see-through: the camera draws on the canvas below */
-#incoming .band { padding: 3px 8px; font: 700 10.5px var(--mono); letter-spacing: .1em; color: var(--theirs-light); background: #16110fe0; }
+#incoming { position: absolute; right: 10px; bottom: 10px; width: 34%; box-shadow: 0 0 0 1px var(--theirs-light); z-index: 1; }
+#incoming .camtag { color: var(--theirs-light); }
 #incomingView { aspect-ratio: 16 / 10; }
 
 /* the splash: your nation, and the note that all of it is invented */
@@ -320,11 +333,13 @@ body[data-phase=setup]:not(.touring) #chips, body[data-phase=resolve] #chips { d
 /* logistics */
 .spot { vertical-align: -1.5px; }
 #dossier .assets { display: grid; gap: 2px; }
-#dossier .asset { display: grid; grid-template-columns: minmax(96px, 1fr) minmax(130px, 1.3fr) 70px 74px 116px 132px; gap: 8px; align-items: center; padding: 1px 3px 1px 10px; background: #2a211d; }
+#dossier .asset { display: grid; grid-template-columns: minmax(96px, 1fr) minmax(130px, 1.3fr) 70px 74px 116px 184px; gap: 8px; align-items: center; padding: 1px 3px 1px 10px; background: #2a211d; }
 #dossier .asset > b { font: 600 12.5px var(--hud); } #dossier .asset .mono { font: 600 11px var(--mono); }
 #dosBody .asset button { padding: 3px 6px; }
+#dossier .asset .do { display: flex; gap: 6px; justify-content: flex-end; }
 #dossier .asset.head { background: none; padding-left: 0; font: 700 9.5px var(--mono); letter-spacing: .06em; color: var(--mute); }
 /* help */
+#dossier .shellcam button { flex: 1; } #dossier .shellcam .k { font: 700 10.5px var(--mono); letter-spacing: .08em; }
 #dossier .vol { display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: center; }
 #dossier .vol input { width: 100%; accent-color: var(--orange); }
 #dosBody button.big { width: 100%; padding: 12px; font-size: 12.5px; letter-spacing: .1em; }

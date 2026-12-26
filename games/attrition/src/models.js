@@ -99,6 +99,7 @@ function wreck(kind, rec, c) {
 
 export function makeModels({ scene, kit, look, camera }) {
   const sources = new Map(), handles = new Set()
+  let cameras = false // whether a picture-in-picture is on (src/pip.js)
   function source(kind, nation, state) {
     const key = `${kind}:${nation}:${state}`
     if (sources.has(key)) return sources.get(key)
@@ -116,7 +117,7 @@ export function makeModels({ scene, kit, look, camera }) {
     return s
   }
 
-  /** A piece on the board: kind (battery, barracks, depot, base, emplacement, drone), its nation, the camera layer it is drawn on. */
+  /** A piece on the board: kind (battery, barracks, depot, base, emplacement, drone), its nation, the layers it is drawn on (LAYER; every camera's if not given). */
   function piece({ kind, nation, layer = null, yaw = 0, scale = PIECE_SCALE }) {
     let state = 'ok', inst = null, fire = null, pos = new Vector3(0, 0, 0), on = true, far = false
     const h = {
@@ -130,6 +131,8 @@ export function makeModels({ scene, kit, look, camera }) {
       setVisible(v) { on = v; sync() },
       dispose() { inst?.dispose(); fire?.dispose(); handles.delete(h) },
       set far(v) { if (v !== far) { far = v; sync() } },
+      sync,
+      get drawn() { return on ? { kind, nation, state, x: pos.x, z: pos.z } : null },
     }
     function make() {
       inst?.dispose(); fire?.dispose()
@@ -142,8 +145,9 @@ export function makeModels({ scene, kit, look, camera }) {
       for (const m of [inst, fire]) {
         if (!m) continue
         m.position.copyFrom(pos); m.rotation.y = yaw; m.scaling.setAll(scale)
-        if (layer !== null) m.layerMask = layer
-        m.setEnabled(on && !far)
+        // far out, the map has only its pin; the other cameras, while one is on, still draw it
+        m.layerMask = (layer ?? LAYER.all) === LAYER.all ? (far ? LAYER.shell | LAYER.drone : LAYER.all) : far ? layer & ~LAYER.map : layer
+        m.setEnabled(on && (!far || cameras) && m.layerMask !== 0)
       }
     }
     make()
@@ -152,5 +156,12 @@ export function makeModels({ scene, kit, look, camera }) {
   }
   // far out, the models hide and the pins carry the pieces
   scene.onBeforeRenderObservable.add(() => { const far = camera.radius > MARKER_DISTANCE; for (const h of handles) h.far = far })
-  return { piece, get count() { return handles.size }, get sources() { return sources.size } }
+  return {
+    piece,
+    set cameras(v) { if (v !== cameras) { cameras = v; for (const h of handles) h.sync() } },
+    /** Every piece there is a model of, as any camera could draw it: for the checks. */
+    list: () => [...handles].map(h => h.drawn).filter(Boolean),
+    get count() { return handles.size },
+    get sources() { return sources.size },
+  }
 }
