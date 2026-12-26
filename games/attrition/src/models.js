@@ -18,6 +18,9 @@ import { hex, mix, mul } from './tiles.js'
 
 export const PIECE_SCALE = 4 // pieces are drawn this many times their real size
 export const PROP_SCALE = 3.5 // decoration (houses, palms, tanks, tents), the same way
+// Who sees what (Babylon's layer masks): everything is drawn for every camera unless it says otherwise.
+// `map`: only the map camera (marks laid over the board); `shell`, `drone`: only those cameras (src/pip.js)
+export const LAYER = { all: 0x0fffffff, map: 0x20000000, shell: 0x10000000, drone: 0x40000000 }
 export const MARKER_DISTANCE = 9000 // m of camera distance past which pieces show as pins only
 
 const steel = hex('#5b6164'), dark = hex('#33302c'), bag = hex('#b5a07e'), wall = hex('#ded0b2'), white = hex('#e6e4dc'), crate = hex('#8a7552')

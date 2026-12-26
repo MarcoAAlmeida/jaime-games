@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5176 --host",
-    "check": "node scripts/check.mjs",
+    "check": "node scripts/checks.mjs",
     "tune": "node scripts/tune.mjs"
   },
   "dependencies": {

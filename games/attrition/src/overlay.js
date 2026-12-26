@@ -1,6 +1,8 @@
 // What sits on top of the map: a compass that turns with it (tap it to face
-// north again), a soft ring under each finger, and a small label saying what
-// the gesture was read as (pan, zoom, tilt, turn), which fades out after.
+// north again), the camera's readout under it (src/view.js: enough to rebuild
+// a screenshot's view), a soft ring under each finger, and a small label saying
+// what the gesture was read as (pan, zoom, tilt, turn), which fades out after.
+import { readout, SPOT } from './view.js'
 const NS = 'http://www.w3.org/2000/svg'
 
 export function makeOverlay(camera) {
@@ -14,6 +16,15 @@ export function makeOverlay(camera) {
   document.body.append(compass)
   const needle = compass.querySelector('.needle')
   compass.addEventListener('click', () => camera.faceNorth())
+
+  const line = document.createElement('div')
+  line.id = 'readout'
+  document.body.append(line)
+  let shown = ''
+  camera.getScene().onAfterRenderObservable.add(() => {
+    const t = readout(camera.view())
+    if (t !== shown) { shown = t; line.innerHTML = t.replace('⌖', SPOT) }
+  })
 
   const label = document.createElement('div')
   label.id = 'gesture'

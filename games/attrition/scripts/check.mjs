@@ -691,6 +691,15 @@ const events = []
   }
   assert.ok(m.outcome && counted > 0, 'the match ends, and the chips counted its news')
   assert.match(d.render('intel'), /TARGETS · TOP IS PRIMARY/, 'Intelligence lists the targets')
+  // SUPPLY's list: every asset, its state as the view has it, and a place for each SHOW ON MAP
+  const list = d.assets()
+  assert.equal(list.length, 9, 'battery, base, drone, three barracks, three depots')
+  for (const x of [...view.me.barracks, ...view.me.depots]) assert.equal(list.find(q => q.key === `1:${x.id}`).state, x.alive ? 'ok' : x.id.startsWith('depot') ? 'burning' : 'destroyed')
+  for (const x of list) {
+    assert.ok(d.find(x.key) && Number.isFinite(x.front), `${x.name} can be shown on the map`)
+    if (['burning', 'destroyed'].includes(x.state) && x.name !== 'Drone base') assert.ok(x.hit >= 1, `${x.name} was hit ${x.hit} rounds ago`)
+  }
+  for (const x of view.targets) assert.ok(d.find(x.key), 'so can every target')
   assert.ok(d.reportOf(m.round - 1).some(([k]) => k === 'END'), 'and the last report says how it ended')
 }
 

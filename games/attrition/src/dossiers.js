@@ -7,9 +7,11 @@
 //   fire:   fire on PRIMARY / MANUAL / HOLD, the target, SHOOT or MOVE, the bracket, range and supply,
 //           the walking-in log, the battery, and the override (azimuth, elevation, charge)
 //   intel:  the drone's orders, the priority list (▲▼ to reorder; top is the primary), and the report by round
-//   front:  each segment's balance; supply: the fuel depots and their reach; help: settings, and every unit card
-// Each dossier ends with the unit cards of what it commands (src/cards.js), written from their numbers.
+//           (each target has SHOW ON MAP, ⌖)
+//   front:  each segment's balance; supply: every asset of yours, with SHOW ON MAP, and REACHES ALL; help: settings, and every unit card
+// Each dossier but SUPPLY ends with the unit cards of what it commands (src/cards.js), written from their numbers.
 import { FOG } from './fog.js'
+import { SPOT } from './view.js'
 import { miss } from './ballistics.js'
 import { outlook, levelFor } from './crew.js'
 import { segmentOf, SEGMENTS } from './layout.js'
@@ -44,7 +46,7 @@ const cardsOf = (...kinds) => `<div class="cards">${kinds.map(k => `<div class="
  * ctx: { view(): the side's view, or null before the match; order: the screen's order
  * ({ fire, manual, mode, move, override, prio }); aim: { az, el, ch }; arm(): what the
  * next tap sets; own(): your pieces in map metres ({ name, tag, x, z }); size;
- * cast(role): a name; settings(): { levels, muted, autopause, quality, qualityNow, fog }; ui: { round } (intel's tab) }
+ * cast(role): a name; settings(): { levels, muted, autopause, quality, qualityNow, fog }; ui: { round (intel's tab), reaches (REACHES ALL) } }
  */
 export function makeDossiers(ctx) {
   const me = () => ctx.view().side
@@ -165,6 +167,7 @@ export function makeDossiers(ctx) {
       const note = r.kind === 'emplacement' ? `${r.n} on the line · ${km(r.near)}` : `seen R${seenRound(r.t)} · ${km(r.near)}`
       return `<div class="target${i === 0 ? ' primary' : ''}"><b class="n">${i + 1}</b><div class="tn"><b>${esc(name)}</b><span class="k">${esc(note)}</span></div>`
         + (i === 0 ? '<span class="tagp">PRIMARY</span>' : '<span></span>')
+        + `<button data-act="show" data-key="${r.keys[0]}" aria-label="Show ${esc(name)} on the map">${SPOT}</button>`
         + `<button data-act="up" data-i="${i}" aria-label="Move ${esc(name)} up"${i ? '' : ' disabled'}>▲</button><button data-act="down" data-i="${i}" aria-label="Move ${esc(name)} down"${i < shown.length - 1 ? '' : ' disabled'}>▼</button></div>`
     }).join('')
     const more = rows.length > MAX ? `<span class="k small">and ${rows.length - MAX} more below, by rank</span>` : ''
@@ -252,17 +255,32 @@ export function makeDossiers(ctx) {
   }
 
   // ---------- logistics ----------
+  /**
+   * Everything of yours, for the list: [{ key, name, segment, x, z, state, status, front, hit }].
+   * `state`: ok | moving | burning | destroyed | away (a drone with nothing to show on the map);
+   * `front`: metres to the front line (the map's centre); `hit`: rounds since it was last hit, or null.
+   */
+  function assets() {
+    const v = ctx.view(), side = me(), { battery: b, base, drone: d } = v.me
+    const since = id => { const e = v.events.findLast(e => (e.type === 'hit' || e.type === 'drone-hit') && e.touched.side === side && e.touched.id === id); return e ? v.round - e.round : null }
+    const row = (id, name, p, state, status, hitId = id) => ({ key: `${side}:${id}`, name, segment: segmentOf(ctx.size, p.z), x: p.x, z: p.z, state, status, front: Math.abs(p.x - ctx.size / 2), hit: since(hitId) })
+    const driving = b.moveTo || (ctx.order.mode === 'move' && ctx.order.move)
+    const building = (kind, name) => x => row(x.id, name, x, x.alive ? 'ok' : kind === 'depot' ? 'burning' : 'destroyed', x.alive ? 'OK' : kind === 'depot' ? 'BURNING' : 'DESTROYED')
+    const order = (p, q) => SEGMENTS.indexOf(p.segment) - SEGMENTS.indexOf(q.segment)
+    return [
+      row('battery', 'Battery', b, !b.alive ? 'destroyed' : driving ? 'moving' : 'ok', !b.alive ? 'DESTROYED' : driving ? 'MOVING' : 'OK'),
+      row(base.id, 'Drone base', base, base.alive ? 'ok' : 'destroyed', base.alive ? 'OK' : `DESTROYED · BACK R${base.back}`),
+      row('drone', `Drone ${d.n}`, d, d.flying ? 'moving' : d.state === 'down' ? 'away' : 'ok', d.flying ? `FLYING · ${d.hp}/${CARDS.drone.hits}` : d.state === 'down' ? `LOST · NEXT R${d.ready}` : 'AT ITS BASE', `drone-${d.n}`),
+      ...[...v.me.barracks].sort(order).map(building('barracks', 'Barracks')),
+      ...[...v.me.depots].sort(order).map(building('depot', 'Fuel depot')),
+    ]
+  }
   function supply() {
-    const v = ctx.view(), b = v.me.battery, r = CARDS.depot.supply
-    const depots = SEGMENTS.map(g => { const d = v.me.depots.find(x => x.segment === g); return `<div class="line2"><span>${cap(g)}</span><b class="${d?.alive ? 'm' : 'd'}">${d?.alive ? 'STANDING' : 'LOST · BURNING'}</b></div>` }).join('')
-    const reach = SEGMENTS.map(g => {
-      const d = v.me.depots.find(x => x.segment === g), near = d?.alive && dist(b, d) <= r
-      return `<div class="line2 move"><span class="k">${cap(g)}</span><span class="zone${d?.alive ? ' ok' : ''}${near ? ' here' : ''}">${!d?.alive ? 'none' : near ? `IN REACH · ${km(dist(b, d))}` : `${km(dist(b, d))} away`}</span></div>`
-    }).join('')
-    return `<div class="cols">
-      <div class="col">${label('FUEL DEPOTS')}${depots}<p>Shells fired: ${v.myShots.length}.${v.myShots.length ? ' I have the receipts.' : ''}</p></div>
-      <div class="col">${label('FROM THE BATTERY')}${reach}<p class="k small">${b.supplied ? 'The battery is supplied: it may fire.' : `No depot within ${kmOf(r)}: the battery can't fire until it drives back into reach of one.`} It drives without fuel.</p></div>
-    </div>${cardsOf('depot')}`
+    const tone = { ok: 'm', moving: 'o', burning: 'd', destroyed: 'd', away: 'k' }
+    const rows = assets().map(a => `<div class="asset"><b>${esc(a.name)}</b><span class="mono ${tone[a.state]}">${esc(a.status)}</span><span>${cap(a.segment)}</span>`
+      + `<span class="mono">${km(a.front)}</span><span class="mono${a.hit === null ? ' k' : ' d'}">${a.hit === null ? '–' : a.hit}</span>`
+      + `<button data-act="show" data-key="${a.key}" aria-label="Show ${esc(a.name)}, ${a.segment}, on the map"${a.state === 'away' ? ' disabled' : ''}>${SPOT} SHOW ON MAP</button></div>`).join('')
+    return `<div class="assets"><div class="asset head"><button data-act="reaches" aria-pressed="${!!ctx.ui.reaches}">REACHES ALL</button><span></span><span></span><span>TO FRONT</span><span>ROUNDS SINCE HIT</span><span></span></div>${rows}</div>`
   }
 
   // ---------- help ----------
@@ -297,20 +315,15 @@ export function makeDossiers(ctx) {
       if (!ctx.view() && id !== 'help') return '<p class="k">The match hasn\'t started. Lay out your sector, then START.</p>'
       return DOSSIER[id]()
     },
-    /** Where SHOW ON MAP flies, map metres, or null for the whole map. */
-    subject(id) {
+    assets,
+    /** Where SHOW ON MAP flies for a key ("side:id"): an asset of yours or a target; { key, kind, x, z } in map metres, or null. */
+    find(key) {
       const v = ctx.view()
       if (!v) return null
-      const b = v.me.battery
-      if (id === 'fire') return current()?.point || { x: b.x, z: b.z }
-      if (id === 'intel') { const t = targets()[0]; return t ? { x: t.x, z: t.z } : null }
-      if (id === 'front') {
-        const g = [...v.front.segments].sort((p, q) => Math.max(q.pushed, q.pushing) - Math.max(p.pushed, p.pushing))[0]
-        const i = { north: 2.5, centre: 1.5, south: 0.5 }[g.segment]
-        return { x: ctx.size / 2, z: i * ctx.size / 3 }
-      }
-      if (id === 'supply') { const d = v.me.depots.find(x => x.segment === segmentOf(ctx.size, b.z)); return d ? { x: d.x, z: d.z } : { x: b.x, z: b.z } }
-      return null
+      const mine = assets().find(a => a.key === key)
+      if (mine) return { key, kind: key.split(':')[1].split('-')[0], x: mine.x, z: mine.z }
+      const t = v.targets.find(t => t.key === key)
+      return t ? { key, kind: t.kind, x: t.x, z: t.z } : null
     },
   }
 }

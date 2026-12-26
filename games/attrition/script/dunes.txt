@@ -226,7 +226,7 @@ drill: The **centre button** brings the whole map back into view!
 drill: Your staff, at the left! **Tap a face** and they open their file for you, the whole screen!
 
 == tutorial.map
-drill: Tap **MAP**, or the same face again, and the file goes away! The clock keeps running while you read, mind!
+drill: Tap **DISMISS**, or the same face again, and the file goes away! The clock keeps running while you read, mind!
 
 == tutorial.good
 drill (pleased): Magnificent!

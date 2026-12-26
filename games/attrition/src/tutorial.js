@@ -1,6 +1,6 @@
 // The first tutorial: the map and your staff. Eight steps (pan, zoom, turn,
 // tilt, the compass, the centre button, then an advisor's chip opens their
-// dossier and MAP closes it), each waiting until you have done it, said for
+// dossier and DISMISS closes it), each waiting until you have done it, said for
 // fingers on a phone and for a mouse on a desktop. It watches the camera, not
 // the gestures, so any way of doing a step counts. Your nation's drill
 // instructor says it (script/<nation>.txt, tutorial.*), and at the end explains
@@ -22,7 +22,7 @@ export function makeTutorial({ camera, scene, onDone }) {
     { event: 'compass', same: true, point: '#compass', click: '#compass' },
     { event: 'centre', same: true, point: '#centreBtn', click: '#centreBtn' },
     { event: 'chips', same: true, point: '#chips', click: '#chips .chip' }, // your staff: any chip opens a dossier
-    { event: 'map', same: true, point: '#mapBtn', click: '#mapBtn, #chips .chip[aria-pressed=true]' }, // and MAP (or the same chip) closes it
+    { event: 'map', same: true, point: '#mapBtn', click: '#mapBtn, #chips .chip[aria-pressed=true]' }, // and DISMISS (or the same chip) closes it
   ]
   const voice = speaker($('#tour .speaker'), { radio: false }) // he's beside you, not on the radio
   const state = () => ({ x: camera.target.x, z: camera.target.z, radius: camera.radius, alpha: camera.alpha, tilt: camera.tilted() })

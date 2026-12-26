@@ -5,6 +5,7 @@
 //   ?size=<metres>           the square map's width (default 10240: 10 km, 40 tiles)
 //   ?cell=<metres>           the distance between samples of the field the terraces come from (default 8)
 //   ?quality=low|medium|high this once, past the automatic choice (Help keeps a setting)
+//   ?view=<az,tilt,km,x,z>   the camera starts there: the readout's five numbers, to rebuild a screenshot's view
 //   ?hour=<0..24>            the time of day held there (for looking at dusk and night)
 //   ?play=sandbox|match      straight into the game, past the splash, this once (then the address drops it)
 //   ?ai=easy|normal|hard     the AI's difficulty in a match (default normal)
@@ -27,6 +28,7 @@ import { BOARD } from './cards.js'
 import { SceneInstrumentation } from '@babylonjs/core/Instrumentation/sceneInstrumentation.js'
 import { makeCamera } from './camera.js'
 import { makeOverlay } from './overlay.js'
+import { startView, viewFrom } from './view.js'
 import { makeScreen } from './screen.js'
 import { autoFullscreen } from './fullscreen.js'
 import { makeTutorial } from './tutorial.js'
@@ -136,12 +138,16 @@ function build(terrain) {
   world = makeWorld({ scene, camera, terrain, nations: nationsNow(), level })
   if (params.has('hour')) world.look.setHour(Number(params.get('hour')) % 24, true)
   makeOverlay(camera)
+  // the view a match starts on, from behind your own sector; laid out again if the screen turns before you have moved the map
+  const RAD = Math.PI / 180, asked = viewFrom(params.get('view'))
+  const home = (ms = 700) => { const v = asked || startView({ size, side, w: canvas.clientWidth, h: canvas.clientHeight }); camera.flyTo({ ...v, tilt: v.tilt * RAD, ms }) }
+  home(1)
+  addEventListener('resize', () => { if (!camera.touched) home(1) })
   screen = makeScreen({ scene, canvas, camera, terrain, world, seed: seedFrom(seedText), side, net: link, nations: nationsNow })
   const setLevel = l => { level = l; engine.setHardwareScalingLevel(l.scale / Math.min(window.devicePixelRatio || 1, 2)); world.setLevel(l) }
   screen.hooks.quality = setLevel
   hud.hidden = !debug // the readout stays only with ?debug, once the map is made
   // the splash's choices, now that there is a map to show
-  const home = () => camera.flyTo({ x: 0, z: 0, radius: camera.limits.far * 0.55 })
   const play = (mode, ai) => { setChoice({ mode, ai }); splash.hidden = true } // kept for the tab, so SAME MAP and NEW MAP play the same way
   tour = makeTutorial({ camera, scene, onDone: () => { play('sandbox'); home() } })
   document.getElementById('tutorialBtn').onclick = () => { splash.hidden = true; tour.start() }

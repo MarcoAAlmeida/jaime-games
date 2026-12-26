@@ -14,7 +14,8 @@
 // On the map: a tap on a target you can see makes it your primary; a long
 // press sets a manual target and fires on it; with MOVE picked, a tap
 // says where the battery goes; a tap on your own piece has its advisor
-// explain it. Pan, pinch and the rest are the camera's (src/camera.js).
+// explain it. SHOW ON MAP (SUPPLY's assets, Intelligence's targets) flies to a
+// thing, marks it and shows its reach a while (src/reaches.js, src/drape.js). Pan, pinch and the rest are the camera's (src/camera.js).
 // Your sector is the left third, the enemy's the right third; its layout is
 // hidden, from the seed. The map's thirds north to south are the segments.
 // Each round the screen builds your side's view (src/controller.js), turns
@@ -55,11 +56,15 @@ import { play, heard, preload, isMuted, setMuted, levelOf, setLevel } from './so
 import { makeAmbience } from './ambience.js'
 import { ADVISORS, unread } from './advisors.js'
 import { makeDossiers, targetName } from './dossiers.js'
+import { makeDrape } from './drape.js'
+import { reachesOf, reachOf } from './reaches.js'
+import { LAYER } from './models.js'
 
 const TURN_SECONDS = 30
 const RECENT = 3 // the last few impacts show their settings on the map
 const HOLD = 1200 // ms the shell camera stays on the impact before the report
 const REPORT_SECONDS = 5 // the report phase's countdown, then the next round by itself
+const FOCUS = 6000 // ms a thing you opened or asked to see stays marked, with its reach
 const PLAYBACK_MIN = 2.5 // s: a round with no shell in it still shows its drones and drives
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)]
@@ -131,9 +136,10 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
     pieces().forEach(p => { const c = fromMap(theirs[p.id]); pin(c.x, c.z, `<span class="tag k">${nameOf(p).tag} ?</span>`) })
   }
   for (const [name, z] of [['NORTH', s / 3], ['CENTRE', 0], ['SOUTH', -s / 3]]) pin(-half + 0.04 * s, z, `<span class="tag k sector">${name}</span>`)
-  pin(-s / 3, 0.45 * s, '<span class="tag sector">YOUR SECTOR</span>')
+  const east = me === 1 ? 1 : -1 // where the enemy is
+  pin(-east * s / 3, 0.45 * s, '<span class="tag sector">YOUR SECTOR</span>')
   pin(0, 0.45 * s, '<span class="tag sector">NO MAN’S LAND</span>')
-  pin(s / 3, 0.45 * s, '<span class="tag k sector">ENEMY SECTOR · HIDDEN</span>')
+  pin(east * s / 3, 0.45 * s, '<span class="tag k sector">ENEMY SECTOR · HIDDEN</span>')
   // the front across no man's land (src/trenches.js): shown once the match starts
   const frontView = world.front({ pin, me })
   for (const l of Object.values(frontView.labels)) l.off = true
@@ -195,7 +201,7 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
   $('#pieces').onclick = e => {
     const b = e.target.closest('button'); if (!b) return
     picked = own.find(q => q.id === b.dataset.id); drawPieces(); say('')
-    camera.flyTo({ x: picked.x, z: picked.z, radius: Math.max(camera.radius * 0.8, 0.25 * s) })
+    camera.flyTo({ x: picked.x, z: picked.z, radius: Math.max(camera.radius * 0.8, 0.25 * s), tilt: camera.beta })
   }
   $('#startBtn').onclick = () => { if (net) return duel.start(); begin(); drawPieces() }
   function setupTap(c) {
@@ -222,7 +228,7 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
 
   // ---------- the centre button, beside the compass: the whole map in view ----------
   const { far } = camera.limits
-  const centre = ms => camera.flyTo({ x: 0, z: 0, radius: far, ms })
+  const centre = () => camera.flyTo({ x: 0, z: 0, radius: far, az: 0 })
   $('#centreBtn').onclick = () => centre()
 
   // ---------- the order: standing until you change it (src/controller.js) ----------
@@ -302,13 +308,13 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
       for (let i = 0; i <= 24; i++) { const u = i / 24; pts.push(at(a.x + (c.x - a.x) * u, a.z + (c.z - a.z) * u, 6)) }
       moveLine = CreateLines('move', { points: pts }, scene); moveLine.color = Color3.FromHexString(myNation().light)
     }
-    drawRings()
+    drawReaches()
   }
 
   // ---------- the advisors: chips at the left, a dossier each (src/advisors.js, src/dossiers.js) ----------
   const read = {} // advisor id → the last event seq read in their dossier
   const faces = {} // role → the expression their last line ended on
-  const ui = { round: 0, past: false, help: 'settings' } // Intelligence's report tab; past shots shown on the map; Help's tab
+  const ui = { round: 0, past: false, help: 'settings', reaches: false } // Intelligence's report tab; past shots shown on the map; Help's tab; REACHES ALL
   let open = null // the open dossier's advisor
   const AUTOPAUSE = 'attrition.autopause'
   let autopause = (() => { try { return localStorage.getItem(AUTOPAUSE) !== '0' } catch { return true } })()
@@ -321,7 +327,7 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
   })
   const chipsEl = $('#chips')
   chipsEl.innerHTML = ADVISORS.map(a => `<button class="chip" data-id="${a.id}" aria-pressed="false"><img alt="" width="54" height="54"><span class="tag">${a.tag}</span><b class="count" hidden></b></button>`).join('')
-    + '<button id="mapBtn" hidden>MAP</button>'
+    + '<button id="mapBtn" hidden>DISMISS</button>'
   function drawChips() {
     const counts = match ? unread(myView.events, me, read) : {}
     for (const a of ADVISORS) {
@@ -354,17 +360,19 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
     $('#dosTitle').textContent = a.title; $('#dosWho').textContent = castName(a.role)
     $('#dosBody').innerHTML = dossiers.render(open)
     $('#dossier').dataset.id = open
-    $('#showBtn').hidden = open === 'help'
   }
   chipsEl.onclick = e => {
     const b = e.target.closest('button'); if (!b) return
     if (b.id === 'mapBtn') return openDossier(null)
     openDossier(open === b.dataset.id ? null : b.dataset.id) // the open chip again closes it
   }
-  $('#showBtn').onclick = () => {
-    const p = dossiers.subject(open); openDossier(null)
-    if (!p) return centre()
-    const c = fromMap(p); camera.flyTo({ x: c.x, z: c.z, radius: Math.min(camera.radius, 0.3 * s) })
+  /** SHOW ON MAP: closes the dossier, flies to the thing, marks it and shows its reach a while. */
+  function showOnMap(key) {
+    const p = dossiers.find(key); openDossier(null)
+    if (!p) return
+    const c = fromMap(p), reach = p.kind === 'battery' || p.kind === 'drone' ? 0 : reachOf(p.kind)?.r ?? 0 // the gun's reach would be most of the board
+    camera.flyTo({ x: c.x, z: c.z, radius: Math.max(2400, 2.2 * reach), tilt: Math.min(1, camera.beta) })
+    focusOn(key, c)
   }
   holdBarks(() => !!open) // remarks wait while a dossier covers the map
   // a remark sits beside its speaker's chip, and the chip's face follows what they said
@@ -395,6 +403,8 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
     else if (act === 'override') { order.override = !order.override; if (order.override) overrideFrom() }
     else if (act === 'nudge') { if (e.detail === 0 && order.override) nudge(b) } // the keyboard's Enter; a finger is pointerdown's
     else if (act === 'up' || act === 'down') reorder(+b.dataset.i, act === 'up' ? -1 : 1)
+    else if (act === 'show') return showOnMap(b.dataset.key)
+    else if (act === 'reaches') ui.reaches = !ui.reaches
     else if (act === 'round') ui.round = +v
     else if (act === 'past') { ui.past = !ui.past; showShots() }
     else if (act === 'mute') setMuted(!isMuted())
@@ -493,8 +503,6 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
     }
   }
   const myDrone = marker(me, ['b', 'DRONE']), enemyDrone = marker(them, ['r', 'ENEMY DRONE'])
-  const inMap = p => ({ x: Math.min(size, Math.max(0, p.x)), z: Math.min(size, Math.max(0, p.z)) })
-  const circle = (c, r) => Array.from({ length: 72 }, (_, i) => inMap({ x: c.x + r * Math.sin(i * Math.PI / 36), z: c.z + r * Math.cos(i * Math.PI / 36) }))
   /** A closed line draped over the ground through map-metre points. */
   function drapeLoop(points, hex, up = 8) {
     const out = []
@@ -541,24 +549,47 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
   }
   function drawIntel() {
     if (!match || !myView.me) return
-    drawCover(); drawGhost(); drawDrones()
+    drawCover(); drawGhost(); drawDrones(); drawReaches()
   }
-  // while you give your order: how far the gun reaches, and (when it matters) each standing depot's supply
-  let rings = []
-  function drawRings() {
-    rings.forEach(l => l.dispose()); rings = []
-    if (!match || phase !== 'aim' || !myView.me?.battery.alive) return
-    const b = myView.me.battery
-    rings.push(drapeLoop(circle(b, b.reach), '#feb168'))
-    if (arm === 'move' || order.mode === 'move' || !b.supplied)
-      for (const d of myView.me.depots.filter(d => d.alive)) rings.push(drapeLoop(circle(d, CARDS.depot.supply), '#4ed8af'))
+  // ---------- how far things reach (src/reaches.js), in their side's colour ----------
+  const drape = makeDrape({ scene, canvas, camera, groundY, size })
+  const circles = new Map() // key → { drawn, sig }
+  let focus = null // { key, timer }: what you opened or asked to see, for FOCUS ms
+  const FILL = { battery: 0.05, drone: 0.12, depot: 0.09, barracks: 0.14, emplacement: 0.035 } // the wider and the more of them, the fainter
+  function drawReaches() {
+    const list = match && myView.me && phase !== 'setup'
+      ? reachesOf(myView, { all: ui.reaches, focus: focus?.key, supply: arm === 'move' || order.mode === 'move' || (myView.me.battery.alive && !myView.me.battery.supplied) }) : []
+    const want = new Set(), many = list.filter(r => r.kind === 'emplacement' || r.kind === 'depot')
+    for (const r of list) {
+      // neighbours of a kind share one outline
+      const near = many.filter(o => o !== r && o.side === r.side && o.kind === r.kind)
+      const sig = [r.x, r.z, r.r, r.side === me ? myNation().id : theirNation().id, ...near.map(o => o.key)].join()
+      want.add(r.key)
+      if (circles.get(r.key)?.sig === sig) continue
+      circles.get(r.key)?.drawn.dispose()
+      const c = fromMap(r), rest = near.map(o => ({ ...fromMap(o), r2: (o.r - 1) ** 2 }))
+      circles.set(r.key, { sig, drawn: drape.circle({ x: c.x, z: c.z, r: r.r, inner: r.inner, colour: (r.side === me ? myNation() : theirNation()).map, alpha: FILL[r.kind],
+        under: rest.length ? (x, z) => rest.some(o => (x - o.x) ** 2 + (z - o.z) ** 2 < o.r2) : null }) })
+    }
+    for (const [key, c] of circles) if (!want.has(key)) { c.drawn.dispose(); circles.delete(key) }
+  }
+  /** During the playback a reach goes along with its battery or drone. */
+  function moveReach(key, x, z) { const c = circles.get(key); if (c) { c.sig = ''; c.drawn.move(x, z) } }
+  // the mark on what you opened or asked to see: four corners round it, pulsing, wherever the camera is
+  const mark = pin(0, 0, '<i></i>', 'pin focusmark')
+  mark.off = true
+  function focusOn(key, c) {
+    clearTimeout(focus?.timer)
+    focus = { key, timer: setTimeout(() => { focus = null; mark.off = true; drawReaches() }, FOCUS) }
+    mark.move(c.x, c.z); mark.off = false
+    drawReaches()
   }
   // during the playback: the battery drives and the drones fly along their tracks, in step with the shells
   let movers = []
   function startMovers(dur) {
     movers = []
     const share = track => Math.min(1, (track.length - 1) * 5 / Math.max(1, result.seconds)) // tracks keep a point every 5 s
-    const each = [[result.moved?.track, (x, z) => place(gun, x, z)], [result.drone?.track, (x, z) => myDrone.show(x, z)], [result.enemyDrone?.track, (x, z) => enemyDrone.show(x, z)]]
+    const each = [[result.moved?.track, (x, z) => { place(gun, x, z); moveReach(`${me}:battery`, x, z) }], [result.drone?.track, (x, z) => { myDrone.show(x, z); moveReach(`${me}:drone`, x, z) }], [result.enemyDrone?.track, (x, z) => { enemyDrone.show(x, z); moveReach(`${them}:drone`, x, z) }]]
     for (const [track, put] of each) if (track?.length > 1) movers.push({ put, pts: track.map(p => fromMap({ x: p[0], z: p[2] })), t: 0, dur: Math.max(0.5, dur * share(track)) })
   }
   function stepMovers(dt) {
@@ -650,7 +681,7 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
       if (myView.outcome) showEnd()
     }
     if (p !== 'resolve') shots.forEach(x => { x.flying = false }) // the shell has landed: it is the last shot now
-    showShots(); drawClock(); drawRings()
+    showShots(); drawClock(); drawReaches()
   }
   // ---------- the end of the match ----------
   const END = { won: 'VICTORY', lost: 'DEFEAT', draw: 'DRAW', stalemate: 'STALEMATE' }
@@ -1076,7 +1107,6 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
   })()
 
   setPhase('setup')
-  centre(1)
 
   const explained = new Set() // what has been explained this match
   // a tap on the map, in map metres
@@ -1086,13 +1116,14 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
     // a tap on one of your own pieces: whoever runs it explains it, at length the first time in a match
     const c = fromMap({ x, z }), mine = own.map(q => ({ q, gap: Math.hypot(q.x - c.x, q.z - c.z) })).sort((a, b) => a.gap - b.gap)[0]
     if (mine.gap < 90) {
+      if (match) focusOn(`${me}:${mine.q.kind === 'base' ? myView.me.base.id : mine.q.id}`, mine.q)
       const all = lines(`explain.${mine.q.kind}`)
       return bark(explained.has(mine.q.kind) ? all.slice(0, 1) : (explained.add(mine.q.kind), all))
     }
     if (!match || !battery().alive || phase === 'over') return
     // a tap on (or near) a target you can see makes it your primary
     const near = dossiers.targets().map(t => ({ t, gap: Math.hypot(t.x - x, t.z - z) })).sort((a, b) => a.gap - b.gap)[0]
-    if (near && near.gap < (near.t.kind === 'emplacement' ? 80 : 150)) return makePrimary(near.t.key)
+    if (near && near.gap < (near.t.kind === 'emplacement' ? 80 : 150)) { focusOn(near.t.key, fromMap(near.t)); return makePrimary(near.t.key) }
     pill('LONG-PRESS FOR A MANUAL TARGET', 1600)
   }
   // a long press on the map: a manual target, and the battery fires on it

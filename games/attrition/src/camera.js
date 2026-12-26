@@ -4,26 +4,28 @@
 // that a tap and a drag are told apart:
 //   one finger, or a mouse drag: pan        two fingers: pinch to zoom, and pan
 //   two fingers up or down together: tilt   twist two fingers: turn the map
+//   (which of the two is settled once, early in the gesture, and kept: readTwo in src/view.js)
 //   wheel: zoom toward the pointer          right-drag: up/down tilts, sideways turns
 //   (tilt stays within limits; turning is free)
 // While a gesture lasts, `camera.onGesture` (if set) hears what it was read
 // as and where the fingers are, for the on-screen feedback; null at the end.
 // `camera.faceNorth()` turns the map back to north-up; `camera.flyTo(view)`
-// flies to a preset view (the screen's Map, Oblique, sectors), and any gesture
-// takes over again at once.
+// flies to a view (the start, the whole map, a thing on it), and any gesture
+// takes over again at once; `camera.view()` says where it stands.
 //   a short tap or click without moving: `onTap` with the ground point
 //   a long press (LONG_PRESS ms, one finger or the left button, without moving): `camera.onLongPress`, if set, with the ground point
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera.js'
 import { Vector3 } from '@babylonjs/core/Maths/math.vector.js'
 import '@babylonjs/core/Culling/ray.js' // scene.createPickingRay
 import { heightAt } from './terrain.js'
+import { FOV, alphaOf, azimuthOf, readTwo } from './view.js'
 
 const TILT_FAR = 0.12, TILT_NEAR = 0.85 // radians from straight down, before the player tilts
 const TILT_MIN = 0.06, TILT_MAX = 1.35 // the limits whatever the player does (1.35: about 77°, the horizon in view)
-const TILT_SPEED = 0.005 // radians per px of drag
+const TILT_SPEED = 0.005 // radians per px of right-drag
+const TILT_TOUCH = 0.0095 // radians per px of two fingers (about 0.54°): a third of a phone's height is the whole range
 const TWIST = 0.17 // radians two fingers twist (about 10°) before the map starts turning
 const TURN_SPEED = 0.006 // radians per px of sideways right-drag
-const GESTURE_PX = 12 // two fingers move this far before the gesture is read as tilt or pinch
 const TAP_MOVE = 10, TAP_TIME = 450 // a tap moves less (px) and lasts less (ms)
 const LONG_PRESS = 500 // ms held still: a long press
 const PAN_SPEED = 1.5 // the map moves this many times as far as the finger (Marco: a little faster)
@@ -34,7 +36,7 @@ export function makeCamera(scene, canvas, t, onTap) {
   const camera = new ArcRotateCamera('camera', -Math.PI / 2, 0.5, far * 0.55, new Vector3(0, 0, 0), scene)
   camera.minZ = 1
   camera.maxZ = far * 4
-  camera.fov = 0.8
+  camera.fov = FOV
   let tiltOffset = 0 // added by the player's tilt, kept within the limits
 
   const ground = (x, z) => heightAt(t, x + half, z + half)
@@ -98,8 +100,8 @@ export function makeCamera(scene, canvas, t, onTap) {
   }
 
   /** Tilts by a drag of dy px: down tilts toward the horizon. */
-  function tilt(dy) {
-    tiltOffset += dy * TILT_SPEED
+  function tilt(dy, speed = TILT_SPEED) {
+    tiltOffset += dy * speed
     settle()
   }
 
@@ -129,7 +131,8 @@ export function makeCamera(scene, canvas, t, onTap) {
   // Pointer bookkeeping: every finger (or the mouse) by id.
   const down = new Map()
   let gesture = null // { start, t0, multi, button }
-  let pinch = null // { dist, mid, ys, mode: null until read, then 'tilt' or 'pinch', start }
+  let pinch = null // { dist, mid, angle, mode: null until read, then 'tilt' or 'pinch' to the end, from: where the two came down }
+  let held = false // after a tilt, the finger left behind only holds the map
 
   const local = e => {
     const r = canvas.getBoundingClientRect()
@@ -137,19 +140,8 @@ export function makeCamera(scene, canvas, t, onTap) {
   }
   const twoFinger = () => {
     const [a, b] = [...down.values()]
-    return { dist: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, ys: [a.y, b.y], angle: Math.atan2(b.y - a.y, b.x - a.x) }
+    return { dist: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, angle: Math.atan2(b.y - a.y, b.x - a.x) }
   }
-  // Two fingers moving up or down together, without spreading, tilt; anything else pinches.
-  function readGesture(start, now) {
-    const dy0 = now.ys[0] - start.ys[0], dy1 = now.ys[1] - start.ys[1]
-    const moved = Math.max(Math.abs(dy0), Math.abs(dy1), Math.abs(now.mid.x - start.mid.x), Math.abs(now.dist - start.dist))
-    if (moved < GESTURE_PX) return null
-    const together = Math.sign(dy0) === Math.sign(dy1) && Math.min(Math.abs(dy0), Math.abs(dy1)) > GESTURE_PX * 0.5
-    const vertical = Math.abs(now.mid.y - start.mid.y) > 2 * Math.abs(now.mid.x - start.mid.x)
-    const steady = Math.abs(now.dist - start.dist) < Math.abs(now.mid.y - start.mid.y) * 0.5
-    return together && vertical && steady ? 'tilt' : 'pinch'
-  }
-
   // What the current gesture was read as, for the feedback overlay.
   const deg = r => Math.round(r * 180 / Math.PI)
   const heading = () => ((deg(camera.alpha + Math.PI / 2) % 360) + 360) % 360 // 0 is north up, clockwise
@@ -189,12 +181,12 @@ export function makeCamera(scene, canvas, t, onTap) {
   }
   let flight = null // the preset being flown to; any gesture ends it
 
-  /** Flies to a preset view, north up: { x, z } the ground point to centre (world metres),
-   *  radius the distance from it (clamped to the zoom limits), tilt in radians from straight
+  /** Flies to a view: { x, z } the ground point to centre (world metres), az the azimuth to look
+   *  along in degrees (omitted: as it looks now), radius the distance from it (clamped to the zoom limits), tilt in radians from straight
    *  down (omitted: the tilt that radius takes by itself). Gestures take over at once. */
-  camera.flyTo = ({ x = camera.target.x, z = camera.target.z, radius = camera.radius, tilt = null, ms = 700 }) => {
+  camera.flyTo = ({ x = camera.target.x, z = camera.target.z, radius = camera.radius, tilt = null, az = null, ms = 700 }) => {
     const from = { x: camera.target.x, z: camera.target.z, r: camera.radius, off: tiltOffset, a: camera.alpha }
-    let toA = -Math.PI / 2
+    let toA = az === null ? from.a : alphaOf(az)
     while (toA - from.a > Math.PI) toA -= 2 * Math.PI
     while (from.a - toA > Math.PI) toA += 2 * Math.PI
     const r = Math.min(far, Math.max(near, radius))
@@ -216,11 +208,14 @@ export function makeCamera(scene, canvas, t, onTap) {
     requestAnimationFrame(step)
   }
   camera.limits = { near, far }
+  /** Where it stands: { az, tilt } in degrees, radius and the target (x, z) in metres; the readout's numbers (src/view.js). */
+  camera.view = () => ({ az: azimuthOf(camera.alpha), tilt: camera.beta * 180 / Math.PI, radius: camera.radius, x: camera.target.x, z: camera.target.z })
+  camera.touched = false // whether the player has moved it yet
   /** The player's own tilt, on top of what the zoom gives (radians): for the tutorial to watch. */
   camera.tilted = () => tiltOffset
 
   canvas.addEventListener('pointerdown', (e) => {
-    flight = null
+    flight = null; camera.touched = true
     try { canvas.setPointerCapture(e.pointerId) } catch { } // not every pointer can be captured
     const p = local(e)
     down.set(e.pointerId, p)
@@ -233,8 +228,8 @@ export function makeCamera(scene, canvas, t, onTap) {
       }, LONG_PRESS)
     }
     else if (gesture) gesture.multi = true
-    if (down.size === 2) pinch = { ...twoFinger(), mode: null, start: twoFinger(), twist: 0, turning: false }
-    if (down.size === 1) reading = null
+    if (down.size === 2) pinch = { ...twoFinger(), mode: null, from: [...down.values()], twist: 0, turning: false }
+    if (down.size === 1) { reading = null; held = false }
     report(down.size === 1 ? (e.button === 2 ? 'look' : null) : 'reading')
   })
 
@@ -250,15 +245,16 @@ export function makeCamera(scene, canvas, t, onTap) {
         turn((p.x - last.x) * TURN_SPEED)
         report('look')
       }
-      else {
+      else if (!held) {
         pan(p.x - last.x, p.y - last.y)
         report(gesture && gesture.moved >= TAP_MOVE && !gesture.multi ? 'pan' : null)
       }
     }
     else if (down.size === 2 && pinch) {
       const now = twoFinger()
-      if (!pinch.mode) pinch.mode = readGesture(pinch.start, now)
-      if (pinch.mode === 'tilt') tilt(now.mid.y - pinch.mid.y)
+      if (!pinch.mode) pinch.mode = readTwo(...pinch.from, ...down.values(), pinch.last === e.pointerId)
+      pinch.last = e.pointerId
+      if (pinch.mode === 'tilt') { held = true; tilt(now.mid.y - pinch.mid.y, TILT_TOUCH) }
       else if (pinch.mode === 'pinch') {
         pan(now.mid.x - pinch.mid.x, now.mid.y - pinch.mid.y)
         if (now.dist > 0) zoomAt(pinch.dist / now.dist, now.mid.x, now.mid.y)
@@ -267,7 +263,7 @@ export function makeCamera(scene, canvas, t, onTap) {
         if (pinch.turning) turn(d, now.mid.x, now.mid.y)
         else if (Math.abs(pinch.twist += d) > TWIST) { pinch.turning = true; turn(pinch.twist, now.mid.x, now.mid.y) }
       }
-      Object.assign(pinch, { dist: now.dist, mid: now.mid, ys: now.ys, angle: now.angle })
+      Object.assign(pinch, { dist: now.dist, mid: now.mid, angle: now.angle })
       report(pinch.mode === 'tilt' ? 'tilt' : pinch.mode === 'pinch' ? (pinch.turning ? 'turn' : 'zoom') : 'reading')
     }
   })
@@ -294,7 +290,7 @@ export function makeCamera(scene, canvas, t, onTap) {
   canvas.addEventListener('contextmenu', e => e.preventDefault())
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault()
-    flight = null
+    flight = null; camera.touched = true
     const p = local(e)
     zoomAt(Math.exp(e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0015)), p.x, p.y)
     camera.onGesture?.({ fingers: [], label: 'zoom' })
