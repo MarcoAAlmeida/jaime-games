@@ -3,7 +3,7 @@
 Turn-based artillery on a desert front, a miniature on a table. The concept and the
 plan are in [concepts/attrition/README.md](../../concepts/attrition/README.md).
 
-## Now: slice 6, the look (on slices 2 to 5: the battery, playable, voices and smoke, the front, sound, advisors, two players, drones and real ranges)
+## Now: slice 7, following the battle (on slice 6, the look, and slices 2 to 5: the battery, playable, voices and smoke, the front, sound, advisors, two players, drones and real ranges)
 
 A seeded desert seen from above, full screen, with slice 0's gestures (pan,
 pinch, twist to turn, two-finger tilt, the compass, and a button beside it
@@ -21,6 +21,36 @@ that centres the map) and the tactical screen over it.
   passes every 20 rounds from the morning; at night it is tinted, never
   dark, and burning depots light the ground around them. The time is only
   looks: the rules never see it.
+- **Following the battle (slice 7).** No rule changed.
+  - *Starting view.* Setup and match open behind your own sector, looking
+    across the front with the whole board in frame, mirrored for the east
+    seat (`START` in `src/view.js`). The centre button shows the whole map
+    from above.
+  - *Camera readout.* One line under the buttons, always on: `AZ 90° · TILT
+    50° · R 9.0 KM · ⌖ −1.92, 0.00` (heading, degrees from straight down,
+    distance, the point looked at in km from the map's middle, east and
+    north). `?view=90,50,9.0,-1.92,0.00` opens on that view, so a screenshot
+    is enough to get its view back.
+  - *Drones.* A disc in the side's colour with an arrow for its heading, the
+    1.2 km sensor circle moving with it, and its loop, faint, and bright
+    700 m each way of where it is. The enemy's the same, only while your view
+    has it.
+  - *Two cameras* in the bottom right corner while the round plays
+    (`src/pip.js`). The drone's looks down and ahead of your drone; its ✕
+    switches it off, CAM in SUPPLY's drone row brings it back. The shell's is
+    small; a tap makes it big, another small; Help has BIG, SMALL and OFF.
+    INCOMING is its corner only when big. All remembered.
+  - *What a camera may see.* An enemy piece has a model only once your view
+    holds it (`src/sight.js`), so neither camera, nor the map, can show one
+    you haven't found.
+  - *SUPPLY's assets.* Every piece with its state, segment, distance to the
+    front, rounds since it was hit and SHOW ON MAP, which flies there, marks
+    it and shows its reach for 6 s. Intelligence's targets have it too.
+    DISMISS only closes the dossier.
+  - *Reaches* (`src/reaches.js`), a dashed edge over a faint fill: always the
+    gun's and the drone's sensor; a depot's 3 km, a barracks' 1 km (certain
+    within 100 m) and an emplacement's 3.5 km while in focus; REACHES ALL in
+    SUPPLY shows all of yours and the known enemy's.
 - **The front.** Each side's trench line, square-wave fire bays with a dark
   cut and sandbag parapets, communication trenches back to dugouts, wire in
   front, shell holes in no man's land and the ground drained to browns and
@@ -42,7 +72,7 @@ that centres the map) and the tactical screen over it.
   The ground never changes.
 - **Fog.** Enemy ground no drone has covered is darker and tinted toward the
   enemy's colour on the tiles themselves; Help switches between three looks
-  (tint, half dark, both).
+  (tint, half dark, both; both unless you pick).
 - **Quality.** Low, medium or high (shadow size, ambient occlusion,
   tilt-shift, glow, antialiasing, night lights, decoration density), chosen
   by measuring the first seconds, or set in Help.
@@ -53,7 +83,7 @@ that centres the map) and the tactical screen over it.
 - **Tutorial: the map and your staff.** Eight steps, each waiting until you
   have done it: drag, pinch (or the wheel), twist (or right-drag sideways),
   two-finger tilt (or right-drag up and down), the compass, the centre button,
-  an advisor's chip (opens their dossier), MAP (closes it). SKIP or the last
+  an advisor's chip (opens their dossier), DISMISS (closes it). SKIP or the last
   step's SANDBOX goes on to the game; Help's REPLAY THE TUTORIAL runs it again
   mid-match, paused, and comes back. The full tutorial waits until the round
   settles.
@@ -73,8 +103,7 @@ that centres the map) and the tactical screen over it.
   count of the events routed to them since you last looked (one table,
   `ROUTE` in `src/advisors.js`: red for bad news, orange otherwise). A chip
   opens its dossier over the map, right of the chips and under the band,
-  never scrolling on a phone held sideways; the same chip again, or MAP,
-  closes it, and SHOW ON MAP flies the camera to its subject. The clock keeps
+  never scrolling on a phone held sideways; the same chip again, or DISMISS, closes it. The clock keeps
   running while you read. Their remarks queue beside the chips and go by
   themselves; none blocks the game.
 - **Orders** stand until you change them, round after round. Fire control's
@@ -99,9 +128,8 @@ that centres the map) and the tactical screen over it.
   a target out of its reach (only a full override, all three values, fires
   anyway): on the primary it takes the next target in reach on the list,
   and with none, or a manual spot too far, the round's report says "No
-  shot: out of range"; out of supply, "no fuel depot in reach". While you give your order the map shows the gun's reach (an
-  orange ring) and, when you are moving or out of supply, each standing
-  depot's 3 km (mint rings). A shell hits whatever stands under it when it
+  shot: out of range"; out of supply, "no fuel depot in reach". The map always shows the gun's reach and, when you are moving or out of supply, each standing
+  depot's 3 km. A shell hits whatever stands under it when it
   lands, so a battery that drives off in time gets away.
 - **The crew** works out elevation and charge and walks its shells in, long
   and short in turn. Its XP (from shots and hits) reads the wind more often
@@ -128,11 +156,9 @@ that centres the map) and the tactical screen over it.
   same segment. Shells destroy the drone base, and its drone with it; it comes
   back in another of your segments 1, 2, 3… rounds later each time. The
   enemy's drone shows when it is over your ground. The front is always in
-  plain view, and your own things always known. The shell camera still sees
-  the enemy's layout it flies over, as before.
-- **The round** resolves every shell in one simulation, with a large shell
-  camera while yours flies and a smaller INCOMING one in its corner on the
-  enemy's (or the large one, if you held fire). No confirmations: the order
+  plain view, and your own things always known. The cameras see no more than that.
+- **The round** resolves every shell in one simulation, with the shell camera on
+  yours (on the enemy's, INCOMING, if you held fire) and the drone camera. No confirmations: the order
   goes in when the 30 s run out, or on NEXT PHASE (the red ▸▸| beside PAUSE),
   which skips any wait; the report phase counts 5 s and goes on by itself.
   The round's report is in Intelligence's dossier, a tab per round (OUR SHOT,
@@ -290,6 +316,28 @@ loses about 2 drones a match against hard play, one every 26 rounds aloft:
 the loop keeps 680 m in from the edges, and a single pass only kills
 overhead (3 hits, one roll a round).
 
+**The two-finger tilt** (`TWO` in `src/view.js`). Nothing is decided until a
+finger has moved 6 px. It is a tilt when both move the same way, each more up
+or down than sideways (45°), the slower at least 0.35 of the faster; a finger
+still alone after 26 px makes it a pinch. Then it is locked until a finger
+lifts: a tilt never pans or zooms. 100 px of drag tilt 54°. Tested with touch
+emulation in Chromium, not yet on a phone.
+
+**The drone camera's cost** (2026-12-25, 844×390 at 2x, seed solo6, headless
+Chromium on a laptop's Intel Iris Xe, 60 Hz, median ms a frame, off → on;
+about 260×146 pixels, every other frame, no post effects). Not a phone.
+
+| Level | Whole board | One sector |
+| --- | --- | --- |
+| low | 16.5 → 16.6 | 16.6 → 16.6 |
+| medium | 16.7 → 17.5 | 16.4 → 16.6 |
+| high | p95 18.6 → 34 | 19.2 → 21.3–23.2 |
+
+Low and medium hold 60 fps with it on. On high the whole board drops frames
+with it. High also stalls for about half a second now and then with the
+camera off; slice 6 does the same on the same laptop (one 480 ms gap in 7 s,
+against 450 now), and the time isn't spent in the page's code.
+
 **Slice 6's numbers** (2026-12-25, 844×390, seed solo6, headless Chromium on
 a laptop's Intel Iris Xe with the frame cap off: not a phone, so read them as
 relative). Whole board in view / one sector / trenches close:
@@ -315,7 +363,8 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 - `?cell=` metres between samples of the field the terraces come from (default 8).
 - `?quality=low|medium|high` the picture's level this once, past the automatic choice (Help keeps a setting).
 - `?hour=` the time of day, held there whatever the round (dusk 18, night 22), to look at it.
-- `?reveal` shows the enemy's layout on the map (grey tags with a ?), to try things out without the hunt.
+- `?view=az,tilt,km,x,z` opens on a view, in the camera readout's numbers.
+- `?reveal` shows the enemy's layout on the map, never in the cameras (grey tags with a ?), to try things out without the hunt.
 - `?xp=` your crew's starting experience (0 green, 6 trained, 15 seasoned, 28 veteran, 45 elite), to try the levels.
 - `?play=sandbox` or `?play=match` straight into the game, past the splash, this once (the address then drops it); `?ai=easy|normal|hard` the AI in a match. What you pick on the splash is kept for the tab, not in the address: a reload shows the splash again, SAME MAP and NEW MAP play the same way past it. The top band says which you're in (QASR · SANDBOX, or QASR v AI · NORMAL).
 - `?debug` the readout (seed, frame rate, quality level, tiles, props, pieces, draw calls, frame time, timings), and a tap drops a crater.
@@ -334,7 +383,11 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 | `src/trenches.js` | the front on screen: the trench lines leaning with the front, wire, no man's land, the forts, each segment's balance, tracers |
 | `src/fog.js` | covered enemy ground on the tiles: the three looks (`FOG`) and the setting |
 | `src/camera.js` | the camera from above, tilt following zoom within limits; pan, pinch, twist to turn, two-finger or right-drag tilt and turn, wheel, tap, long press; `flyTo` |
-| `src/overlay.js` | on top of the map: a compass that turns with it (tap: north up), a ring under each finger, a label naming the gesture |
+| `src/view.js` | the camera's arithmetic: the starting view (`START`), the readout and back, what two fingers mean (`TWO`). No Babylon, no DOM |
+| `src/sight.js` | the one list of what the map and the cameras may draw from a side's view, and the drones' loops. No Babylon, no DOM |
+| `src/pip.js` | the drone and shell cameras as pictures-in-pictures, and their settings |
+| `src/reaches.js`, `src/drape.js` | which reaches show, from the cards and the view (no Babylon); circles and lines laid over the ground |
+| `src/overlay.js` | on top of the map: the camera readout, a compass that turns with it (tap: north up), a ring under each finger, a label naming the gesture |
 | `src/cards.js` | the unit cards: every number of the rules in real units (battery, drone, drone base, barracks, fuel depot, emplacement, shell, the round's 3 minutes, the board's tile); everything else reads them. No Babylon, no DOM |
 | `src/hex.js` | the board: pointy-top hexes 256 m across over the map (40 across 10 km), point ↔ hex, neighbours, distance, the hexes within a radius, sand and rock from the terrain. No Babylon, no DOM |
 | `src/sim.js` | the simulation: shells with flight models and movers (drones along a route, vehicles at the speed of the ground under them), one fixed-step integrator (1/50 s) over the heightmap for a round's 3 minutes, events (impact, lost, arrived). No Babylon, no DOM |
@@ -363,7 +416,9 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 | `src/fullscreen.js` | full screen with no button |
 | `src/main.js` | the page: engine, the splash, the debug readout, the URL parameters |
 | `public/manifest.webmanifest` | installed to the home screen: full screen, landscape |
-| `scripts/check.mjs` | runs with `npm run check`: same seed, same map and terraces; the rules' height is the drawn terrace at hex centres and edges, the front's band is flat; craters leave the heights alone; the same seed gives the same decoration, none in the front band and none on a footprint; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; bodies fly the same together or alone; a headless match ends the same from the same seed and orders, and a view holds nothing hidden; the gun reaches about 6 km; point ↔ hex both ways, neighbours and distance, sand and rock; a drone's lap is 4 to 5 rounds and its sensor reaches every corner of the segment, it flies its card's speed, uncovered ground never comes back, recall lands it, a barracks kills one overhead and its chance falls with distance, a new one a round later; the enemy battery seen, then a ghost; found buildings stay known; per-seat views and playbacks leak nothing, every round of an AI match; a battery drives 750 m on sand and 250 on rock, no shot that round, only inside its sector, no shot out of range or supply, the primary skipping to the next target in reach, barracks within 2.4 km of the front and in the enemy gun's reach, a stalemate after the round cap, and gets away from a shell by driving; the drone base comes back after 1, 2, 3 rounds in another segment; the front holds with equal barracks and is overwhelmed with fewer, and losing it all loses; both nations' scripts have every event, a name for every role, and only the values each event gives; an AI-against-AI match ends, the same way from the same seed; a stationary crew hits within N at every level; win, lose, draw, surrender; every event kind has a route, every dossier renders every round of an AI match and opening them leaves nothing unread |
+| `scripts/checks.mjs` | `npm run check`: `check.mjs` (the rules) and `check-screen.mjs` at the same time |
+| `scripts/check-screen.mjs` | the starting view frames the board and mirrors, a readout gives its view back, two-finger gestures, the reaches' radii are the unit cards', and over a whole match neither seat's cameras may draw an enemy piece its view doesn't hold |
+| `scripts/check.mjs` | the rules: same seed, same map and terraces; the rules' height is the drawn terrace at hex centres and edges, the front's band is flat; craters leave the heights alone; the same seed gives the same decoration, none in the front band and none on a footprint; a shell lands where the textbook says, stops at a ridge, drifts with the wind, plays back within 6 s; bodies fly the same together or alone; a headless match ends the same from the same seed and orders, and a view holds nothing hidden; the gun reaches about 6 km; point ↔ hex both ways, neighbours and distance, sand and rock; a drone's lap is 4 to 5 rounds and its sensor reaches every corner of the segment, it flies its card's speed, uncovered ground never comes back, recall lands it, a barracks kills one overhead and its chance falls with distance, a new one a round later; the enemy battery seen, then a ghost; found buildings stay known; per-seat views and playbacks leak nothing, every round of an AI match; a battery drives 750 m on sand and 250 on rock, no shot that round, only inside its sector, no shot out of range or supply, the primary skipping to the next target in reach, barracks within 2.4 km of the front and in the enemy gun's reach, a stalemate after the round cap, and gets away from a shell by driving; the drone base comes back after 1, 2, 3 rounds in another segment; the front holds with equal barracks and is overwhelmed with fewer, and losing it all loses; both nations' scripts have every event, a name for every role, and only the values each event gives; an AI-against-AI match ends, the same way from the same seed; a stationary crew hits within N at every level; win, lose, draw, surrender; every event kind has a route, every dossier renders every round of an AI match and opening them leaves nothing unread |
 | `scripts/tune.mjs` | `npm run tune -w games/attrition [-- trials seed matches]`: many crews walk shells in at each XP level, stationary and moving, out to the gun's reach; then the rules' numbers from the cards: a drone's lap, a battery's drive a round on sand and rock, matches between AIs (rounds, how they end, drone losses), and how often a drone dies passing a barracks by distance |
 
 `npm run dev -w games/attrition` serves it on port 5176, also to phones on
