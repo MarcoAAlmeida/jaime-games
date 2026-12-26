@@ -19,20 +19,29 @@ import { Viewport } from '@babylonjs/core/Maths/math.viewport.js'
 // the trenches are most of the world's triangles, in one band down the middle: a small picture leaves them out
 // when the band is out of its view, or so far off that a sandbag is less than a pixel
 const TRENCHES = { half: 1100, far: 2600 } // m: the band's half width; how near a small camera must be to it
+const CALM = matchMedia('(prefers-reduced-motion: reduce)') // the noise barely moves for who asked for less motion
 const HALF = 2, BYTE = 0 // Babylon's texture types
-const SHOW = `precision highp float; varying vec2 vUV; uniform sampler2D picture; uniform float exposure; uniform float contrast;
+const SHOW = `precision highp float; varying vec2 vUV; uniform sampler2D picture; uniform float exposure; uniform float contrast; uniform float snow; uniform float beat;
+  float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   void main() {
     vec3 c = clamp(pow(max(texture2D(picture, vUV).rgb * exposure, 0.), vec3(1. / 2.2)), 0., 1.);
-    gl_FragColor = vec4(mix(c, c * c * (3. - 2. * c), contrast - 1.), 1.); }`
+    c = mix(c, c * c * (3. - 2. * c), contrast - 1.);
+    if (snow > 0.) { // no signal: white noise, in lines, with a brighter band rolling down
+      vec2 g = floor(gl_FragCoord.xy / vec2(3., 2.));
+      float n = hash(g + beat * 17.), band = smoothstep(.16, 0., abs(fract(vUV.y + beat * .013) - .5));
+      c = mix(c, vec3(n * (.62 + .3 * band) * (.85 + .15 * hash(vec2(g.y, beat)))), snow);
+    }
+    gl_FragColor = vec4(c, 1.); }`
 
 export function makePips({ scene, canvas, look, models, size, onLayout }) {
   const engine = scene.getEngine(), copy = new EffectRenderer(engine), live = new Set()
-  const pass = new EffectWrapper({ engine, name: 'pip', fragmentShader: SHOW, uniformNames: ['exposure', 'contrast'], samplerNames: ['picture'] })
+  const pass = new EffectWrapper({ engine, name: 'pip', fragmentShader: SHOW, uniformNames: ['exposure', 'contrast', 'snow', 'beat'], samplerNames: ['picture'] })
   let drawing = null
   pass.onApplyObservable.add(() => {
     const ip = look.pipeline.imageProcessing
     pass.effect.setTexture('picture', drawing.target)
     pass.effect.setFloat('exposure', ip.exposure); pass.effect.setFloat('contrast', ip.contrast)
+    pass.effect.setFloat('snow', drawing.snow); pass.effect.setFloat('beat', Math.floor(performance.now() / (CALM.matches ? 500 : 50)) % 1000)
   })
   const boxOf = el => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height } }
 
@@ -82,6 +91,7 @@ export function makePips({ scene, canvas, look, models, size, onLayout }) {
     }
     const p = {
       camera, el, density, z, target: null, box: null,
+      snow: 0, // 1: white noise instead of its picture
       make(w, h) {
         p.drop()
         const t = p.target = new RenderTargetTexture(name, { width: w, height: h }, scene, { generateMipMaps: false, samplingMode: Texture.BILINEAR_SAMPLINGMODE, type: engine.getCaps().textureHalfFloatRender ? HALF : BYTE })

@@ -47,7 +47,8 @@ that centres the map) and the tactical screen over it.
     drone row brings it back.
   - *REPEAT* (on unless you switch it off): between playbacks the drone's last
     flight plays over and over, 10 s long, tagged REPLAY and its round; LIVE
-    while it flies, LOST when it was shot down. Off, the camera hangs where
+    while it flies, LOST, in white noise, from
+    where it was shot down (each repeat of that flight ends in it too). Off, the camera hangs where
     the drone is.
   - *The shell camera* shows beside it while shells fly, small; a tap makes it
     big, another small; Help has BIG, SMALL and OFF. INCOMING is its corner

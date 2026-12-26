@@ -640,13 +640,14 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
   }
   // during the playback: the battery drives and the drones fly along their tracks, in step with the shells
   let movers = []
-  let clip = null // your drone's last flight, to repeat: { pts (world), round, t }
+  let clip = null // your drone's last flight, to repeat: { pts (world), round, t, lost }
+  let fallen = false // shot down in this playback: its camera has no signal from there
   function startMovers(dur) {
-    movers = []
+    movers = []; fallen = false
     const share = track => Math.min(1, (track.length - 1) * 5 / Math.max(1, result.seconds)) // tracks keep a point every 5 s
     const each = [[result.moved?.track, (x, z) => { place(gun, x, z); moveReach(`${me}:battery`, x, z) }], [result.drone?.track, (x, z) => { myDrone.show(x, z); moveReach(`${me}:drone`, x, z) }], [result.enemyDrone?.track, (x, z) => { enemyDrone.setLoop(enemyLoop(myView, toMap({ x, z }))); enemyDrone.show(x, z); moveReach(`${them}:drone`, x, z) }]]
     for (const [track, put] of each) if (track?.length > 1) movers.push({ put, pts: track.map(p => fromMap({ x: p[0], z: p[2] })), t: 0, dur: Math.max(0.5, dur * share(track)), lost: track === result.drone?.track && !!result.drone.lost })
-    if (result.drone?.track.length > 1) clip = { pts: result.drone.track.map(p => fromMap({ x: p[0], z: p[2] })), round: result.round, t: 0 }
+    if (result.drone?.track.length > 1) clip = { lost: !!result.drone.lost, pts: result.drone.track.map(p => fromMap({ x: p[0], z: p[2] })), round: result.round, t: 0 }
     drawReaches()
   }
   function stepMovers(dt) {
@@ -654,6 +655,7 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
       m.t = Math.min(1, m.t + dt / m.dur)
       const n = m.pts.length - 1, i = m.t * n, k = Math.min(n - 1, Math.floor(i)), u = i - k, a = m.pts[k], b = m.pts[k + 1]
       m.put(a.x + (b.x - a.x) * u, a.z + (b.z - a.z) * u)
+      if (m.lost && m.t >= 1) fallen = true
     }
   }
   function stopMovers() { stepMovers(1e9); movers = [] }
@@ -686,12 +688,12 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
   $('#shell').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') $('#shell').click() }
   // your drone's camera flies where the drone does, looking down and ahead; it turns a corner over a moment.
   // Between playbacks it flies the last flight over and over (REPEAT), or hangs where the drone is
-  const CLIP = { seconds: 10, hold: 0.8 }
+  const CLIP = { seconds: 10, hold: 0.8, snow: 2.5 } // s: hold, after its end; snow, instead, when it was shot down there
   const droneAt = { y: 0, yaw: 0, to: null, live: true }
   const repeating = () => !!clip && repeatSetting() && !movers.length && phase !== 'resolve'
   function clipPose(dt) {
     clip.t += dt
-    if (clip.t > CLIP.seconds + CLIP.hold) { clip.t = 0; droneAt.to = null } // a cut, back to its start
+    if (clip.t > CLIP.seconds + (clip.lost ? CLIP.snow : CLIP.hold)) { clip.t = 0; droneAt.to = null } // a cut, back to its start
     const n = clip.pts.length - 1, i = Math.min(1, clip.t / CLIP.seconds) * n, k = Math.min(n - 1, Math.floor(i)), a = clip.pts[k], b = clip.pts[k + 1]
     return { x: a.x + (b.x - a.x) * (i - k), z: a.z + (b.z - a.z) * (i - k), yaw: a.x === b.x && a.z === b.z ? droneAt.yaw : Math.atan2(b.x - a.x, b.z - a.z) }
   }
@@ -699,7 +701,10 @@ export function makeScreen({ scene, canvas, camera, terrain, world, seed, side =
     if (!unitPip.on) return
     const mine = shown() === `${me}:drone`, again = mine && repeating(), d = again ? clipPose(dt) : mine ? myDrone.at : null
     followUnit(!!d || (mine && droneLost))
-    const tag = !mine ? '' : again ? `REPLAY R${clip.round}` : droneLost && !d ? 'LOST' : d ? 'LIVE' : ''
+    // no signal: shot down in the playback, at the end of that flight's repeat, or no drone up until the next is ready
+    const snow = mine && (again ? clip.lost && clip.t > CLIP.seconds : (fallen && phase === 'resolve') || (!d && (droneLost || myView.me.drone.state === 'down')))
+    unitPip.snow = snow ? 1 : 0
+    const tag = !mine ? '' : snow ? 'LOST' : again ? `REPLAY R${clip.round}` : d ? 'LIVE' : ''
     if ($('#unitTag').textContent !== tag) { $('#unitTag').textContent = tag; $('#unitTag').classList.toggle('lost', tag === 'LOST') }
     unitPip.every(movers.length || again ? 2 : 4)
     if (!d) return
