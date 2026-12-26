@@ -1,10 +1,10 @@
 {
-  "version": "6",
+  "version": "7",
   "files": [
     {
       "path": "content.zip",
-      "bytes": 51734621,
-      "sha256": "4af7702d8e478ed4c696808bcdcccd4a2a3a0595b79e0e538534cb1e7084e043",
+      "bytes": 51734640,
+      "sha256": "ec5735ca2c383730b90c3beacd51856e5df2a76458dd483291bfbb1fbe7f18c2",
       "type": "application/octet-stream"
     },
     {

@@ -81,7 +81,22 @@ async function engine(go, onBytes) {
   return instance;
 }
 
+/** Saved settings win over the game's own: forget them once when a new default must reach everyone. */
+const SETTINGS = "2"; // 2: music off
+function newDefaults() {
+  try {
+    if (localStorage.getItem("pulp-fight settings") === SETTINGS) return;
+    for (const k of Object.keys(localStorage)) if (k.endsWith("/ikemen/save/config.ini")) localStorage.removeItem(k);
+    localStorage.setItem("pulp-fight settings", SETTINGS);
+  } catch { /* no storage: nothing was saved */ }
+}
+
 async function load() {
+  newDefaults();
+  if (!await globalThis.caches?.has(CACHE).catch(() => false)) {
+    $("wait").textContent = `First visit: this takes about ${isTouch ? "30" : "15"} seconds. Next time is quicker.`;
+    $("wait").hidden = false;
+  }
   // earlier versions of the game are no use any more
   globalThis.caches?.keys().then((keys) => keys.filter((k) => k.startsWith("pulp-fight ") && k !== CACHE).forEach((k) => caches.delete(k))).catch(() => {});
   globalThis.__fsCacheName = CACHE;
@@ -110,6 +125,7 @@ async function load() {
 function startButton() {
   $("track").hidden = true;
   $("status").hidden = true;
+  $("wait").hidden = true;
   $("start").hidden = false;
   $("start").focus();
   // The engine listens for keys on the page: the press that starts the game must not reach it.
@@ -157,7 +173,7 @@ function countFrames() {
 
 async function main() {
   const { go, instance } = await load();
-  $("status").textContent = "Starting the engine…";
+  $("status").textContent = "Almost there: starting the engine. The page may seem stuck for a few seconds.";
   $("track").classList.add("busy");
   await new Promise((ok) => setTimeout(ok, 60)); // show that before the page freezes
   globalThis.process.chdir("/ikemen");
