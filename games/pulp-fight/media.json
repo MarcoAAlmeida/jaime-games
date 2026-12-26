@@ -1,0 +1,17 @@
+{
+  "version": "6",
+  "files": [
+    {
+      "path": "content.zip",
+      "bytes": 51734621,
+      "sha256": "4af7702d8e478ed4c696808bcdcccd4a2a3a0595b79e0e538534cb1e7084e043",
+      "type": "application/octet-stream"
+    },
+    {
+      "path": "ikemen.wasm.gz",
+      "bytes": 5859746,
+      "sha256": "ec0abcb13231c3540af071c4d3fc031a3333a205c0910938c926b17562c17905",
+      "type": "application/octet-stream"
+    }
+  ]
+}

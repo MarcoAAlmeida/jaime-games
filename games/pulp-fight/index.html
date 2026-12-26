@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>Pulp Fight</title>
+    <!-- From the home screen it opens without browser bars, in landscape: the only way to get
+         fullscreen on an iPhone. Android also gets it from the start button. -->
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="theme-color" content="#120e14" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="stage"><canvas id="ikemen-canvas" width="1280" height="720"></canvas></div>
+    <div id="loading">
+      <div id="track" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><div id="bar"></div></div>
+      <div id="status" role="status">Loading…</div>
+      <button id="start" hidden>START</button>
+      <p id="moves"></p>
+      <pre id="error" hidden></pre>
+      <p id="credit"><a href="https://github.com/ikemen-engine/Ikemen-GO">Ikemen GO</a> engine · <a href="https://github.com/mathmati/fiiight">fiiight</a> browser port</p>
+    </div>
+    <div id="background" hidden><div></div></div>
+    <div id="rotate"><div class="phone"></div><div>Turn your phone sideways</div></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
