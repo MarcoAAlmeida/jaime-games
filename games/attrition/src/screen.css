@@ -48,25 +48,28 @@ button:disabled { opacity: .4; cursor: default; }
 #startBtn { grid-column: 2; grid-row: 2 / span 2; height: 100%; min-height: 64px; background: var(--orange); color: #1d1410; font: 700 16px var(--hud); letter-spacing: .12em; --aug-tl: 14px; --aug-br: 14px; }
 .tag.b.sel { background: var(--mine-light); color: var(--mine-ink); }
 
-/* the cameras: see-through holes, drawn on the canvas below (src/pip.js). The drone's while it is in the air, the shell's while shells fly. Side by side in the bottom right corner, the shell's in it;
+/* the cameras: see-through holes, drawn on the canvas below (src/pip.js). The unit panel in the bottom right corner, the shell's beside it while shells fly;
    a tap makes the shell's big, over the map */
 body { --uw: 380px; } .pip { --w: 300px; right: var(--r); bottom: var(--b); width: var(--w); z-index: 3; box-shadow: 0 0 0 1px var(--edge, #feb168cc), 0 0 0 3px #16110fb0; }
-#shellView, #droneView, #unitView { aspect-ratio: 16 / 9; }
+#shellView, #unitView { aspect-ratio: 16 / 9; }
 #shell { cursor: pointer; }
-#dronePip { --edge: var(--mine-light); }
-#dronePip.beside { right: calc(var(--r) + var(--w) + 10px); } #shell.beside { right: calc(var(--r) + var(--uw) + 10px); }
+#shell.beside { right: calc(var(--r) + var(--uw) + 10px); }
 .camtag { position: absolute; left: 0; top: 0; padding: 1px 6px; font: 700 10.5px/1.5 var(--mono); letter-spacing: .08em; color: var(--orange); background: #16110fd8; }
-#dronePip .camtag { color: var(--danger); } #shell.enemy { --edge: var(--theirs-light); } #shell.enemy > .camtag { color: var(--theirs-light); }
-/* a unit picked: its camera is a hole like the others, the rest a panel under it */
+#shell.enemy { --edge: var(--theirs-light); } #shell.enemy > .camtag { color: var(--theirs-light); }
+/* the unit panel: a bar, its camera (a hole like the others), and the details under it */
 #unit { --edge: var(--mine-light); width: var(--uw); } #unit.theirs { --edge: var(--theirs-light); }
-#unitName { color: var(--edge); text-transform: uppercase; }
+#unit .bar { display: flex; align-items: center; height: 28px; padding-left: 9px; background: #16110fec; }
+#unitName { flex: 1; min-width: 0; font: 700 12px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--edge); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#unit .bar button { width: 32px; height: 28px; display: grid; place-items: center; font: 700 12px var(--mono); color: var(--ink); } #unit .bar button[hidden] { display: none; }
+#unitLoop { opacity: .45; } #unitLoop[aria-pressed=true] { opacity: 1; color: var(--orange) !important; }
+#unitView { position: relative; } #unitTag:empty { display: none; } #unitTag.lost { color: var(--danger); }
+#unit.fold #unitBody { display: none; }
 #unitBody { padding: 7px 9px 9px; background: #16110fec; }
 #unitBody .facts { display: grid; gap: 2px; font-size: 12.5px; } #unitBody .facts div { display: grid; grid-template-columns: 82px 1fr; } #unitBody .facts b { font-weight: 600; }
 #unitBody .m { color: var(--mine-light); } #unitBody .o { color: var(--orange); } #unitBody .d { color: var(--danger); }
 #unitBody .row { display: flex; gap: 5px; margin-top: 7px; }
 #unitBody button { flex: 1 1 auto; padding: 7px 3px; border: 1px solid var(--line); font: 700 10.5px var(--mono); letter-spacing: .03em; color: var(--ink); white-space: nowrap; }
 #unitBody button[aria-pressed=true] { background: var(--orange); border-color: var(--orange); color: #1d1410; }
-#unitClose, #droneOff { position: absolute; right: 0; top: 0; width: 32px; height: 30px; font: 700 12px var(--mono); color: var(--ink); text-shadow: 0 0 3px #000, 0 0 3px #000; }
 #shell.big { left: 50%; right: auto; bottom: auto; top: calc(var(--t) + 58px); translate: -50% 0; width: min(78vw, 980px); z-index: 5; }
 #shell.big #shellView { aspect-ratio: auto; height: min(calc(100vh - var(--t) - var(--b) - 90px), 580px); }
 
@@ -105,6 +108,7 @@ body { --uw: 380px; } .pip { --w: 300px; right: var(--r); bottom: var(--b); widt
 .dronemark .craft { fill: none; stroke: #fff; stroke-width: 1.7; stroke-linecap: round; }
 .dronemark b { position: absolute; left: 100%; top: 50%; translate: 0 -50%; padding: 0 4px; font: 700 10px/1.5 var(--mono); color: var(--ink); background: #16110fd8; } .dronemark b:empty { display: none; }
 .dronemark.mine { --c: var(--mine); } .dronemark.theirs { --c: var(--theirs); }
+.hitmark em b { color: var(--mute); } .hitmark.hit em b { color: var(--danger); }
 .hitmark { transform: translate(-50%, -50%); }
 .hitmark span { display: grid; place-items: center; width: 22px; height: 22px; rotate: 45deg; background: var(--orange); border: 2px solid #000; }
 .hitmark span i { rotate: -45deg; font: 700 11px var(--mono); font-style: normal; color: #1d1410; }
@@ -133,6 +137,7 @@ body { --uw: 380px; } .pip { --w: 300px; right: var(--r); bottom: var(--b); widt
   #setupNote { font-size: 11px; }
   #pieces button { font-size: 10.5px; padding: 4px 5px; }
   body { --uw: 208px; } .pip { --w: 208px; }
+  #unit .bar { height: 24px; padding-left: 6px; } #unit .bar button { width: 27px; height: 24px; } #unitName { font-size: 10.5px; letter-spacing: .03em; }
   #unitBody { padding: 4px 6px 6px; } #unitBody .facts { font-size: 11px; gap: 0; } #unitBody .facts div { grid-template-columns: 62px 1fr; } #unitBody button { font-size: 9px; letter-spacing: 0; padding: 7px 1px; } #unitBody .row { gap: 3px; margin-top: 4px; }
   #shell.big { top: calc(var(--t) + 58px); width: min(86vw, 760px); }
   #shell.big #shellView { height: calc(100vh - var(--t) - var(--b) - 60px); }

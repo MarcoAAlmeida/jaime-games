@@ -10,10 +10,15 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera.js'
 import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture.js'
 import { Texture } from '@babylonjs/core/Materials/Textures/texture.js'
 import { EffectRenderer, EffectWrapper } from '@babylonjs/core/Materials/effectRenderer.js'
+import { BoundingBox } from '@babylonjs/core/Culling/boundingBox.js'
 import { Color4 } from '@babylonjs/core/Maths/math.color.js'
+import { Frustum } from '@babylonjs/core/Maths/math.frustum.js'
 import { Matrix, Vector3 } from '@babylonjs/core/Maths/math.vector.js'
 import { Viewport } from '@babylonjs/core/Maths/math.viewport.js'
 
+// the trenches are most of the world's triangles, in one band down the middle: a small picture leaves them out
+// when the band is out of its view, or so far off that a sandbag is less than a pixel
+const TRENCHES = { half: 1100, far: 2600 } // m: the band's half width; how near a small camera must be to it
 const HALF = 2, BYTE = 0 // Babylon's texture types
 const SHOW = `precision highp float; varying vec2 vUV; uniform sampler2D picture; uniform float exposure; uniform float contrast;
   void main() {
@@ -37,6 +42,7 @@ export function makePips({ scene, canvas, look, models, size, onLayout }) {
     if (!live.size && !holes) return
     for (const p of live) {
       p.box = boxOf(p.el)
+      p.aim()
       const k = p.density(), w = Math.max(16, Math.round(p.box.w * k)), h = Math.max(16, Math.round(p.box.h * k))
       if (p.target?.getSize().width !== w || p.target.getSize().height !== h) p.make(w, h)
       const c = scene.clearColor
@@ -64,9 +70,16 @@ export function makePips({ scene, canvas, look, models, size, onLayout }) {
    * one frame in this many; `density()`: its pixels per CSS pixel; `z`: over
    * those with less. show(on) starts and stops it: off, it costs nothing.
    */
-  function pip({ name, el, layer, every = 1, density = () => 1, fov = 0.9, samples = 1, z = 0 }) {
+  function pip({ name, el, layer, every = 1, density = () => 1, fov = 0.9, samples = 1, z = 0, small = false }) {
     const camera = new FreeCamera(name, new Vector3(0, 400, 0), scene)
     camera.minZ = 2; camera.maxZ = size * 4; camera.fov = fov; camera.layerMask = 0x0fffffff | layer
+    const band = new BoundingBox(new Vector3(-TRENCHES.half, -20, -size / 2), new Vector3(TRENCHES.half, 80, size / 2)), planes = Frustum.GetPlanes(Matrix.Identity())
+    let front = true // whether the trenches are worth drawing in this frame
+    const seesFront = () => {
+      if (Math.abs(camera.position.x) - TRENCHES.half > TRENCHES.far) return false
+      Frustum.GetPlanesToRef(camera.getViewMatrix(true).multiply(camera.getProjectionMatrix()), planes)
+      return band.isInFrustum(planes)
+    }
     const p = {
       camera, el, density, z, target: null, box: null,
       make(w, h) {
@@ -75,7 +88,7 @@ export function makePips({ scene, canvas, look, models, size, onLayout }) {
         camera.freezeProjectionMatrix(Matrix.PerspectiveFovLH(fov, w / h, camera.minZ, camera.maxZ, engine.isNDCHalfZRange)) // the hole's proportions, not the canvas's
         t.activeCamera = camera; t.samples = samples; t.refreshRate = every; t.renderParticles = true
         t.forceLayerMaskCheck = true
-        t.renderListPredicate = m => (m.layerMask & camera.layerMask) !== 0 && m.isEnabled() // what the map camera has in frame isn't what this one has
+        t.renderListPredicate = m => (m.layerMask & camera.layerMask) !== 0 && m.isEnabled() && (front || !m.name.startsWith('trenches')) // what the map camera has in frame isn't what this one has
         scene.customRenderTargets.push(t)
       },
       drop() {
@@ -83,6 +96,7 @@ export function makePips({ scene, canvas, look, models, size, onLayout }) {
         scene.customRenderTargets.splice(scene.customRenderTargets.indexOf(p.target), 1)
         p.target.dispose(); p.target = null
       },
+      aim() { if (small) front = seesFront() },
       get on() { return live.has(p) },
       /** From now on it draws one frame in `n`. */
       every(n) { if (n !== every) { every = n; if (p.target) p.target.refreshRate = n } },
@@ -104,6 +118,12 @@ export const SHELL_CAM = ['big', 'small', 'off']
 /** The shell camera's size: 'small' until picked (a tap on it, or Help). */
 export const shellCamSetting = () => read('attrition.shellcam', SHELL_CAM, 'small')
 export const setShellCamSetting = v => write('attrition.shellcam', v)
-/** Whether the drone camera shows: 'on' until switched off (its ✕, or SUPPLY's CAM). */
+/** Whether the panel shows your drone when no unit is picked: 'on' until switched off (its ✕, or SUPPLY's CAM). */
 export const droneCamSetting = () => read('attrition.dronecam', ['on', 'off'], 'on') === 'on'
 export const setDroneCamSetting = on => write('attrition.dronecam', on ? 'on' : 'off')
+/** Whether the drone's last flight repeats between playbacks. */
+export const repeatSetting = () => read('attrition.repeat', ['on', 'off'], 'on') === 'on'
+export const setRepeatSetting = on => write('attrition.repeat', on ? 'on' : 'off')
+/** Whether your drone's panel is folded to its picture: on a phone, until opened. */
+export const foldSetting = () => read('attrition.fold', ['on', 'off'], matchMedia('(max-height: 520px)').matches ? 'on' : 'off') === 'on'
+export const setFoldSetting = on => write('attrition.fold', on ? 'on' : 'off')

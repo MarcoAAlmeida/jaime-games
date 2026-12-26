@@ -35,19 +35,23 @@ that centres the map) and the tactical screen over it.
     1.2 km sensor circle moving with it, and its loop, faint, and bright
     700 m each way of where it is. The enemy's the same, only while your view
     has it.
-  - *Two cameras* in the bottom right corner (`src/pip.js`). The drone's shows
-    in every phase while your drone is in the air, looking down and ahead of
-    it (one frame in 6 while it hangs still between playbacks); its ✕
-    switches it off, CAM in SUPPLY's drone row brings it back. The shell's
-    shows while shells fly, small; a tap makes it big, another small; Help has BIG, SMALL and OFF.
-    INCOMING is its corner only when big. All remembered.
-  - *A unit picked.* A tap on any piece you can see (or SHOW ON MAP) opens a
-    small panel in the bottom right corner: its camera on top (your drone's
-    own, or one that follows the unit from behind), then its state, position
-    in the readout's numbers, orders, supply and last hit, with buttons for
-    the battery's and the drone's orders and MAKE PRIMARY on a target. It
-    stands in for the drone's picture, and its mark and reach stay on the map
-    until ✕, Esc or a tap on open ground.
+  - *The unit panel*, always on in the bottom right corner: your drone, or the
+    unit you pick (a tap on any piece you can see, or SHOW ON MAP). A bar with
+    its name, REPEAT, ⌖ (flies the map to it and marks it), ▼ (folds the
+    details; a phone starts folded) and ✕; its camera (your drone's own,
+    looking down and ahead, or one that follows the unit from behind); then
+    state, position in the readout's numbers, orders, supply and last hit,
+    with buttons for the battery's and the drone's orders and MAKE PRIMARY on
+    a target. ✕, Esc or a tap on open ground goes from a picked unit back to
+    the drone; ✕ on the drone switches the panel off, and CAM in SUPPLY's
+    drone row brings it back.
+  - *REPEAT* (on unless you switch it off): between playbacks the drone's last
+    flight plays over and over, 10 s long, tagged REPLAY and its round; LIVE
+    while it flies, LOST when it was shot down. Off, the camera hangs where
+    the drone is.
+  - *The shell camera* shows beside it while shells fly, small; a tap makes it
+    big, another small; Help has BIG, SMALL and OFF. INCOMING is its corner
+    only when big. All of these are remembered.
   - *What a camera may see.* An enemy piece has a model only once your view
     holds it (`src/sight.js`), so neither camera, nor the map, can show one
     you haven't found.
@@ -80,7 +84,8 @@ that centres the map) and the tactical screen over it.
   nation's colours, drawn 4 times their real size so they fill the rules'
   footprints; wrecked when destroyed, and a destroyed depot burns. Past 9 km
   of camera distance the models hide and the pins carry them.
-- **Craters** are marks: a scorched disc, a darker centre and a few clods.
+- **Craters** are marks: a scorched disc, a darker centre and a few clods. The last shot's label says HIT or MISS; a crater's
+  smoke is thin, so a thick column means something burns.
   The ground never changes.
 - **Fog.** Enemy ground no drone has covered is darker and tinted toward the
   enemy's colour on the tiles themselves; Help switches between three looks
@@ -350,6 +355,12 @@ with it. High also stalls for about half a second now and then with the
 camera off; slice 6 does the same on the same laptop (one 480 ms gap in 7 s,
 against 450 now), and the time isn't spent in the page's code.
 
+**The unit panel's cost**, always on since (same laptop, 1440×810, 380×214
+pixels, every other frame, slowest 5% of frames in ms, off → on): medium,
+whole board 18–19 → 28–30, one sector 19–20 → 21–22; high, 19–20 → 36–40 and
+22 → 24–26. Its camera leaves the trenches out (most of the triangles) when
+the front is out of its view or over 2.6 km off (`TRENCHES` in `src/pip.js`).
+
 **Slice 6's numbers** (2026-12-25, 844×390, seed solo6, headless Chromium on
 a laptop's Intel Iris Xe with the frame cap off: not a phone, so read them as
 relative). Whole board in view / one sector / trenches close:
@@ -397,7 +408,7 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 | `src/camera.js` | the camera from above, tilt following zoom within limits; pan, pinch, twist to turn, two-finger or right-drag tilt and turn, wheel, tap, long press; `flyTo` |
 | `src/view.js` | the camera's arithmetic: the starting view (`START`), the readout and back, what two fingers mean (`TWO`). No Babylon, no DOM |
 | `src/sight.js` | the one list of what the map and the cameras may draw from a side's view, and the drones' loops. No Babylon, no DOM |
-| `src/pip.js` | the drone and shell cameras as pictures-in-pictures, and their settings |
+| `src/pip.js` | the unit panel's and the shell's cameras as pictures-in-pictures, and their settings |
 | `src/reaches.js`, `src/drape.js` | which reaches show, from the cards and the view (no Babylon); circles and lines laid over the ground |
 | `src/keys.js` | the keyboard: held keys move the camera, the others press the button they stand for |
 | `src/overlay.js` | on top of the map: the camera readout, a compass that turns with it (tap: north up), a ring under each finger, a label naming the gesture |

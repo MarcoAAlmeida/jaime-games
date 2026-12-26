@@ -126,7 +126,7 @@ import { sightOf, enemyLoop, nearestOn, stretchOf, headingOn } from '../src/sigh
   assert.deepEqual(['KeyW', 'ArrowUp', 'KeyA', 'KeyE', 'PageUp'].map(code => heldBy({ code, key: '' })), [['y', 1], ['y', 1], ['x', -1], ['turn', 1], ['tilt', 1]])
   assert.deepEqual(['+', '=', '-'].map(key => heldBy({ code: 'x', key })), [['zoom', 1], ['zoom', 1], ['zoom', -1]])
   assert.equal(heldBy({ code: 'KeyF', key: 'f' }), null, 'F stays full screen')
-  assert.deepEqual([' ', 'Enter', 'Escape', '6', 'x'].map(key => pressedBy({ key })), ['#pauseBtn', '#skipBtn', '#mapBtn, #unitClose', null, null])
+  assert.deepEqual([' ', 'Enter', 'Escape', '6', 'x'].map(key => pressedBy({ key })), ['#pauseBtn', '#skipBtn', '#mapBtn, #unit.picked #unitClose', null, null])
   assert.equal(pressedBy({ key: 'Enter' }, true), '#startBtn')
 }
 console.log('attrition: the screen ok, views, gestures, reaches and what the cameras may draw')

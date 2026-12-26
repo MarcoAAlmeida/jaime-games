@@ -47,7 +47,7 @@ export function makeSmoke({ scene, camera, at }) {
     return ps
   }
   const dust = (r, a) => new Color4(r, r * 0.92, r * 0.84, a)
-  const CRATER = { capacity: 90, spread: 18, power: [22, 38], life: [5, 8], size: [55, 95], grow: 3.2, rate: 12,
+  const CRATER = { capacity: 90, spread: 12, power: [18, 30], life: [3, 5], size: [30, 52], grow: 2.4, rate: 9,
     colours: [[0, dust(0.42, 0)], [0.08, dust(0.42, 0.5)], [0.6, dust(0.55, 0.28)], [1, dust(0.6, 0)]] }
   const BLACK = { capacity: 150, spread: 14, power: [30, 48], life: [7, 10], size: [60, 110], grow: 3.6, rate: 16,
     colours: [[0, new Color4(0.08, 0.07, 0.06, 0)], [0.06, new Color4(0.08, 0.07, 0.06, 0.8)], [0.7, new Color4(0.2, 0.18, 0.16, 0.38)], [1, new Color4(0.3, 0.28, 0.26, 0)]] }

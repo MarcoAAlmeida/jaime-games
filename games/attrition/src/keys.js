@@ -10,7 +10,7 @@ const HELD = {
   KeyQ: ['turn', -1], KeyE: ['turn', 1], PageUp: ['tilt', 1], PageDown: ['tilt', -1],
 }
 const SIGN = { '+': 1, '=': 1, '-': -1, _: -1 } // by what they type: they move about between layouts
-const PRESS = { ' ': '#pauseBtn', Enter: '#skipBtn', Escape: '#mapBtn, #unitClose' } // Escape: whichever is open
+const PRESS = { ' ': '#pauseBtn', Enter: '#skipBtn', Escape: '#mapBtn, #unit.picked #unitClose' } // Escape: the dossier, or the unit picked
 export const KEYS = [
   ['ARROWS · W A S D', 'move over the map'], ['Q · E', 'turn left, right'], ['PAGE UP · DOWN', 'tilt toward the horizon, back'], ['+ · −', 'zoom in, out'],
   ['SPACE', 'pause, resume'], ['ENTER', 'next phase; START in setup'], ['1 – 5', 'an advisor; again closes it'], ['ESC', 'dismiss the dossier, or the unit'], ['F', 'full screen'],
