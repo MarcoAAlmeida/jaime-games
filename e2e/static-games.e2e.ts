@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { existsSync, readFileSync } from 'node:fs'
 import { expect } from '@playwright/test'
 import { mediaBase, type MediaList } from '../shared/media'
@@ -8,7 +9,7 @@ import { person, PHONE, test } from './helpers'
 // scripts/games.ts): its catalog card opens it at /<id>/, every file it asks
 // for is there, and it draws without errors; and every file its media.json
 // lists is served from the bucket.
-const root = new URL('..', import.meta.url).pathname
+const root = fileURLToPath(new URL('..', import.meta.url))
 for (const game of readGames(root).filter(g => g.kind === 'static')) {
   test(`${game.id} opens from the catalog and draws`, async ({ browser }) => {
     const p = (await person(browser, PHONE)).page
