@@ -14,6 +14,7 @@ async function enter() {
   if (document.fullscreenElement || !root.requestFullscreen) return
   try {
     await root.requestFullscreen({ navigationUI: 'hide' })
+    navigator.keyboard?.lock?.(['Escape']).catch(() => { }) // Esc closes a dossier (src/keys.js); held down, it leaves full screen
     await screen.orientation?.lock?.('landscape')
   } catch { } // refused or not supported: the page still works as it is
 }
@@ -26,7 +27,7 @@ export function autoFullscreen(onTouch = () => { }) {
   addEventListener('touchend', onRelease, true)
   addEventListener('keydown', (e) => {
     onTouch()
-    if (e.key !== 'f' && e.key !== 'F' || e.target.closest?.('input')) return
+    if (e.key !== 'f' && e.key !== 'F' || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest?.('input')) return
     if (document.fullscreenElement) document.exitFullscreen()
     else enter()
   })

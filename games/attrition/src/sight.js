@@ -26,7 +26,7 @@ export function sightOf(view) {
   const g = view.enemy.battery
   if (g) put(them, 'battery', 'battery', g, g.seen ? 'ok' : 'ghost', { round: g.round })
   for (const d of view.enemy.drones) put(them, 'drone', 'drone', d, 'ok')
-  for (const e of view.front.emplacements) put(e.side, e.id, 'emplacement', e, stands('emplacement', e.hp > 0))
+  for (const e of view.front.emplacements) put(e.side, e.id, 'emplacement', e, stands('emplacement', e.hp > 0), { id0: e.id, segment: e.segment })
   return out
 }
 

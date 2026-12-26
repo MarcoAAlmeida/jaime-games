@@ -30,6 +30,7 @@ import { makeCamera } from './camera.js'
 import { makeOverlay } from './overlay.js'
 import { startView, viewFrom } from './view.js'
 import { makeScreen } from './screen.js'
+import { makeKeys } from './keys.js'
 import { autoFullscreen } from './fullscreen.js'
 import { makeTutorial } from './tutorial.js'
 import { startChoice, setChoice } from './choice.js'
@@ -146,6 +147,7 @@ function build(terrain) {
   screen = makeScreen({ scene, canvas, camera, terrain, world, seed: seedFrom(seedText), side, net: link, nations: nationsNow })
   const setLevel = l => { level = l; engine.setHardwareScalingLevel(l.scale / Math.min(window.devicePixelRatio || 1, 2)); world.setLevel(l) }
   screen.hooks.quality = setLevel
+  makeKeys({ scene, camera, moves: () => splash.hidden && !screen.isOpen(), plays: () => splash.hidden && !tour?.active && $('share').hidden })
   hud.hidden = !debug // the readout stays only with ?debug, once the map is made
   // the splash's choices, now that there is a map to show
   const play = (mode, ai) => { setChoice({ mode, ai }); splash.hidden = true } // kept for the tab, so SAME MAP and NEW MAP play the same way

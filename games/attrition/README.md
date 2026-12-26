@@ -35,22 +35,34 @@ that centres the map) and the tactical screen over it.
     1.2 km sensor circle moving with it, and its loop, faint, and bright
     700 m each way of where it is. The enemy's the same, only while your view
     has it.
-  - *Two cameras* in the bottom right corner while the round plays
-    (`src/pip.js`). The drone's looks down and ahead of your drone; its ✕
-    switches it off, CAM in SUPPLY's drone row brings it back. The shell's is
-    small; a tap makes it big, another small; Help has BIG, SMALL and OFF.
+  - *Two cameras* in the bottom right corner (`src/pip.js`). The drone's shows
+    in every phase while your drone is in the air, looking down and ahead of
+    it (one frame in 6 while it hangs still between playbacks); its ✕
+    switches it off, CAM in SUPPLY's drone row brings it back. The shell's
+    shows while shells fly, small; a tap makes it big, another small; Help has BIG, SMALL and OFF.
     INCOMING is its corner only when big. All remembered.
+  - *A unit picked.* A tap on any piece you can see (or SHOW ON MAP) opens a
+    small panel in the bottom right corner: its camera on top (your drone's
+    own, or one that follows the unit from behind), then its state, position
+    in the readout's numbers, orders, supply and last hit, with buttons for
+    the battery's and the drone's orders and MAKE PRIMARY on a target. It
+    stands in for the drone's picture, and its mark and reach stay on the map
+    until ✕, Esc or a tap on open ground.
   - *What a camera may see.* An enemy piece has a model only once your view
     holds it (`src/sight.js`), so neither camera, nor the map, can show one
     you haven't found.
   - *SUPPLY's assets.* Every piece with its state, segment, distance to the
-    front, rounds since it was hit and SHOW ON MAP, which flies there, marks
-    it and shows its reach for 6 s. Intelligence's targets have it too.
+    front, rounds since it was hit and SHOW ON MAP, which flies there and picks it. Intelligence's targets have it too.
     DISMISS only closes the dossier.
   - *Reaches* (`src/reaches.js`), a dashed edge over a faint fill: always the
     gun's and the drone's sensor; a depot's 3 km, a barracks' 1 km (certain
     within 100 m) and an emplacement's 3.5 km while in focus; REACHES ALL in
     SUPPLY shows all of yours and the known enemy's.
+- **Keyboard** (`src/keys.js`; Help lists them under KEYS where there is a
+  mouse). Arrows or WASD move, Q and E turn, Page Up and Page Down tilt, + and
+  − zoom; Space pauses, Enter is NEXT PHASE (START in setup), 1 to 5 open an
+  advisor, Esc dismisses the dossier or the unit's panel, F is full screen (where Esc has to be
+  held to leave it, in browsers that allow that).
 - **The front.** Each side's trench line, square-wave fire bays with a dark
   cut and sandbag parapets, communication trenches back to dugouts, wire in
   front, shell holes in no man's land and the ground drained to browns and
@@ -387,6 +399,7 @@ gets a one-time hint to add it to the home screen. On a desktop, F toggles it.
 | `src/sight.js` | the one list of what the map and the cameras may draw from a side's view, and the drones' loops. No Babylon, no DOM |
 | `src/pip.js` | the drone and shell cameras as pictures-in-pictures, and their settings |
 | `src/reaches.js`, `src/drape.js` | which reaches show, from the cards and the view (no Babylon); circles and lines laid over the ground |
+| `src/keys.js` | the keyboard: held keys move the camera, the others press the button they stand for |
 | `src/overlay.js` | on top of the map: the camera readout, a compass that turns with it (tap: north up), a ring under each finger, a label naming the gesture |
 | `src/cards.js` | the unit cards: every number of the rules in real units (battery, drone, drone base, barracks, fuel depot, emplacement, shell, the round's 3 minutes, the board's tile); everything else reads them. No Babylon, no DOM |
 | `src/hex.js` | the board: pointy-top hexes 256 m across over the map (40 across 10 km), point ↔ hex, neighbours, distance, the hexes within a radius, sand and rock from the terrain. No Babylon, no DOM |

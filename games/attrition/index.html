@@ -72,6 +72,8 @@
       <div id="dosBody"></div>
     </section>
     <!-- the cameras (src/pip.js): holes in the page they are drawn into, in the bottom right corner; the shell's grows on a tap -->
+    <!-- the unit picked on the map: its camera, what is known of it, its orders -->
+    <section id="unit" class="ui pip" aria-label="The unit picked" hidden><div id="unitView"></div><b id="unitName" class="camtag"></b><button id="unitClose" aria-label="Close">✕</button><div id="unitBody"></div></section>
     <section id="dronePip" class="ui pip" aria-label="Drone camera" hidden><div id="droneView"></div><span id="droneTag" class="camtag" hidden>LOST</span><button id="droneOff" aria-label="Switch the drone camera off">✕</button></section>
     <section id="shell" class="ui pip" role="button" tabindex="0" aria-label="Shell camera: tap to change its size" hidden>
       <span id="camTitle" class="camtag"></span>

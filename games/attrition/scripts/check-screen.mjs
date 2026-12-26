@@ -10,6 +10,7 @@ import { sectorsFor, seededLayout } from '../src/layout.js'
 import { aiOrder, aiMemory } from '../src/ai.js'
 import { startView, readout, viewFrom, readTwo, azimuthOf, alphaOf, FOV, START } from '../src/view.js'
 import { reachesOf, reachOf } from '../src/reaches.js'
+import { heldBy, pressedBy } from '../src/keys.js'
 import { sightOf, enemyLoop, nearestOn, stretchOf, headingOn } from '../src/sight.js'
 
 // ---------- the map camera's arithmetic (src/view.js) ----------
@@ -120,5 +121,12 @@ import { sightOf, enemyLoop, nearestOn, stretchOf, headingOn } from '../src/sigh
   const s = stretchOf(loop, { x: 900, z: 1000 }, 300, 7)
   assert.deepEqual([s[0], s[3], s[6]].map(p => [Math.round(p.x), Math.round(p.z)]), [[600, 1000], [900, 1000], [1000, 800]], 'round the corner')
   assert.equal(stretchOf(loop, { x: 500, z: 500 }, 300, 7), null, 'none off the loop')
+}
+{ // the keyboard: held keys by place, + and - by what they type, and each other key to one button
+  assert.deepEqual(['KeyW', 'ArrowUp', 'KeyA', 'KeyE', 'PageUp'].map(code => heldBy({ code, key: '' })), [['y', 1], ['y', 1], ['x', -1], ['turn', 1], ['tilt', 1]])
+  assert.deepEqual(['+', '=', '-'].map(key => heldBy({ code: 'x', key })), [['zoom', 1], ['zoom', 1], ['zoom', -1]])
+  assert.equal(heldBy({ code: 'KeyF', key: 'f' }), null, 'F stays full screen')
+  assert.deepEqual([' ', 'Enter', 'Escape', '6', 'x'].map(key => pressedBy({ key })), ['#pauseBtn', '#skipBtn', '#mapBtn, #unitClose', null, null])
+  assert.equal(pressedBy({ key: 'Enter' }, true), '#startBtn')
 }
 console.log('attrition: the screen ok, views, gestures, reaches and what the cameras may draw')

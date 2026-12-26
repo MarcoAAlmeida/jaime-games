@@ -17,6 +17,7 @@ import { readFileSync } from 'node:fs'
 import { RULES_VERSION } from '../src/rules.js'
 import { decorPlan, clearOf, covers, DECOR } from '../src/decorplan.js'
 import { ADVISORS, ROUTE, unread } from '../src/advisors.js'
+import { sightOf } from '../src/sight.js'
 import { makeDossiers } from '../src/dossiers.js'
 
 const sum = t => t.height.reduce((a, h, i) => (a + h * ((i % 97) + 1)) % 1e9, 0)
@@ -684,6 +685,10 @@ const events = []
       order.fire = fire; order.manual = fire === 'manual' ? { x: 8000, z: 5000 } : null
       for (const a of ADVISORS) assert.ok(d.render(a.id).length > 40, `the ${a.id} dossier renders in round ${m.round}`)
     }
+    // the unit panel: something to say of every piece the side sees, and nothing of one it hasn't found
+    const seen = sightOf(view)
+    for (const p of seen) { const x = d.unit(p.key, p); assert.ok(x && x.name && !/undefined|NaN/.test(x.name + x.html), `the panel of ${p.key} in round ${m.round}`) }
+    for (const x of m.sides[1].structures) if (!seen.some(p => p.key === `2:${x.id}`)) assert.equal(d.unit(`2:${x.id}`, null), null, `nothing is told of the ${x.id}`)
     const u = unread(view.events, 1, read)
     counted += Object.values(u).reduce((n, x) => n + x.count, 0)
     for (const a of ADVISORS) read[a.id] = u[a.id].last // all read

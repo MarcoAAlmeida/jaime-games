@@ -12,6 +12,7 @@
 // `camera.faceNorth()` turns the map back to north-up; `camera.flyTo(view)`
 // flies to a view (the start, the whole map, a thing on it), and any gesture
 // takes over again at once; `camera.view()` says where it stands.
+// `camera.drive(by)` moves it a step, for keys held down (src/keys.js).
 //   a short tap or click without moving: `onTap` with the ground point
 //   a long press (LONG_PRESS ms, one finger or the left button, without moving): `camera.onLongPress`, if set, with the ground point
 import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera.js'
@@ -206,6 +207,14 @@ export function makeCamera(scene, canvas, t, onTap) {
       else flight = null
     }
     requestAnimationFrame(step)
+  }
+  /** A step from the keyboard: x right and y ahead in screen heights, turn (right) and tilt (to the horizon) in radians, zoom (in) in e-folds. */
+  camera.drive = ({ x, y, turn: a, tilt: up, zoom }) => {
+    flight = null; camera.touched = true
+    if (x || y) pan(-x * canvas.clientHeight / PAN_SPEED, y * canvas.clientHeight / PAN_SPEED)
+    if (a) turn(-a)
+    if (up) tilt(up, 1)
+    if (zoom) { camera.radius *= Math.exp(-zoom); settle() }
   }
   camera.limits = { near, far }
   /** Where it stands: { az, tilt } in degrees, radius and the target (x, z) in metres; the readout's numbers (src/view.js). */

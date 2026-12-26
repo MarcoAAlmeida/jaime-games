@@ -84,6 +84,8 @@ export function makePips({ scene, canvas, look, models, size, onLayout }) {
         p.target.dispose(); p.target = null
       },
       get on() { return live.has(p) },
+      /** From now on it draws one frame in `n`. */
+      every(n) { if (n !== every) { every = n; if (p.target) p.target.refreshRate = n } },
       show(on) {
         if (on === live.has(p)) return
         if (on) live.add(p); else { live.delete(p); p.drop() }

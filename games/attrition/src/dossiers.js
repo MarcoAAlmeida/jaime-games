@@ -10,6 +10,7 @@
 //           (each target has SHOW ON MAP, ⌖)
 //   front:  each segment's balance; supply: every asset of yours, with SHOW ON MAP, and REACHES ALL; help: settings, and every unit card
 // Each dossier but SUPPLY ends with the unit cards of what it commands (src/cards.js), written from their numbers.
+import { KEYS } from './keys.js'
 import { FOG } from './fog.js'
 import { SPOT } from './view.js'
 import { miss } from './ballistics.js'
@@ -284,11 +285,55 @@ export function makeDossiers(ctx) {
     return `<div class="assets"><div class="asset head"><button data-act="reaches" aria-pressed="${!!ctx.ui.reaches}">REACHES ALL</button><span></span><span></span><span>TO FRONT</span><span>ROUNDS SINCE HIT</span><span></span></div>${rows}</div>`
   }
 
+  // ---------- a unit picked on the map: the small panel under its camera ----------
+  /**
+   * What the side knows of the piece `key` ("side:id"), as src/sight.js lists it: { name, mine, html }, or null
+   * when it knows nothing of it (now). Orders only for what takes them: the battery, the drone, and a target.
+   */
+  function unit(key, piece) {
+    const v = ctx.view(), o = ctx.order
+    if (!v) return null
+    const a = assets().find(a => a.key === key), p = piece || a
+    if (!p) return null
+    const mine = !!a || p.side === me(), rows = [], add = (k, x, tone = '') => rows.push(`<div><span class="k">${k}</span><b class="${tone}">${x}</b></div>`)
+    const press = (act, v, t, on, off = false) => `<button data-act="${act}" data-v="${v}" aria-pressed="${on}"${off ? ' disabled' : ''}>${t}</button>`
+    const seg = cap(p.segment || segmentOf(ctx.size, p.z)), b = v.me.battery
+    let name = a?.name, orders = ''
+    if (a) add('Status', esc(a.status), { ok: 'm', moving: 'o', burning: 'd', destroyed: 'd', away: '' }[a.state])
+    else if (p.kind === 'emplacement') { name = 'Emplacement'; const e = v.front.emplacements.find(e => e.id === p.id0); add('Status', p.state === 'ok' ? `${e?.hp ?? '?'}/${CARDS.emplacement.hits} HITS LEFT` : 'KNOCKED OUT', p.state === 'ok' ? 'm' : 'd') }
+    else if (p.kind === 'drone') { name = 'Enemy drone'; add('Status', 'OVER OUR GROUND', 'd') }
+    else if (p.kind === 'battery') { name = 'Enemy battery'; add('Status', p.state === 'ghost' ? `LAST SEEN R${p.round}` : 'SEEN NOW', p.state === 'ghost' ? '' : 'd') }
+    else { name = `Enemy ${(p.name || CARDS[p.kind].name).split(',')[0].toLowerCase()}`; add('Status', p.state === 'ok' ? 'STANDING' : 'DESTROYED', p.state === 'ok' ? 'd' : '') }
+    add('Position', `<span id="unitPos">${spot(p)}</span> · ${seg}`)
+    const id = key.split(':')[1]
+    if (mine && id === 'battery') {
+      const c = current()
+      add('Order', !b.alive ? '–' : o.mode === 'move' ? (o.move ? `Drive ${km(dist(b, o.move))}` : 'Move: tap where') : o.fire === 'hold' ? 'Hold fire' : c ? `Fire · ${esc(c.name)}` : 'Fire · no target yet')
+      add('Supply', b.supplied ? 'In reach' : 'NONE: no shot', b.supplied ? '' : 'd'); add('Crew', `${esc(cap(levelFor(b.xp).name))} · XP ${b.xp}`)
+      if (b.alive) orders = press('fire', 'primary', 'PRIMARY', o.fire === 'primary') + press('fire', 'hold', 'HOLD', o.fire === 'hold') + press('mode', o.mode === 'move' ? 'shoot' : 'move', 'MOVE', o.mode === 'move') + press('advisor', 'fire', 'MORE ▸', false)
+    } else if (mine && id === 'drone') {
+      const d = v.me.drone, now = o.drone || d.segment || 'recall'
+      add('Order', now === 'recall' ? (d.flying ? 'Fly home' : 'Stay at base') : `Watch their ${now}${o.drone ? ', from this round' : ''}`)
+      orders = SEGMENTS.map(g => press('drone', g, g.toUpperCase(), now === g)).join('') + press('drone', 'recall', 'RECALL', now === 'recall')
+    } else if (mine && id.startsWith('barracks')) add('Does', `${FRONT.perBarracks} emplacements, ${FRONT.supply} new a round`)
+    else if (mine && id.startsWith('depot')) add('Battery', !a || a.state === 'burning' ? 'Supplies nothing' : dist(p, b) <= CARDS.depot.supply ? `In its reach · ${km(dist(p, b))}` : `Out of its reach · ${km(dist(p, b))}`)
+    if (a && a.hit !== null) add('Last hit', a.hit ? `${a.hit} round${a.hit > 1 ? 's' : ''} ago` : 'This round', 'd')
+    if (!mine) {
+      if (b.alive && p.kind !== 'drone') add('From our gun', `${km(dist(p, b))}${dist(p, b) > b.reach ? ' · out of reach' : ''}`)
+      const n = targets().findIndex(t => t.key === key)
+      if (n >= 0) { add('Target', n ? `No. ${n + 1} on the list` : 'PRIMARY', n ? '' : 'o'); orders = press('primary', key, n ? 'MAKE PRIMARY' : 'PRIMARY', !n) + press('advisor', 'intel', 'LIST ▸', false) }
+    }
+    return { name, mine, html: `<div class="facts">${rows.join('')}</div>${orders ? `<div class="row">${orders}</div>` : ''}` }
+  }
+  /** A place in the camera readout's numbers: km east and north of the map's middle. */
+  const spot = p => [p.x, p.z].map(c => ((c - ctx.size / 2) / 1000).toFixed(2).replace('-', '−')).join(', ')
+
   // ---------- help ----------
   function help() {
     const s = ctx.settings()
-    const tabs = `<div class="row tabs">${[['settings', 'SETTINGS'], ['cards', 'UNIT CARDS']].map(([id, t]) => `<button data-act="helptab" data-v="${id}" aria-pressed="${(ctx.ui.help || 'settings') === id}">${t}</button>`).join('')}</div>`
+    const tabs = `<div class="row tabs">${[['settings', 'SETTINGS'], ...(s.mouse ? [['keys', 'KEYS']] : []), ['cards', 'UNIT CARDS']].map(([id, t]) => `<button data-act="helptab" data-v="${id}" aria-pressed="${(ctx.ui.help || 'settings') === id}">${t}</button>`).join('')}</div>`
     if (ctx.ui.help === 'cards') return `${tabs}<p class="k small">A round is ${ROUND.minutes} minutes. Every number in the game is on these cards.</p>${cardsOf('battery', 'drone', 'base', 'barracks', 'depot', 'emplacement')}`
+    if (ctx.ui.help === 'keys') return `${tabs}<dl class="keys">${KEYS.map(([k, t]) => `<dt>${k}</dt><dd>${t}</dd>`).join('')}</dl>`
     const vol = [['effects', 'Effects'], ['voices', 'Voices'], ['ambience', 'Ambience']]
       .map(([k, t]) => `<label class="vol"><span>${t}</span><input type="range" min="0" max="100" step="1" data-level="${k}" value="${Math.round(s.levels[k] * 100)}" style="--p:${Math.round(s.levels[k] * 100)}%"></label>`).join('')
     return `${tabs}<div class="cols help">
@@ -317,7 +362,7 @@ export function makeDossiers(ctx) {
       if (!ctx.view() && id !== 'help') return '<p class="k">The match hasn\'t started. Lay out your sector, then START.</p>'
       return DOSSIER[id]()
     },
-    assets,
+    assets, unit, spot,
     /** Where SHOW ON MAP flies for a key ("side:id"): an asset of yours or a target; { key, kind, x, z } in map metres, or null. */
     find(key) {
       const v = ctx.view()
