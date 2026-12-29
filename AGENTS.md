@@ -35,6 +35,12 @@ AGENTS.md files; change it in all three at once.
 - **Tasks** live on the Trello board "jaime.stream" (private), one card
   per workstream or task, labelled by repo. The roadmap keeps goals and
   decisions.
+- **Tags**: one list for everything we make, `shared/tags.ts` in jaime. Use
+  only tags on it; to add, rename or drop one, ask Marco and change that file
+  first. Tag at least one when you create a note (`tags: [a, b]` in its front
+  matter), a game (`tags` in `game.json`) or a boterie session file. An
+  untagged or wrongly tagged published note stops jaime's deploy; an
+  untagged game fails jaime-games' tests.
 - **Ignore every archive folder** (`docs/99-archive/`): frozen history,
   not current scope. Do not read, search, cite or act on it, and do not
   edit it, unless asked.
