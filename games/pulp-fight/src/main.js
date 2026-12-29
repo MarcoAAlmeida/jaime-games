@@ -1,6 +1,6 @@
 // Loads and starts Pulp Fight: IKEMEN GO compiled to WebAssembly (the fiiight port).
 //
-// Two files in the media bucket (game.json "media"), made in boterie by studio/scripts/pulp-fight-web.py:
+// Two files in the media bucket (game.json "media"), made in the pulp-fight repo by scripts/pulp.py:
 //   ikemen.wasm.gz  the engine
 //   content.zip     the game: menus, fighters, stages, music. Read in pieces with range requests.
 //
@@ -11,7 +11,9 @@
 const MEDIA = import.meta.env.MEDIA;
 const BASE = import.meta.env.BASE_URL;
 const CACHE = `pulp-fight ${MEDIA}`;
-const FIRST = ["data/", "font/", "external/", "save/"]; // needed to reach the title screen
+// Needed to reach the title screen. The engine reads every fighter's and stage's art while it starts,
+// one file after another: downloading them here is quicker, and the bar shows it.
+const FIRST = [/^(data|font|external|save)\//i, /^(chars|stages)\/(?!.*(intro|ending)\.).*\.(def|cns|air|sff)$/i];
 const NEXT = ["sound/pulp-", "sound/soundfont", "chars/dalva", "chars/", "stages/", "sound/"]; // then in this order
 
 const $ = (id) => document.getElementById(id);
@@ -94,7 +96,7 @@ function newDefaults() {
 async function load() {
   newDefaults();
   if (!await globalThis.caches?.has(CACHE).catch(() => false)) {
-    $("wait").textContent = `First visit: this takes about ${isTouch ? "30" : "15"} seconds. Next time is quicker.`;
+    $("wait").textContent = "The first visit downloads the whole game, so it can take a minute or more. Next time is quicker.";
     $("wait").hidden = false;
   }
   // earlier versions of the game are no use any more
@@ -103,7 +105,7 @@ async function load() {
   await script("wasm_exec.js");
   await script("fs-shim.js");
 
-  const part = { engine: [0, 6e6], menus: [0, 36e6] };
+  const part = { engine: [0, 6e6], menus: [0, 157e6] };
   const show = (name) => (done, total) => {
     if (failed) return;
     part[name] = done === 1 && total === 1 ? [part[name][1], part[name][1]] : [done, total];

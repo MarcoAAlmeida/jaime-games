@@ -934,12 +934,13 @@
 	// onProgress(doneBytes, totalBytes) counts compressed bytes.
 	async function prefetchLazy(mountPoint, prefixes, onProgress) {
 		mountPoint = absPath(mountPoint);
-		const lows = prefixes.map((p) => p.toLowerCase());
+		// a prefix is a string, or a RegExp tested against the whole path
+		const wanted = (path) => prefixes.some((p) => p instanceof RegExp ? p.test(path) : path.toLowerCase().startsWith(p.toLowerCase()));
 		const queue = [];
 		(function walk(dir, rel) {
 			for (const [name, node] of dir.children) {
 				if (node.type === "dir") walk(node, rel + name + "/");
-				else if (node.lazy && lows.some((p) => (rel + name).toLowerCase().startsWith(p))) {
+				else if (node.lazy && wanted(rel + name)) {
 					queue.push({ path: mountPoint + "/" + rel + name, node, n: node.lazy.compSize });
 				}
 			}
