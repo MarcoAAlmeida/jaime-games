@@ -21,8 +21,8 @@ const MB = (n) => (n / 1e6).toFixed(0);
 window.__ikemenBootLog = []; // the engine's messages (fs-shim.js)
 
 $("moves").textContent = isTouch
-  ? "Pad to move · X Y Z punch · A B C kick · START to confirm"
-  : "Arrows to move · A S D punch · Z X C kick · Enter to confirm · Esc to go back";
+  ? "Pad to move · X Y Z punch · A B C kick · START for menus, punch or kick to pick a fighter"
+  : "Arrows to move · A S D punch · Z X C kick · Enter for menus, punch or kick to pick a fighter · Esc to go back";
 
 let failed = false;
 function fail(err) {
@@ -103,7 +103,7 @@ async function load() {
   await script("wasm_exec.js");
   await script("fs-shim.js");
 
-  const part = { engine: [0, 6e6], menus: [0, 21e6] };
+  const part = { engine: [0, 6e6], menus: [0, 36e6] };
   const show = (name) => (done, total) => {
     if (failed) return;
     part[name] = done === 1 && total === 1 ? [part[name][1], part[name][1]] : [done, total];

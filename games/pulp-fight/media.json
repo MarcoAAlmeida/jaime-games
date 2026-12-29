@@ -1,16 +1,16 @@
 {
-  "version": "7",
+  "version": "8",
   "files": [
     {
       "path": "content.zip",
-      "bytes": 51734640,
-      "sha256": "ec5735ca2c383730b90c3beacd51856e5df2a76458dd483291bfbb1fbe7f18c2",
+      "bytes": 181494608,
+      "sha256": "9ae14f4169885661a112051aba339d31a317b20869b4162bba38e1cc9998cddb",
       "type": "application/octet-stream"
     },
     {
       "path": "ikemen.wasm.gz",
-      "bytes": 5859746,
-      "sha256": "ec0abcb13231c3540af071c4d3fc031a3333a205c0910938c926b17562c17905",
+      "bytes": 5795672,
+      "sha256": "63dd0d5ea2258f685ee2300e0ebb31bb594b021f2081dcfbea64738331d1d23c",
       "type": "application/octet-stream"
     }
   ]

@@ -1,13 +1,13 @@
 {
   "id": "pulp-fight",
   "title": "Pulp Fight",
-  "about": "A pulp magazine fighting game. Dalva, the night cab driver of The Last Fare, against King, who taught her everything.",
+  "about": "A pulp magazine fighting game. Dalva, the night cab driver of The Last Fare, her masked double, and Estela Vidal, the evening star.",
   "how": "1 player · keyboard, controller or touch · landscape",
   "status": "in-progress",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "started": "2026-12-26",
   "kind": "static",
   "entry": "/pulp-fight/",
   "thumbnail": "thumb.webp",
-  "media": "7"
+  "media": "8"
 }
