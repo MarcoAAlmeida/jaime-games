@@ -6,7 +6,7 @@ import { manifestProblems } from '../shared/catalog'
 import { mediaBase, mediaKey, mediaType } from '../shared/media'
 import { readGames } from '../scripts/catalog'
 
-const good = { id: 'demo', title: 'Demo', about: 'A demo.', how: '1 player', status: 'playable', started: '2026-12-20', kind: 'page', entry: '/demo', thumbnail: 'thumb.png' }
+const good = { id: 'demo', title: 'Demo', about: 'A demo.', how: '1 player', status: 'playable', started: '2026-12-20', tags: ['arcade'], kind: 'page', entry: '/demo', thumbnail: 'thumb.png' }
 
 describe('mediaKey', () => {
   it('takes <id>/<version>/<file...>', () => {

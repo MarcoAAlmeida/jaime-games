@@ -6,6 +6,7 @@
   "status": "playable",
   "version": "0.1.0",
   "started": "2026-12-06",
+  "tags": ["platforming", "tia"],
   "kind": "static",
   "entry": "/atelier/",
   "thumbnail": "thumb.webp"

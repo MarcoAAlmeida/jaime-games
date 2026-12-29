@@ -5,6 +5,7 @@
   "how": "1 player · phone held upright, or keyboard",
   "status": "playable",
   "started": "2026-12-16",
+  "tags": ["arcade", "dots"],
   "kind": "page",
   "entry": "/dots-drop",
   "thumbnail": "thumb.png"

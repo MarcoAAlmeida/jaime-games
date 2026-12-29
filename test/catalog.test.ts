@@ -14,6 +14,7 @@ const good = {
   how: '1 player · keyboard',
   status: 'playable',
   started: '2026-12-20',
+  tags: ['arcade'],
   kind: 'page',
   entry: '/demo',
   thumbnail: 'thumb.png'
@@ -42,6 +43,12 @@ describe('manifestProblems', () => {
     expect(p.join('\n')).toMatch(/status must be one of/)
     expect(p.join('\n')).toMatch(/started must be YYYY-MM-DD/)
     expect(p.join('\n')).toMatch(/unknown field extra/)
+  })
+
+  it('needs at least one well-formed tag, and none twice', () => {
+    for (const tags of [undefined, [], 'arcade', ['Two Player'], ['arcade', 'arcade']])
+      expect(manifestProblems({ ...good, tags }, 'demo')).toHaveLength(1)
+    expect(manifestProblems({ ...good, tags: ['arcade', 'two-player'] }, 'demo')).toEqual([])
   })
 
   it('keeps entries inside the game\'s own path, and links on https', () => {

@@ -28,6 +28,8 @@ export interface GameManifest {
   started: string
   /** listed first on jaime.stream's homepage */
   featured?: boolean
+  /** at least one, from the site's one list: shared/tags.ts in jaime, which leaves out any it doesn't know */
+  tags: string[]
   kind: GameKind
   /** a path here (page, static) or an https address (link) */
   entry: string
@@ -49,7 +51,7 @@ export interface Catalog {
   games: CatalogGame[]
 }
 
-const KEYS = ['id', 'title', 'about', 'how', 'status', 'version', 'started', 'featured', 'kind', 'entry', 'thumbnail', 'media']
+const KEYS = ['id', 'title', 'about', 'how', 'status', 'version', 'started', 'featured', 'tags', 'kind', 'entry', 'thumbnail', 'media']
 
 /** Every problem with one manifest, or none. `folder` is the game's folder name. */
 export function manifestProblems(m: unknown, folder: string): string[] {
@@ -70,6 +72,8 @@ export function manifestProblems(m: unknown, folder: string): string[] {
   if (g.version !== undefined) text('version')
   if (g.media !== undefined && (typeof g.media !== 'string' || !VERSION.test(g.media))) p.push(`${folder}: media must be a version like 1 or 2026-12-20`)
   if (g.featured !== undefined && typeof g.featured !== 'boolean') p.push(`${folder}: featured must be true or false`)
+  if (!Array.isArray(g.tags) || !g.tags.length || !g.tags.every(t => typeof t === 'string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(t)) || new Set(g.tags).size !== g.tags.length)
+    p.push(`${folder}: tags must be a list of one or more different tags, lowercase words joined by hyphens`)
   if (typeof g.thumbnail === 'string' && !/^[\w.-]+\.(png|webp|jpg)$/.test(g.thumbnail)) p.push(`${folder}: thumbnail must be a png, webp or jpg file name in the folder`)
   if (typeof g.entry === 'string') {
     if (g.kind === 'link' && !g.entry.startsWith('https://')) p.push(`${folder}: a link's entry must be an https address`)

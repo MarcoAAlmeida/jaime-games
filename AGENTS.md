@@ -80,6 +80,9 @@ listed anywhere.
 - `test/catalog.test.ts` fails on any bad manifest or missing thumbnail,
   so a bad one stops the deploy.
 - `featured: true` puts a game first on jaime.stream's homepage.
+- `tags` needs at least one tag from the site's one list, `shared/tags.ts`
+  in jaime. The test here checks only their form; jaime leaves out a tag it
+  doesn't know.
 
 ### Games with their own build (`kind: static`)
 

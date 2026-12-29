@@ -7,6 +7,7 @@
   "version": "0.1.0",
   "started": "2026-12-06",
   "featured": true,
+  "tags": ["story", "pulp-fight"],
   "kind": "static",
   "entry": "/last-fare/",
   "thumbnail": "thumb.webp",

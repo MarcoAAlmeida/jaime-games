@@ -7,6 +7,7 @@
   "version": "0.1.0",
   "started": "2026-12-06",
   "featured": true,
+  "tags": ["platforming", "tia"],
   "kind": "static",
   "entry": "/atelier-room/",
   "thumbnail": "thumb.webp"

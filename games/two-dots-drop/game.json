@@ -6,6 +6,7 @@
   "status": "playable",
   "started": "2026-12-16",
   "featured": true,
+  "tags": ["arcade", "two-player", "dots"],
   "kind": "page",
   "entry": "/two-dots-drop",
   "thumbnail": "thumb.png"

@@ -6,6 +6,7 @@
   "status": "playable",
   "version": "0.1",
   "started": "2026-12-06",
+  "tags": ["platforming", "jah", "strudel"],
   "kind": "static",
   "entry": "/jah-platformer/",
   "thumbnail": "thumb.webp"

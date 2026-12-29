@@ -5,6 +5,7 @@
   "how": "2 players online · phone or desktop",
   "status": "playable",
   "started": "2026-12-16",
+  "tags": ["arcade", "two-player", "dots"],
   "kind": "page",
   "entry": "/dots-chase",
   "thumbnail": "thumb.png"
